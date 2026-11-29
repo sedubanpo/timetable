@@ -6,7 +6,7 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
  return async(actor,source,audience)=>{
   if(!source.complete)return source;
   const groups=new Map();for(const e of source.entries){if(!groups.has(e.sourceName))groups.set(e.sourceName,[]);groups.get(e.sourceName).push(e);}
-  const names=[...groups.keys()],plans=[],issues={},directoryMatches=[],confirmedEntries=new Set();let next=0;
+  const names=[...groups.keys()],plans=[],directPlans=[],rowRepairs={},issues={},directoryMatches=[],confirmedEntries=new Set();let next=0;
   await Promise.all(Array.from({length:Math.min(6,names.length)},async()=>{while(next<names.length){
    const name=names[next++],entries=groups.get(name);
    const excludedOnly=entries.every(e=>exclusion(e.lesson));
@@ -39,6 +39,7 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
      const dispatch=audience==='guardian'||audience==='student';
      if(dispatch && candidates.length===1 && !student.registrationInactive && !student.noticeDate && student.identityRevision &&
         entries.every(e=>e.sourceSchool===directorySchoolKey(student.school,student.grade))){
+      directPlans.push({student,entries});
       directoryMatches.push({id:student.id,identityRevision:student.identityRevision});
       continue;
      }
@@ -70,11 +71,16 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
    });
   }while(removed);
 
+  for(const p of directPlans){
+   const blocked=p.entries.filter(e=>assigned[hash(e.id)] && assigned[hash(e.id)].studentId!==p.student.id);
+   if(blocked.length)conflicts.set(studentNameKey(p.student.name),blocked);
+  }
+  const targets=new Map([...plans,...directPlans].map(p=>[studentNameKey(p.student.name),p]));
   // Look up only the previous owners needed for the explanation. A missing name
   // must not suppress a hold or prevent the rest of the roster from loading.
   for(const [name,entries] of conflicts){
-   const details=[];
-   for(const entry of entries.slice(0,3)){
+   const details=[],rows=[];
+   for(const entry of entries){
     const id=assigned[hash(entry.id)].studentId;
     if(!knownStudents.has(id)){
      let student;
@@ -87,7 +93,17 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
     let owner=previous||'다른 학생';
     if(previous&&!groups.has(previous))owner+='(현재 시간표에 없음)';
     else if(conflicts.has(previous))owner+='(연결 확인 중)';
-    details.push([slot,'기존 연결 '+owner].filter(Boolean).join(' · '));
+    const old=assigned[hash(entry.id)];
+    if(previous && previous!==name && old.revision && old.fingerprint && old.fingerprint!==entry.fingerprint)
+     rows.push({id:entry.id,slot,previous,current:name,ownerId:id,revision:old.revision,fingerprint:old.fingerprint});
+    if(details.length<3)details.push([slot,'기존 연결 '+owner].filter(Boolean).join(' · '));
+   }
+   const p=targets.get(name);
+   const foreign=p.entries.filter(e=>assigned[hash(e.id)] && assigned[hash(e.id)].studentId!==p.student.id);
+   if(rows.length===foreign.length && rows.length===entries.length && p.student.identityRevision){
+    const targetEntries=p.entries.map(({id,fingerprint})=>({id,fingerprint}));
+    const token=hash([actor.academyId,source.date,p.student.id,p.student.identityRevision,targetEntries,rows]);
+    rowRepairs[name]={studentId:p.student.id,identityRevision:p.student.identityRevision,entries:targetEntries,rows,token};
    }
    const more=entries.length>details.length?' 외 '+(entries.length-details.length)+'곳':'';
    issues[name]='학생 연결 확인 필요 — '+details.join(' / ')+more+'. 원본 시간표에서 이 자리의 학생 이름과 순서를 확인해 주세요.';
@@ -95,7 +111,7 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
 
   if(safe.length)await store.synchronizeMappings(actor,source,safe,now());
   const entries=source.entries.map(e=>confirmedEntries.has(e)?{...e,lesson:{...e.lesson,reviewReasons:e.lesson.reviewReasons.filter(reason=>reason!=='학교·학년 확인 필요')}}:e);
-  return {...source,entries,directoryMatches,linkIssues:issues,linkedStudentIds:safe.map(p=>p.student.id)};
+  return {...source,entries,directoryMatches,rowRepairs,linkIssues:issues,linkedStudentIds:safe.map(p=>p.student.id)};
  };
 }
 module.exports={createLinkResolver};

@@ -245,3 +245,30 @@ test('approval receipt stays visible while only the approved student is refreshe
   assert.match(host.textContent,/승인 저장 완료/);
  }finally{dom.window.close();}
 });
+
+test('held seat shows both names and refreshes the selected student before enabling individual dispatch',async()=>{
+ const {dom,w,host}=setup();
+ host.innerHTML='<div id="batchRosterStatus"></div><div id="rosterDetail"></div><div id="list"></div>';
+ w.eval(fs.readFileSync('assets/alimtalk-roster.js','utf8'));
+ const row={name:'가학생',studentId:'a',state:'unsent',issue:'학생 연결 확인 필요',
+  repair:{token:'reviewed',rows:[{slot:'17:00 본관 8강의실 수학',previous:'나학생',current:'가학생'}]}};
+ const draw=()=>w.drawAlimtalkRoster(host.querySelector('#list'),'');
+ const calls=[];
+ Object.assign(w,{studentCardMode:'message',cardAudience:'guardian',currentSheetName:'11/30(월)',
+  attendanceDateKey:()=> '2026-11-30',getScheduleSessionKey:()=> 'test',timetableLoginSequence:1,
+  studentImageScheduleMap:{가학생:[]},selectedStudentForImage:'가학생',isStudentImageModalOpen:()=>true,
+  refreshStudentImageListSelectionState:()=>{},filterStudentImageList:draw,
+  cardAlimtalkApi:async(action,input)=>{
+   calls.push(action);
+   if(action==='batchCorrectRowLinks'){assert.equal(input.token,'reviewed');assert.equal(input.studentId,'a');return {};}
+   assert.equal(action,'batchRoster');return {rows:[{...row,repair:null,issue:''}]};
+  }});
+ w.cardRosterScope=w.rosterKey();w.cardRosterRows=[row];draw();
+ const detail=host.querySelector('#rosterDetail');
+ assert.match(detail.textContent,/17:00 본관 8강의실 수학 · 기존 연결 나학생 → 현재 원본 가학생/);
+ await [...detail.querySelectorAll('button')].find(b=>b.textContent==='원본대로 학생 연결 정정').onclick();
+ assert.deepEqual(calls,['batchCorrectRowLinks','batchRoster']);
+ assert(detail.querySelector('[aria-label="가학생 학부모 발송"]'));
+ assert.match(detail.textContent,/정정했습니다/);
+ dom.window.close();
+});

@@ -221,7 +221,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
   renderRosterComparison(entry?.row);
   detail.replaceChildren();
   if(entry){
-   const caption=make('span',entry.caption);
+   const caption=make('span',entry.row?.repair?'학생 연결 정정':entry.caption);
    detail.append(caption,...entry.controls);
    if(entry.row?.issue==='시간 메모 확인 필요'&&entry.row.studentId&&document.getElementById('cardAlimtalkPanel')?.hidden){
     openCardAlimtalk(false);
@@ -255,6 +255,35 @@ function drawAlimtalkRoster(list,keyword,options={}){
   const sub=row?.localStatus||row?.issue||(row?.trackingMissing?'접수 기록 연결 확인 필요':'')||(!studentImageScheduleMap[name]?'현재 수업 없음':row?.failed?'이전 발송 실패 · 결과 확인':!ready?groups.held[0]:!row?'시간표 대조 필요':state==='changed'?'시간표 변경 · 새 안내 필요':state==='unsent'?(row.waitReason||'현재 수신 번호로 수신 완료된 기록 없음'):state==='sent'?'수신 완료':'');
   const caption=sub||groups[group][0],controls=[];
   b.title=caption;
+  if(row?.repair){
+   b.append(make('small',' · 학생 순서 변경'));
+   const panel=make('div'),title=make('strong','시간표 자리의 학생이 바뀌어 발송이 보류됐습니다');
+   panel.append(title);
+   for(const item of row.repair.rows){
+    panel.append(make('div',item.slot+' · 기존 연결 '+item.previous+' → 현재 원본 '+item.current));
+   }
+   const confirm=make('button','원본대로 학생 연결 정정'),status=make('span');
+   confirm.type='button';confirm.className='roster-student-action';status.setAttribute('role','status');
+   const key=rosterKey(),ctx=cardBatchContext();
+   confirm.onclick=async()=>{
+    if(key!==rosterKey()||confirm.disabled)return;
+    confirm.disabled=true;status.textContent=' 정정 중…';
+    try{
+     await cardAlimtalkApi('batchCorrectRowLinks',{date:ctx.date,audience:ctx.audience,studentId:row.studentId,token:row.repair.token},true);
+     if(key===rosterKey()){
+      await reloadCardRoster({background:true});
+      if(key===rosterKey()&&selectedStudentForImage===name){
+       const saved=make('span','학생 연결을 원본대로 정정했습니다.');
+       saved.setAttribute('role','status');detail?.prepend(saved);
+      }
+     }
+    }catch(e){
+     status.textContent=' '+TimetableBatchUI.errorText(e)+' 최신 상태를 다시 확인해 주세요.';
+     confirm.textContent='최신 상태 다시 확인';confirm.disabled=false;confirm.onclick=()=>reloadCardRoster();
+    }
+   };
+   panel.append(confirm,status);controls.push(panel);
+  }
   details.set(name,{caption,controls,row});
   b.onclick=()=>{if(!studentImageScheduleMap[name]&&row?.state!=='changed'){openCardBulk('history');return;}
    selectStudentImageItem(name,{skipListRender:true});refreshStudentImageListSelectionState();showDetail(name);};

@@ -135,3 +135,23 @@ test('automatic guardian matching requires a unique active student and free sche
   }),scenario);
  }
 });
+
+test('staff compares a reused slot and corrects only the selected day before dispatch',async()=>{
+ const x=await movedStudents();x.source.entries.pop();
+ const loadSource=(actor,date,signal,audience)=>x.link(actor,x.source,audience);
+ const review=require('../snapshot-functions/alimtalk-review').createReviewService({
+  authorize:async()=>({...x.actor,role:'STAFF',active:true,canSendTimetable:true}),loadSource,store:x.store
+ });
+ const preview=await loadSource(x.actor,x.source.date,undefined,'guardian');
+ const repair=preview.rowRepairs['나학생'];
+ assert.deepEqual(repair.rows.map(r=>[r.previous,r.current]),[['다학생','나학생']]);
+ const args={date:x.source.date,audience:'guardian',studentId:'b',token:repair.token};
+ await assert.rejects(review.correctRowLinks('',{...args,token:'stale'}),{code:'SOURCE_CHANGED'});
+ await review.correctRowLinks('',args);
+ const assigned=await x.store.dayAssignments('banpo',args.date);
+ assert.equal(assigned[hash('cell-2')].studentId,'b');
+ assert.deepEqual((await x.store.mapping('banpo',args.date,'c')).entries,[]);
+ const day=await verifiedStudentDay({actor:x.actor,date:args.date,id:'b',audience:'guardian',loadSource,resolveStudent:x.resolveStudent,reviewStore:x.store});
+ assert.equal(day.students[0].mappingVerified,true);
+ await assert.rejects(review.correctRowLinks('',args),{code:'SOURCE_CHANGED'});
+});

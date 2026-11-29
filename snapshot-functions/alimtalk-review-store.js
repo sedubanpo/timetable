@@ -50,7 +50,7 @@ function firestoreReviewStore(db){
    if(saved)return {...saved,proofKey:ref.id||key(a,'identity',id)};
    const records=await maps.where('studentId','==',id).limit(101).get();
    if(records.size>100)fail('IDENTITY_MAPPING_LIMIT');
-   const candidates=records.docs.map(d=>({...d.data(),proofKey:d.id})).filter(m=>m.academyId===a&&m.studentId===id&&m.verifiedBy&&m.revision&&m.identityRevision&&Number.isFinite(m.verifiedAt)&&m.entries?.length);
+   const candidates=records.docs.map(d=>({...d.data(),proofKey:d.id})).filter(m=>m.academyId===a&&m.studentId===id&&!m.rowCorrectionOnly&&m.verifiedBy&&m.revision&&m.identityRevision&&Number.isFinite(m.verifiedAt)&&m.entries?.length);
    return candidates.sort((a,b)=>b.verifiedAt-a.verifiedAt)[0]||null;
   },
   async synchronizeMappings(actor,source,plans,at){
@@ -86,16 +86,41 @@ function firestoreReviewStore(db){
     if(rows.some(r=>!r.unchanged))tx.set(dayRef,next);
    });
   },
-  async saveMapping(value,expected){
+  async saveMapping(value,expected,replacements=[]){
    bounded(value);const ref=maps.doc(key(value.academyId,value.date,value.studentId)),dayRef=days.doc(key(value.academyId,value.date,'day'));
    return db.runTransaction(async tx=>{const [oldSnap,daySnap]=await Promise.all([tx.get(ref),tx.get(dayRef)]),old=oldSnap.data(),day=daySnap.data()||{assignments:{}};
     if((old?.revision||null)!==expected)fail('MAPPING_CONFLICT');
     const assignments={...day.assignments};
+    if(replacements.length){
+     if(old?.sourceCapturedAt>value.sourceCapturedAt)fail('SOURCE_CHANGED');
+     const owners=[...new Set(replacements.map(r=>r.ownerId))];
+     const previous=await Promise.all(owners.map(async owner=>{
+      const ownerRef=maps.doc(key(value.academyId,value.date,owner));
+      return {owner,ownerRef,mapping:(await tx.get(ownerRef)).data()};
+     }));
+     for(const {owner,ownerRef,mapping} of previous){
+      const removed=new Set();
+      for(const row of replacements.filter(r=>r.ownerId===owner)){
+       const k=hash(row.id),prior=assignments[k];
+       if(prior?.studentId!==owner||prior.revision!==row.revision||prior.fingerprint!==row.fingerprint||
+          mapping?.revision!==row.revision||mapping.sourceCapturedAt>value.sourceCapturedAt||
+          !mapping.entries.some(e=>e.id===row.id&&e.fingerprint===row.fingerprint))fail('MAPPING_CONFLICT');
+       removed.add(row.id);delete assignments[k];
+      }
+      const entries=mapping.entries.filter(e=>!removed.has(e.id)),revision=require('node:crypto').randomUUID();
+      for(const e of entries){
+       const prior=assignments[hash(e.id)];
+       if(prior?.studentId!==owner||prior.revision!==mapping.revision||prior.fingerprint!==e.fingerprint)fail('MAPPING_CONFLICT');
+       assignments[hash(e.id)]={...prior,revision};
+      }
+      tx.set(ownerRef,{...mapping,revision,entries,sourceCapturedAt:value.sourceCapturedAt});
+     }
+    }
     for(const e of old?.entries||[]){const k=hash(e.id);if(assignments[k]?.studentId===value.studentId)delete assignments[k];}
     for(const e of value.entries){const k=hash(e.id);if(assignments[k]&&assignments[k].studentId!==value.studentId)fail('ENTRY_ALREADY_ASSIGNED');assignments[k]={studentId:value.studentId,fingerprint:e.fingerprint,revision:value.revision};}
     const next={academyId:value.academyId,date:value.date,assignments};bounded(next);
     if(value.identityLink)tx.set(maps.doc(key(value.academyId,'identity',value.studentId)),{academyId:value.academyId,date:'identity',studentId:value.studentId,...value.identityLink,identityRevision:value.identityRevision,revision:value.revision,verifiedBy:value.verifiedBy,verifiedAt:value.verifiedAt});
-    tx.set(ref,value);tx.set(dayRef,next);tx.create(audit.doc(value.revision),{kind:'mapping',...value});
+    tx.set(ref,value);tx.set(dayRef,next);tx.create(audit.doc(value.revision),{kind:replacements.length?'row-link-correction':'mapping',...(replacements.length?{replacements}:{}),...value});
    });
   },
   async saveClearance(value,expected,mappingRevision){
