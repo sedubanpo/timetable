@@ -17,6 +17,15 @@
   }
   function parseLessonHeader(value){
     const text=String(value||'').trim();
+    const type=/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담)$/;
+    // A tab separates original sheet fields. This distinguishes an unlisted
+    // subject from a school-less student's name before an attendance status.
+    const fields=text.split('\t');
+    const typed=fields.length>=3 && /^(?:[가-힣A-Za-z]+)\s*T$/.test(fields[2].trim()) &&
+      (type.test(fields[1])||fields[1]==='컨설팅');
+    if(typed && fields[0].trim()){
+      return {subject:fields[0].trim(),type:fields[1],teacher:fields[2].trim().replace(/\s*T$/,''),note:fields.slice(3).join(' ').trim()};
+    }
     const match=text.match(/^(.*?)\s*([가-힣A-Za-z]+)\s*T(?=$|\s|[,，:：])/);
     if(!match)return null;
     // A student with suffix T followed by their school is a student row.
@@ -26,7 +35,13 @@
     }
     const tokens=match[1].trim().split(/\s+/).filter(Boolean);
     const subject=/^(수학|수II|수I|수1|수2|미적|기하|확통|과학|물리|물리학|화학|생명과학|생명|지구과학|물|화|생|지|국어|언매|화작|영어|사회|한국사|역사|사탐|생활과윤리|윤리와사상|생윤|윤사|지리|한국지리|세계지리|한지|세지|사회문화|사문|정치와법|정법|경제|동아시아사|동사|세계사|컨설팅|클리닉|면접)(?:[12ⅠⅡ])?$/;
-    const type=/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담)$/;
+    // Older snapshots have only spaces. Ratios and individual lesson types
+    // are unambiguous even without the original columns.
+    if(tokens.length===2 && !subject.test(tokens[0]) && !type.test(tokens[0]) &&
+       /^[\p{L}][\p{L}\p{N}·&()+/-]*$/u.test(tokens[0]) &&
+       /^(?:[1-9][0-9]*:1|개별|개별정규)$/.test(tokens[1])){
+      return {subject:tokens[0],type:tokens[1],teacher:match[2],note:text.slice(match[0].length).replace(/^[\s,，:：]+/,'').trim()};
+    }
     if(tokens.some(t=>!subject.test(t)&&!type.test(t)))return null;
     // 컨설팅 is a subject in "개별 컨설팅" and the lesson type in "수학 컨설팅".
     const consulting=tokens.length===2&&tokens.includes('컨설팅')&&tokens.some(t=>t!=='컨설팅'&&subject.test(t));

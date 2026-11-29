@@ -302,3 +302,23 @@ test('two geography hours form one sendable private lesson',()=>{
  assert.deepEqual(notice.reasons,[]);
  assert.match(notice.text,/지리 오늘만 19:00–21:00\n현재T · 1:1 2시간/);
 });
+
+test('sheet fields preserve custom subjects, including spaces and attendance-like lesson types',()=>{
+ const r=require('../snapshot-functions/alimtalk-contract');
+ for(const [subject,type] of [['독서와 문법','정규'],['IB History','개별'],['IT','보강'],['윤리학','컨설팅']]){
+  const raw=[subject,type,'검증T','메모'].join('\t');
+  assert.deepEqual(r.parseLessonHeader(raw),{subject,type,teacher:'검증',note:'메모'});
+ }
+ assert.equal(r.parseLessonHeader('경제학 1:1 검증T').subject,'경제학');
+ assert.equal(r.parseLessonHeader('가학생 정규 검증T'),null);
+});
+
+test('separate subject, type and teacher cells survive sheet import and compose',()=>{
+ const s=fixture(),rows=[['','1강의실','','','']];
+ for(const hour of [19,20])rows.push([hour+':00','독서와 문법','정규','검증T',''],['','나학생','가상고2','오늘만','']);
+ importRows(s,rows);
+ const entries=parseSnapshot(s,now).entries;
+ assert.deepEqual(entries.map(e=>e.sourceName),['나학생','나학생']);
+ const body=require('../snapshot-functions/alimtalk-contract').compose({id:'s',name:'나학생',mappingVerified:true},s.date,entries.map(e=>({...e.lesson,studentId:'s'})));
+ assert.deepEqual(body.reasons,[]);assert.match(body.text,/독서와 문법 오늘만 19:00–21:00\n검증T · 정규 2시간/);
+});

@@ -453,8 +453,18 @@ function buildLoginKeys_(value) {
   return keys.filter(function(v, idx, arr){ return v && arr.indexOf(v) === idx; });
 }
 
+// Preserve column boundaries for subjects outside the legacy vocabulary.
+function sheetLessonFields_(text) {
+  var fields = String(text || "").split("\t");
+  if (fields.length < 3 || !fields[0].trim() ||
+      !/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담|컨설팅)$/.test(fields[1]) ||
+      !/^[가-힣A-Za-z]+\s*T$/.test(fields[2])) return null;
+  return fields;
+}
+
 function isTeacherHeader_(value) {
         var text = String(value || "").trim();
+        if (sheetLessonFields_(text)) return true;
         // A note mentioning a teacher is not a lesson header.
         if (!/(?:^|\s)[가-힣A-Za-z]+\s*T$/.test(text)) return false;
         var prefix = text.replace(/(?:^|\s)[가-힣A-Za-z]+\s*T$/, "").trim();
@@ -464,13 +474,17 @@ function isTeacherHeader_(value) {
         });
       }
       function getSubjectName_(text) {
+        var fields = sheetLessonFields_(text);
+        if (fields) return fields[0];
         var tokens = String(text || "").trim().split(/\s+/);
-        var subjects = /^(수학|수II|수I|수1|수2|미적|기하|확통|과학|물리|물리학|화학|생명과학|생명|지구과학|물|화|생|지|국어|언매|화작|영어|사회|한국사|역사|사탐|생활과윤리|윤리와사상|생윤|윤사|한국지리|세계지리|한지|세지|사회문화|사문|정치와법|정법|경제|동아시아사|동사|세계사|컨설팅|클리닉|면접)(?:[12ⅠⅡ])?$/;
+        var subjects = /^(수학|수II|수I|수1|수2|미적|기하|확통|과학|물리|물리학|화학|생명과학|생명|지구과학|물|화|생|지|국어|언매|화작|영어|사회|한국사|역사|사탐|생활과윤리|윤리와사상|생윤|윤사|지리|한국지리|세계지리|한지|세지|사회문화|사문|정치와법|정법|경제|동아시아사|동사|세계사|컨설팅|클리닉|면접)(?:[12ⅠⅡ])?$/;
         for (var i = 0; i < tokens.length; i++) if (subjects.test(tokens[i])) return tokens[i];
         return "";
       }
 
 function extractTeacherName_(teacherItem) {
+  var fields = sheetLessonFields_(teacherItem);
+  if (fields) return fields[2].replace(/\s*T$/, "");
   var text = String(teacherItem || "");
   var withSuffix = text.match(/([가-힣A-Za-z]+)\s*T\b/);
   if (withSuffix && withSuffix[1]) return withSuffix[1].trim();
@@ -1421,7 +1435,7 @@ function parseScheduleStartHour_(timeText) {
 function getFixedGridData(sheetName, forceRefresh) {
   try {
     var cache = CacheService.getScriptCache();
-    var cacheKey = "SHEET_DATA_V67_" + sheetName;
+    var cacheKey = "SHEET_DATA_V68_" + sheetName;
     var snapshot = null;
 
     if (!forceRefresh) {
@@ -1506,6 +1520,14 @@ function getFixedGridData(sheetName, forceRefresh) {
           if (room.endCol >= room.startCol + 2 &&
               !String(row[room.startCol] || "").trim() && !String(row[room.startCol + 1] || "").trim() &&
               attendanceCell.test(String(row[room.startCol + 2] || "").trim())) return;
+          var rawFields = row.slice(room.startCol, room.endCol + 1).map(function(field) {
+            return String(field || "").trim().replace(/\t/g, " ");
+          });
+          var header = rawFields.join("\t").trimEnd();
+          if (sheetLessonFields_(header) && getSubjectName_(rawFields[0]) !== rawFields[0]) {
+            if (!gridData[currentHour][roomIndex].includes(header)) gridData[currentHour][roomIndex].push(header);
+            return;
+          }
           var parts = [];
           var firstNonEmptyCol = -1;
           for (var c = room.startCol; c <= room.endCol; c++) {
@@ -1545,7 +1567,7 @@ function getFixedGridData(sheetName, forceRefresh) {
             return;
           }
           if (parts.length > 0) {
-            var combinedText = parts.join(" "); 
+            var combinedText = parts.join(" ");
             if (!gridData[currentHour][roomIndex].includes(combinedText)) {
               gridData[currentHour][roomIndex].push(combinedText);
             }

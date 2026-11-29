@@ -5,7 +5,7 @@ const raw={headers:['1강의실','2관 1강의실','학생비밀'],grid:{13:[['�
 let authorized=false, reads=0;
 const c={SCHEDULE_START_HOUR:8,SCHEDULE_END_HOUR:23,authenticateFirebaseTeacher_(token){if(token!=='valid')throw Error('UNAUTHORIZED');authorized=true;return {teacherName:'가상'};},getFixedGridData(){assert(authorized);reads++;return raw;}};
 vm.createContext(c);
-for(const name of ['getSubjectName_','isTeacherHeader_','extractTeacherName_','normalizeTeacherName_','getAuthenticatedRoomOccupancy'])vm.runInContext(serverFunction(name),c);
+for(const name of ['sheetLessonFields_','getSubjectName_','isTeacherHeader_','extractTeacherName_','normalizeTeacherName_','getAuthenticatedRoomOccupancy'])vm.runInContext(serverFunction(name),c);
 assert.throws(()=>c.getAuthenticatedRoomOccupancy('9/26',false,''),/UNAUTHORIZED/);assert.equal(reads,0);
 const result=c.getAuthenticatedRoomOccupancy('9/26',false,'valid');const json=JSON.stringify(result);
 const tokens=new Map();
