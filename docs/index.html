@@ -3128,7 +3128,7 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
       if(/[초중고]\d+$/.test(next)||isRetakerLabel(next)||isHomeschoolLabel(next)||isEducationOfficeYear(next))return null;
     }
     const tokens=match[1].trim().split(/\s+/).filter(Boolean);
-    const subject=/^(수학|수II|수I|수1|수2|미적|기하|확통|과학|물리|물리학|화학|생명과학|생명|지구과학|물|화|생|지|국어|언매|화작|영어|사회|한국사|역사|사탐|생활과윤리|윤리와사상|생윤|윤사|한국지리|세계지리|한지|세지|사회문화|사문|정치와법|정법|경제|동아시아사|동사|세계사|컨설팅|클리닉|면접)(?:[12ⅠⅡ])?$/;
+    const subject=/^(수학|수II|수I|수1|수2|미적|기하|확통|과학|물리|물리학|화학|생명과학|생명|지구과학|물|화|생|지|국어|언매|화작|영어|사회|한국사|역사|사탐|생활과윤리|윤리와사상|생윤|윤사|지리|한국지리|세계지리|한지|세지|사회문화|사문|정치와법|정법|경제|동아시아사|동사|세계사|컨설팅|클리닉|면접)(?:[12ⅠⅡ])?$/;
     const type=/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담)$/;
     if(tokens.some(t=>!subject.test(t)&&!type.test(t)))return null;
     // 컨설팅 is a subject in "개별 컨설팅" and the lesson type in "수학 컨설팅".
@@ -11744,11 +11744,11 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           if (header?.subject) return header.subject;
         }
         var tokens = String(text || "").trim().split(/\s+/);
-        var subjects = /^(수학|수II|수I|수1|수2|미적|기하|확통|과학|물리|물리학|화학|생명과학|생명|지구과학|물|화|생|지|국어|언매|화작|영어|사회|한국사|역사|사탐|생활과윤리|윤리와사상|생윤|윤사|한국지리|세계지리|한지|세지|사회문화|사문|정치와법|정법|경제|동아시아사|동사|세계사|컨설팅|클리닉|면접)(?:[12ⅠⅡ])?$/;
+        var subjects = /^(수학|수II|수I|수1|수2|미적|기하|확통|과학|물리|물리학|화학|생명과학|생명|지구과학|물|화|생|지|국어|언매|화작|영어|사회|한국사|역사|사탐|생활과윤리|윤리와사상|생윤|윤사|지리|한국지리|세계지리|한지|세지|사회문화|사문|정치와법|정법|경제|동아시아사|동사|세계사|컨설팅|클리닉|면접)(?:[12ⅠⅡ])?$/;
         for (var i = 0; i < tokens.length; i++) if (subjects.test(tokens[i])) return tokens[i];
         return "";
       }
-      function getSubjectEmoji(subj) { if (/^(생윤|윤사|생활과윤리|윤리와사상|사회|한국사|역사|사탐|한국지리|세계지리|한지|세지|사회문화|사문|정치와법|정법|경제|동아시아사|동사|세계사)$/.test(subj)) return "🌏"; if (/^(수학|수[12IⅠⅡ]|미적|기하|확통)/.test(subj)) return "📐"; if (/^(과학|물리|화학|생명|지구|물$|화$|생$|지$)/.test(subj)) return "🧪"; if (/^(국어|언매|화작)$/.test(subj)) return "📚"; if (subj === "영어") return "🅰️"; return "✏️"; }
+      function getSubjectEmoji(subj) { if (/^(생윤|윤사|생활과윤리|윤리와사상|사회|한국사|역사|사탐|지리|한국지리|세계지리|한지|세지|사회문화|사문|정치와법|정법|경제|동아시아사|동사|세계사)$/.test(subj)) return "🌏"; if (/^(수학|수[12IⅠⅡ]|미적|기하|확통)/.test(subj)) return "📐"; if (/^(과학|물리|화학|생명|지구|물$|화$|생$|지$)/.test(subj)) return "🧪"; if (/^(국어|언매|화작)$/.test(subj)) return "📚"; if (subj === "영어") return "🅰️"; return "✏️"; }
       var sharedSubjectIcons = { key:"", uid:"", generation:0, map:Object.create(null), loaded:false, pending:null, unsubscribe:null };
       function normalizeSharedSubjectName(value) {
         return String(value || "").trim().replace(/\s+/g, " ").toLowerCase();

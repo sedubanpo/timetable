@@ -293,3 +293,12 @@ test('a broken room or student row holds only affected schedules',()=>{
  assert.ok(reasons('나학생').length);assert.ok(reasons('다학생').includes('원본 수업 확인 필요'));
  assert.ok(!parsed.entries.some(e=>e.sourceName==='수학'));
 });
+
+test('two geography hours form one sendable private lesson',()=>{
+ const s=fixture(),rules=require('../snapshot-functions/alimtalk-contract');
+ for(const hour of [19,20])s.data.grid[hour]=[['지리 1:1 현재T','나학생 가상고2 오늘만']];
+ const lessons=parseSnapshot(s,now).entries.filter(e=>e.sourceName==='나학생').map(e=>({...e.lesson,studentId:'s'}));
+ const notice=rules.compose({id:'s',name:'나학생',mappingVerified:true},s.date,lessons);
+ assert.deepEqual(notice.reasons,[]);
+ assert.match(notice.text,/지리 오늘만 19:00–21:00\n현재T · 1:1 2시간/);
+});
