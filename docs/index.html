@@ -3118,16 +3118,23 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
     const key=studentNameKey(value);
     return /[가-힣][a-z]$/.test(key)?[key,key.slice(0,-1)+key.slice(-1).toUpperCase()]:[key];
   }
+  function parseRoomLabel(value){
+    const match=String(value||'').trim().match(/^(?:(본관|[123]관)\s*(?:-\s*)?)?(\d+강의실|스터디카페)$/);
+    return match?{building:match[1]||'본관',room:match[2]}:null;
+  }
+  function isKisJejuGrade(value){
+    return /^KIS제주(?:[1-9]|1[0-2])$/.test(String(value||''));
+  }
   function parseLessonHeader(value){
     const text=String(value||'').trim();
-    const type=/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담)$/;
+    const type=/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담|줌|zoom)$/i;
     // A tab separates original sheet fields. This distinguishes an unlisted
     // subject from a school-less student's name before an attendance status.
     const fields=text.split('\t');
     const typed=fields.length>=3 && /^(?:[가-힣A-Za-z]+)\s*T$/.test(fields[2].trim()) &&
       (type.test(fields[1])||fields[1]==='컨설팅');
     if(typed && fields[0].trim()){
-      return {subject:fields[0].trim(),type:fields[1],teacher:fields[2].trim().replace(/\s*T$/,''),note:fields.slice(3).join(' ').trim()};
+      return {subject:fields[0].trim(),type:/^zoom$/i.test(fields[1])?'줌':fields[1],teacher:fields[2].trim().replace(/\s*T$/,''),note:fields.slice(3).join(' ').trim()};
     }
     const match=text.match(/^(.*?)\s*([가-힣A-Za-z]+)\s*T(?=$|\s|[,，:：])/);
     if(!match)return null;
@@ -3151,7 +3158,7 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
     const subjects=tokens.filter(t=>subject.test(t)&&!(consulting&&t==='컨설팅'));
     const types=consulting?['컨설팅']:tokens.filter(t=>type.test(t));
     if(subjects.length>1||types.length>1)return null;
-    return {subject:subjects[0]||'',type:types[0]||'',teacher:match[2],note:text.slice(match[0].length).replace(/^[\s,，:：]+/,'').trim()};
+    return {subject:subjects[0]||'',type:/^zoom$/i.test(types[0])?'줌':types[0]||'',teacher:match[2],note:text.slice(match[0].length).replace(/^[\s,，:：]+/,'').trim()};
   }
   function exclusion(row){
     if(row.generated===true||row.isBreak===true)return '자동 생성 공강';
@@ -3183,7 +3190,7 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
   function directorySchoolKey(school,grade){
     const name=String(school||'').trim();
     const level=String(grade||'').trim();
-    if(isEducationOfficeYear(name+level))return name+level;
+    if(isKisJejuGrade(name+level)||isEducationOfficeYear(name+level))return name+level;
     if(isRetakerLabel(name)||isRetakerLabel(level)||isRetakerLabel(name+level))return '재수생';
     const digit=level.match(/^(?:초|중|고)?([1-6])(?:학년)?$/);
     if(!name||!digit)return '';
@@ -3360,7 +3367,7 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
     return label;
   }
   function mask(phone){return /^010\d{8}$/.test(phone)?phone.slice(0,3)+'-****-'+phone.slice(-4):'번호 확인 필요';}
-  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
+  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
 });
 </script>
 <script>(function(root){
@@ -6922,7 +6929,7 @@ root.TimetableNoticeContactsUI={mount};
         if (source === 'auth' && gateToggle) gateToggle.checked = !!(authToggle && authToggle.checked);
       }
       function extractTeacherName(text) {
-        if (String(text || "").includes("\t")) {
+        if (String(text || "").includes("\t") || /(?:^|\s)(?:줌|zoom)(?=\s|$)/i.test(text)) {
           var parsed = TimetableAlimtalk.parseLessonHeader(text);
           if (parsed?.teacher) return parsed.teacher;
         }
@@ -8715,7 +8722,7 @@ window.SeduHubAdapter={
         }
       }
       function detectClassType(text) {
-        if (String(text || "").includes("\t")) {
+        if (String(text || "").includes("\t") || /(?:^|\s)(?:줌|zoom)(?=\s|$)/i.test(text)) {
           var parsed = TimetableAlimtalk.parseLessonHeader(text);
           if (parsed?.type) return parsed.type;
         }
@@ -9036,7 +9043,7 @@ window.SeduHubAdapter={
         for (var i = 1; i < tokens.length; i++) {
           var tk = tokens[i];
           if (!tk) continue;
-          if (i === 1 && (TimetableAlimtalk.isHomeschoolLabel(tk) || TimetableAlimtalk.isEducationOfficeYear(tk))) { school = tk; continue; }
+          if (i === 1 && (TimetableAlimtalk.isKisJejuGrade(tk) || TimetableAlimtalk.isHomeschoolLabel(tk) || TimetableAlimtalk.isEducationOfficeYear(tk))) { school = tk; continue; }
           if (i === 1 && TimetableAlimtalk.isRetakerLabel(tk)) {
             school = "재수생";
             continue;
@@ -10380,6 +10387,9 @@ function drawAlimtalkRoster(list,keyword,options={}){
         });
         return used;
       }
+      function usesNumberedBuildings() {
+        return typeof lastData !== "undefined" && lastData?.headers?.some(h=>/^1관/.test(h));
+      }
       function getStudentCardBuildingGuideHtml(timelineRows) {
         var used = getStudentCardUsedBuildingMap(timelineRows);
         var buildings = [
@@ -10387,6 +10397,11 @@ function drawAlimtalkRoster(list,keyword,options={}){
           { name: "2관", address: "반포쇼핑타운 2동 5층", cls: "building-2" },
           { name: "3관", address: "반포쇼핑타운 3동 4층", cls: "building-3" }
         ];
+        if (usesNumberedBuildings()) {
+          buildings[0].name = "1관";
+          buildings[1].address = "덕성빌딩 4층";
+          buildings[2].address = "반포쇼핑타운 2동";
+        }
         return "<div class='student-preview-building-guide'>" + buildings.map(function(item) {
           return "<div class='student-preview-building-card " + item.cls + (used[item.name] ? " active" : "") + "'>" +
             "<div class='student-preview-building-card-name'>" + item.name + "</div>" +
@@ -10438,7 +10453,8 @@ function drawAlimtalkRoster(list,keyword,options={}){
 	      }
       function getStudentCardRoomMeta(room) {
         var text = String(room || "").trim();
-        var building = "본관";
+        var parsed = TimetableAlimtalk.parseRoomLabel(text);
+        var building = parsed ? parsed.building : "본관";
         var buildingClass = "student-preview-building-main";
         if (/2관/.test(text)) {
           building = "2관";
@@ -10447,7 +10463,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
           building = "3관";
           buildingClass = "student-preview-building-3";
         }
-        var roomLabel = text.replace(/^(2관|3관)\s*/, "").trim();
+        var roomLabel = parsed ? parsed.room : text.replace(/^(2관|3관)\s*/, "").trim();
         if (!roomLabel) roomLabel = text || "강의실";
         return { building: building, buildingClass: buildingClass, room: roomLabel, full: text || roomLabel };
       }
@@ -10561,7 +10577,7 @@ function cardLessonColors(lessons){
 function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(lessons);const subjects=[...new Set(lessons.map(l=>l.subject))];let end=null;let timeline='';for(const l of lessons){if(end!==null&&l.start>end)timeline+=`<section class="study-gap"><span class="gap-time">${clock(end)}–${clock(l.start)}</span><strong>자기주도학습</strong><span>${duration(l.start-end)}</span></section>`;timeline+=`<section class="lesson${/^1\s*:\s*1$/.test(String(l.type).trim())?' lesson-private':''}" style="background:${colors.get(JSON.stringify([l.subject,l.teacher]))}">${/^1\s*:\s*1$/.test(String(l.type).trim())?'<div class="private-label">1:1 맞춤 수업</div>':''}<div class="lesson-top"><strong class="time">${clock(l.start)}–${clock(l.end)}</strong><div class="subject-stack"><span class="subject"><img src="${esc(cardAssetUrl("subject",l.subject))}" alt="">${esc(l.subject)}</span><span class="lesson-type">${[l.type, TimetableAlimtalk.lessonStatusLabel(l.status,l.todayOnly)].filter((v,i,a)=>v && a.indexOf(v)===i).map(esc).join(" · ")} · ${duration(l.end-l.start)}</span></div><div class="location ${buildingClass(l.building)}"><b>${buildingIcon(l.building)}${esc(l.building)}</b><span>${esc(l.room)}</span></div></div><div class="teacher"><span class="teacher-name"><img src="${esc(cardAssetUrl("teacher",l.teacher))}" alt=""><strong>${esc(l.teacher)} <span>선생님</span></strong></span></div>${s.notes&&String(l.note||"").trim()?`<div class="note"><b>수업 비고</b>${esc(l.note).replace(/\n/g,'<br>')}</div>`:''}</section>`;end=Math.max(end??0,l.end)}return `<header class="card-hero"><img class="hero-watermark" src="assets/card-logo.png" alt=""><div class="card-brand"><span class="logo-lockup"><img src="assets/card-logo.png" alt="">에스에듀</span><span>수업 안내</span></div><div class="student-heading"><h2>${esc(s.name)} <span>학생</span></h2><p class="school">${esc(s.school)}</p></div><div class="card-date"><strong>${esc(s.date)}</strong><div class="subject-labels">${subjects.map(x=>`<span>${esc(x)}</span>`).join('')}</div><span class="lesson-count">${lessons.length}개 수업</span></div></header>${timeline}<section class="policy"><h3>수업 전 확인해 주세요</h3><p>수업 전날 오후 8시 이후 취소된 당일취소 수업은 수강료가 정상 책정됩니다.</p><p>사전에 말씀해 주신 결석예고 수업은 수강료가 책정되지 않습니다.</p><p>당일취소 및 결석예고 수업은 모두 2주 이내 보강 가능하며, 기존 정규 수업 시간 외 별도 시간으로 진행됩니다.</p></section><section class="addresses"><h3>수업 장소 안내</h3>${s.addresses.map(a=>`<div class="address ${buildingClass(a[0])}"><b>${buildingIcon(a[0])}${a[0]}</b><span>${a[1]}</span></div>`).join('')}</section>`}
 
         var blocks=model.timelineRows.filter(function(r){return !r.isBreak;}).map(function(r){var m=r.title.match(/^(.*)\((.*)T\)$/), room=getStudentCardRoomMeta(r.room);return {start:r.start*60,end:r.end*60,subject:m?m[1]:r.title,teacher:m?m[2]:'',type:r.classType,status:r.status,todayOnly:r.todayOnly,building:room.building,room:room.room,note:r.note||''};});
-        var used=getStudentCardUsedBuildingMap(model.timelineRows), addresses=[['본관','덕성빌딩 5층'],['2관','반포쇼핑타운 2동 5층'],['3관','반포쇼핑타운 3동 4층']].filter(function(a){return used[a[0]];});
+        var used=getStudentCardUsedBuildingMap(model.timelineRows), addresses=(usesNumberedBuildings()?[['1관','덕성빌딩 5층'],['2관','덕성빌딩 4층'],['3관','반포쇼핑타운 2동']]:[['본관','덕성빌딩 5층'],['2관','반포쇼핑타운 2동 5층'],['3관','반포쇼핑타운 3동 4층']]).filter(function(a){return used[a[0]];});
         return '<div class="pc-card">'+card({name:name,school:getStudentCardSchoolText(model),date:getStudentCardDateText(model),blocks:blocks,notes:true,addresses:addresses})+'</div>';
       }
 

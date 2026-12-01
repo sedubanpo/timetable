@@ -1,6 +1,6 @@
 'use strict';
 const {hash}=require('./alimtalk-service'),core=require('./core');
-const {studentNameKey,studentNameSpellings,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,readTimeNote,isSaturdayChoiceNote}=require('./alimtalk-contract');
+const {studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,readTimeNote,isSaturdayChoiceNote}=require('./alimtalk-contract');
 const fail=code=>{throw Object.assign(Error(code),{code});};
 // Conservative grammar: unsupported cells are held, never guessed or silently omitted.
 const statuses=new Set(['정규','보강','결석보강','보충','일반보충','당취보충','자습','오늘만','신규생','첫수업','결석','결석예고','당일취소','당취','휴강','지각','병결','직보','특강']);
@@ -38,7 +38,7 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={}){
  const saved=Object.values(assignments),knownFingerprints=new Set(saved.map(row=>row.fingerprint));
  for(let hour=8;hour<=23;hour++)snapshot.data.grid[hour].forEach((items,col)=>{
   if(!items.length)return;
-  const roomText=snapshot.data.headers[col],room=roomText.match(/^(?:(본관|2관|3관)\s*)?(\d+강의실|스터디카페)$/);
+  const roomText=snapshot.data.headers[col],room=parseRoomLabel(roomText);
   const headers=items.filter(s=>parseLessonHeader(s));
   const header=headers.length===1?parseLessonHeader(headers[0]):null;
   const cellEntries=[],positionId=index=>hash([snapshot.sheet,snapshot.date,hour,col,index]);
@@ -47,7 +47,7 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={}){
    if(/^(자습|자기주도(?:\s*학습)?)$/.test(raw))continue; // Explicit label, not a named student's lesson.
    const chunks=raw.match(/\S+\s*/g),parts=chunks.map(s=>s.trimEnd()),name=studentNameKey(parts[0]);
    const schoolNeedsReview=/^(신규생|첫수업)$/.test(parts[2]) && /^[가-힣A-Za-z][가-힣A-Za-z0-9·-]*$/.test(parts[1]) && !statuses.has(parts[1]);
-   const schoolToken=(isRetakerLabel(parts[1])||isHomeschoolLabel(parts[1])||isEducationOfficeYear(parts[1]))?parts[1]:(schoolNeedsReview?parts.slice(1,2):parts.slice(1)).find(s=>/[초중고]\d+$/.test(s));
+   const schoolToken=(isKisJejuGrade(parts[1])||isRetakerLabel(parts[1])||isHomeschoolLabel(parts[1])||isEducationOfficeYear(parts[1]))?parts[1]:(schoolNeedsReview?parts.slice(1,2):parts.slice(1)).find(s=>/[초중고]\d+$/.test(s));
    const school=isRetakerLabel(schoolToken)?'재수생':schoolToken;
    if(!/^[가-힣A-Za-z]+$/.test(name)||(!school&&!statuses.has(parts[1])&&!schoolNeedsReview)){
     const candidate=studentNameKey(parts[0].replace(/[^가-힣A-Za-z]+$/u,''));
@@ -57,7 +57,7 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={}){
      const kind=/[가-힣A-Za-z]\s*T(?:$|[\s,，:：])/.test(raw)?'header':'row';
      // Show the first word only. Memos and contact details are unnecessary for finding the row.
      const first=/^[가-힣A-Za-z]{1,16}$/.test(name)?name:'';
-     locations.push({hour,room:room?(room[1]||'본관')+' '+room[2]:(col+1)+'번째 강의실 열',position:index+1,kind,first});
+     locations.push({hour,room:room?room.building+' '+room.room:(col+1)+'번째 강의실 열',position:index+1,kind,first});
     }
     continue;
    }
@@ -85,7 +85,7 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={}){
    const fingerprints=studentNameSpellings(name).map(spelling=>hash(['source-parser-v2',spelling+raw.slice(parts[0].length),headers,roomText]));
    const prior=assignments[hash(id)]?.fingerprint;
    const fingerprint=fingerprints.includes(prior)?prior:fingerprints.find(fp=>knownFingerprints.has(fp))||fingerprints[0];
-   const lesson={sourceId:id,date:snapshot.date,start:String(hour).padStart(2,'0')+':00',end:String(hour+1).padStart(2,'0')+':00',subject:header?.subject||'',type:header?.type||'',teacher:header?.teacher||'',...(header?.note?{headerNote:header.note}:{}),building:room?(room[1]||'본관'):'',room:room?room[2]:'',status,...(timeNote.held||timeNote.ranges.length?{timeNoteText:note}:{}),todayOnly:timeNote.todayOnly,timeRanges:timeNote.ranges,...(timeNote.held&&isSaturdayChoiceNote(note,snapshot.date)?{saturdayChoiceNote:true}:{}),reviewReasons};
+   const lesson={sourceId:id,date:snapshot.date,start:String(hour).padStart(2,'0')+':00',end:String(hour+1).padStart(2,'0')+':00',subject:header?.subject||'',type:header?.type||'',teacher:header?.teacher||'',...(header?.note?{headerNote:header.note}:{}),building:room?room.building:'',room:room?room.room:'',status,...(timeNote.held||timeNote.ranges.length?{timeNoteText:note}:{}),todayOnly:timeNote.todayOnly,timeRanges:timeNote.ranges,...(timeNote.held&&isSaturdayChoiceNote(note,snapshot.date)?{saturdayChoiceNote:true}:{}),reviewReasons};
    // Missing teacher/subject/type remains a student's hold reason in compose.
    cellEntries.push({id,fingerprint,sourceName:name,sourceSchool:school||'',...(schoolNeedsReview&&!school?{schoolText:parts[1]}:{}),label:name+' · '+(school||'학교·학년 미기재'),summary:lesson.subject+' '+lesson.start+'–'+lesson.end+' · '+lesson.building+' '+lesson.room+' · '+lesson.teacher+(reviewReasons.length?' · [발송 보류: '+reviewReasons.join(' / ')+']':'' )+(exclusion({status})?' · [제외: '+status+']':''),lesson});
   }

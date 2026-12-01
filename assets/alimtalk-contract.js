@@ -15,16 +15,23 @@
     const key=studentNameKey(value);
     return /[가-힣][a-z]$/.test(key)?[key,key.slice(0,-1)+key.slice(-1).toUpperCase()]:[key];
   }
+  function parseRoomLabel(value){
+    const match=String(value||'').trim().match(/^(?:(본관|[123]관)\s*(?:-\s*)?)?(\d+강의실|스터디카페)$/);
+    return match?{building:match[1]||'본관',room:match[2]}:null;
+  }
+  function isKisJejuGrade(value){
+    return /^KIS제주(?:[1-9]|1[0-2])$/.test(String(value||''));
+  }
   function parseLessonHeader(value){
     const text=String(value||'').trim();
-    const type=/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담)$/;
+    const type=/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담|줌|zoom)$/i;
     // A tab separates original sheet fields. This distinguishes an unlisted
     // subject from a school-less student's name before an attendance status.
     const fields=text.split('\t');
     const typed=fields.length>=3 && /^(?:[가-힣A-Za-z]+)\s*T$/.test(fields[2].trim()) &&
       (type.test(fields[1])||fields[1]==='컨설팅');
     if(typed && fields[0].trim()){
-      return {subject:fields[0].trim(),type:fields[1],teacher:fields[2].trim().replace(/\s*T$/,''),note:fields.slice(3).join(' ').trim()};
+      return {subject:fields[0].trim(),type:/^zoom$/i.test(fields[1])?'줌':fields[1],teacher:fields[2].trim().replace(/\s*T$/,''),note:fields.slice(3).join(' ').trim()};
     }
     const match=text.match(/^(.*?)\s*([가-힣A-Za-z]+)\s*T(?=$|\s|[,，:：])/);
     if(!match)return null;
@@ -48,7 +55,7 @@
     const subjects=tokens.filter(t=>subject.test(t)&&!(consulting&&t==='컨설팅'));
     const types=consulting?['컨설팅']:tokens.filter(t=>type.test(t));
     if(subjects.length>1||types.length>1)return null;
-    return {subject:subjects[0]||'',type:types[0]||'',teacher:match[2],note:text.slice(match[0].length).replace(/^[\s,，:：]+/,'').trim()};
+    return {subject:subjects[0]||'',type:/^zoom$/i.test(types[0])?'줌':types[0]||'',teacher:match[2],note:text.slice(match[0].length).replace(/^[\s,，:：]+/,'').trim()};
   }
   function exclusion(row){
     if(row.generated===true||row.isBreak===true)return '자동 생성 공강';
@@ -80,7 +87,7 @@
   function directorySchoolKey(school,grade){
     const name=String(school||'').trim();
     const level=String(grade||'').trim();
-    if(isEducationOfficeYear(name+level))return name+level;
+    if(isKisJejuGrade(name+level)||isEducationOfficeYear(name+level))return name+level;
     if(isRetakerLabel(name)||isRetakerLabel(level)||isRetakerLabel(name+level))return '재수생';
     const digit=level.match(/^(?:초|중|고)?([1-6])(?:학년)?$/);
     if(!name||!digit)return '';
@@ -257,5 +264,5 @@
     return label;
   }
   function mask(phone){return /^010\d{8}$/.test(phone)?phone.slice(0,3)+'-****-'+phone.slice(-4):'번호 확인 필요';}
-  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
+  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
 });
