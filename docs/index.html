@@ -512,7 +512,12 @@
       .table-container { flex-grow: 1; overflow: auto; position: relative; background-color: rgba(255, 255, 255, 0.6); scroll-behavior: smooth; }
       table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
       th { padding: 6px 2px; color: white; font-weight: 600; text-align: center; position: sticky; top: 0; z-index: 20; height: 40px; background: var(--primary); vertical-align: middle; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: width 0.3s, min-width 0.3s; font-size: 0.85rem; }
-      th.header-2nd { background: var(--secondary); } 
+      th.header-2nd { background: var(--secondary); }
+      #scheduleTable th[data-building="2관"] { background: #11534e; }
+      #scheduleTable th[data-building="3관"] { background: #453762; }
+      .room-building { display: inline-block; padding: .12em .4em; border: 1px solid #ffffff70; border-radius: 4px; font-size: .8em; line-height: 1.25; vertical-align: .06em; }
+      #scheduleTable th[data-building] { white-space: nowrap; }
+
       th.header-holiday { background: #757575; }
       .time-cell { position: sticky; left: 0; background: #fff; z-index: 30; width: 50px; text-align: center; border-right: 2px solid #e0e0e0; vertical-align: middle; padding: 0; }
       .time-start { font-size: 0.9rem; font-weight: 800; color: var(--primary); display: block; }
@@ -11952,6 +11957,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         if (!t) return null;
         if (/^[1-9][0-9]*:1$/.test(t)) return { html: "<span class='type-badge badge-purple'>" + t + "</span>", keyword: t };
         if (t === "컨설팅") return { html: "<span class='type-badge badge-blue'>컨설팅</span>", keyword: t };
+        if (t === "줌") return { html: "<span class='type-badge badge-blue'>줌</span>", keyword: String(text).match(/줌|zoom/i)[0] };
         if (t === "직보") return { html: "<span class='type-badge badge-red'>직보</span>", keyword: "직보" };
         if (t === "개별정규") return { html: "<span class='type-badge badge-green'>개별정규</span>", keyword: "개별정규" };
         if (t === "개별") return { html: "<span class='type-badge badge-green'>개별</span>", keyword: "개별" };
@@ -12046,6 +12052,23 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 if (!hasData) hiddenIndices.add(index);
             }
         });
+        // Collapse empty alternate spellings while keeping every occupied source column.
+        var roomGroups = new Map();
+        data.headers.forEach(function(label, index) {
+          var room = TimetableAlimtalk.parseRoomLabel(label);
+          if (!room || hiddenIndices.has(index)) return;
+          var key = room.building + ' ' + room.room;
+          if (!roomGroups.has(key)) roomGroups.set(key, []);
+          roomGroups.get(key).push(index);
+        });
+        roomGroups.forEach(function(indices) {
+          if (indices.length < 2) return;
+          var occupied = indices.filter(function(index) {
+            return Object.values(data.grid).some(function(row) { return row[index]?.length > 0; });
+          });
+          var keep = occupied.length ? occupied : indices.slice(0, 1);
+          indices.forEach(function(index) { if (!keep.includes(index)) hiddenIndices.add(index); });
+        });
         var thead = document.createElement('thead'); var trHead = document.createElement('tr'); 
         var thTime = document.createElement('th'); thTime.textContent = ""; trHead.appendChild(thTime);
         
@@ -12053,9 +12076,17 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           if (hiddenIndices.has(index)) return;
           var th = document.createElement('th'); 
           th.setAttribute('data-col-index', index); 
-          if(h.includes("2관")) th.classList.add('header-2nd'); 
-          
-          th.textContent = h; 
+          th.scope = 'col';
+          var room = TimetableAlimtalk.parseRoomLabel(h);
+          if (room) {
+            th.dataset.building = room.building;
+            var building = document.createElement('span');
+            building.className = 'room-building';
+            building.textContent = room.building;
+            th.append(building, ' ' + room.room);
+          } else {
+            th.textContent = h;
+          }
           trHead.appendChild(th); 
         });
         thead.appendChild(trHead); table.appendChild(thead);
