@@ -325,13 +325,15 @@ test('separate subject, type and teacher cells survive sheet import and compose'
 
 test('new room headers and English Zoom classes survive raw sheet import through notice composition',()=>{
  const rules=require('../snapshot-functions/alimtalk-contract');
- for(const [room,type] of [['1관-9강의실','zoom'],['2관 - 5강의실','줌'],['3관-1강의실','Zoom']]){
+ for(const [room,type] of [['1관-9강의실','zoom'],['2관 - 5강의실','줌'],['3관-1강의실','Zoom'],['1관-9강의실','비대면'],['2관-5강의실','1:1 비대면'],['1관-9강의실','개별(온라인)'],['1관-9강의실','개별']]){
   const s=fixture();
   importRows(s,[['',room,'','',''],['19:00','영어',type,'가상T',''],['','가학생','KIS제주2012','오늘만','']]);
   const parsed=parseSnapshot(s,now);assert.equal(parsed.entries.length,1);
   const e=parsed.entries[0];assert.equal(e.sourceSchool,'KIS제주2012');
   const body=rules.compose({id:'s',name:'가학생',mappingVerified:true},s.date,[{...e.lesson,studentId:'s'}]);
-  assert.deepEqual(body.reasons,[]);assert.match(body.text,/영어 오늘만 19:00–20:00\n가상T · 줌 1시간/);
-  assert.ok(body.text.includes(room.split('-').map(t=>t.trim()).join(' ')));
+  assert.deepEqual(body.reasons,[]);
+  const label=/^zoom$/i.test(type)?'줌':type;
+  const location=room.split('-').map(t=>t.trim());
+  assert.equal(body.variables['#{수업목록}'], '① 영어 오늘만 19:00–20:00\n가상T · '+label+' 1시간\n'+(type==='개별'?location.join(' '):location[0]));
  }
 });
