@@ -221,7 +221,11 @@
     if(!merged.length)reasons.push('발송할 유효 수업 없음');
     return {lessons:merged,excluded,reasons:[...new Set(reasons)]};
   }
-  function formatLesson(l, index){
+  function formatLesson(l, index, date){
+    // Older sheets use 2관 for the Shopping Town site.
+    const sites={'1관':'덕성빌딩','2관':'덕성빌딩','3관':'쇼핑타운2동'};
+    const site=date>='2026-12-02' && sites[l.building];
+    const building=site?l.building+'('+site+')':l.building;
     const number=index<20?String.fromCharCode(0x2460+index):(index+1)+'.';
     const minutes=l.end-l.start, hours=Math.floor(minutes/60), rest=minutes%60;
     const duration=[hours&&hours+'시간',rest&&rest+'분'].filter(Boolean).join(' ');
@@ -229,7 +233,7 @@
     return [
       number+' '+[l.subject,lessonStatusLabel(l.status,l.todayOnly)].filter(Boolean).join(' ')+' '+clock(l.start)+'–'+clock(l.end)+(l.end===1440?'(자정)':''),
       teacher+' · '+l.type+' '+duration,
-      l.building+' '+l.room
+      building+' '+l.room
     ].join('\n');
   }
   function compose(student,date,rows){
@@ -245,7 +249,7 @@
     if(!student.name||student.mappingVerified!==true)result.reasons.push('학생 ID 매핑 미확인');
     const variables={'#{학생명}':student.name||'','#{수업일}':date,'#{등원시각}':flexible?saturdayChoiceLabel:result.lessons.length?clock(result.lessons[0].start):'',
       '#{수업목록}':result.lessons.map((l,i)=>{
-        const line=formatLesson(l,i);
+        const line=formatLesson(l,i,date);
         if(!flexible||i!==0)return line;
         return line.replace(clock(l.start)+'–'+clock(l.end),'10:00 또는 11:00 시작 · '+clock(l.end)+' 종료')
           .replace(/( · [^\n]+) \d+(?:시간|분)(?: \d+분)?\n/,'$1\n');
