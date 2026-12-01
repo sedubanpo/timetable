@@ -327,9 +327,9 @@ test('new room headers and English Zoom classes survive raw sheet import through
  const rules=require('../snapshot-functions/alimtalk-contract');
  for(const [room,type] of [['1관-9강의실','zoom'],['2관 - 5강의실','줌'],['3관-1강의실','Zoom']]){
   const s=fixture();
-  importRows(s,[['',room,'','',''],['19:00','영어',type,'가상T',''],['','가학생','KIS제주2','오늘만','']]);
+  importRows(s,[['',room,'','',''],['19:00','영어',type,'가상T',''],['','가학생','KIS제주2012','오늘만','']]);
   const parsed=parseSnapshot(s,now);assert.equal(parsed.entries.length,1);
-  const e=parsed.entries[0];assert.equal(e.sourceSchool,'KIS제주2');
+  const e=parsed.entries[0];assert.equal(e.sourceSchool,'KIS제주2012');
   const body=rules.compose({id:'s',name:'가학생',mappingVerified:true},s.date,[{...e.lesson,studentId:'s'}]);
   assert.deepEqual(body.reasons,[]);assert.match(body.text,/영어 오늘만 19:00–20:00\n가상T · 줌 1시간/);
   assert.ok(body.text.includes(room.split('-').map(t=>t.trim()).join(' ')));

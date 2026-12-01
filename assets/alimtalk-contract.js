@@ -20,7 +20,7 @@
     return match?{building:match[1]||'본관',room:match[2]}:null;
   }
   function isKisJejuGrade(value){
-    return /^KIS제주(?:[1-9]|1[0-2])$/.test(String(value||''));
+    return /^KIS제주(?:[1-9]|1[0-2]|20[0-9]{2})$/.test(String(value||''));
   }
   function parseLessonHeader(value){
     const text=String(value||'').trim();
