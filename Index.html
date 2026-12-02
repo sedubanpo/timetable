@@ -3667,8 +3667,9 @@ root.TimetableNoticeContactsUI={mount};
 
 
 </script>
-    <link rel="stylesheet" href="https://sedubanpo.github.io/timetable/classroom-guide.css?v=20261202-2">
-    <script defer src="https://sedubanpo.github.io/timetable/classroom-guide.js?v=20261202-2"></script>
+    <link rel="stylesheet" href="https://sedubanpo.github.io/timetable/classroom-guide.css?v=20261202-3">
+    <script defer src="https://sedubanpo.github.io/timetable/classroom-guide.js?v=20261202-3"></script>
+    <script defer src="https://sedubanpo.github.io/timetable/classroom-itinerary.js?v=20261202-3"></script>
 </head>
   <body>
     <div id="loginGate">
@@ -7023,6 +7024,7 @@ root.TimetableNoticeContactsUI={mount};
         }).finally(function(){clearTimeout(timer);});
       }
       function rememberTimetableBootstrap(res) {
+        document.getElementById('classroomGuideDialog')?.close?.();
         closeSnapshotHistory();
         clientCache={};lastSuccessfulSchedule=null;snapshotView=null;scheduleLoadSequence++;
         timetableStartup={loginId:res.loginId,sheets:Array.isArray(res.startupSheets)?res.startupSheets.slice():[],catalogSavedAt:Number(res.startupCatalogSavedAt)||0};
@@ -7172,6 +7174,7 @@ root.TimetableNoticeContactsUI={mount};
         });
       }
       function logoutTeacher() {
+        document.getElementById('classroomGuideDialog')?.close?.();
         closeSnapshotHistory();
         timetableLoginSequence++;timetableStartupSequence++;timetableStartup=null;teacherCalendarRequestId++;
         closeRoomOverview(false);
@@ -8329,7 +8332,8 @@ root.TimetableNoticeContactsUI={mount};
           var scheduleLoadSucceeded = !!(d && !d.error);
           if (scheduleLoadSucceeded) document.getElementById('updateText').textContent = '업데이트 확인됨!';
           if(!d || d.error) { d = { headers: [], grid: {}, version: "ERROR" }; } 
-          lastData=d; 
+          lastData=d;
+          window.updateTeacherRoomGuide?.(document.getElementById('classroomGuideDialog'),true);
           setSnapshotNotice(snapshotView && snapshotView.savedAt);
           resetVisitorLookupIndexCache();
           visitorLookupStudyRefreshing = false;
@@ -12209,15 +12213,22 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           const row = data.grid?.[hour] || [];
           data.headers.forEach((room, col) => {
             const items = row[col] || [];
-            const header = items.find(item => item && isTeacherHeader(item)) || "";
-            const teacher = header ? extractTeacherName(header) : "";
-            const subject = getSubjectName(header);
-            const lessonType = detectClassType(header);
-            const students = [];
+            let header = items.find(item => item && isTeacherHeader(item)) || "";
+            let lesson;
             for (const rawText of items) {
-              if (!rawText || isTeacherHeader(rawText)) continue;
+              if (!rawText) continue;
+              if (isTeacherHeader(rawText)) {
+                header = rawText;
+                lesson = null;
+                continue;
+              }
               const parsed = parseStudentRawText(rawText);
               if (!parsed.name || shouldHideStatus(parsed.status)) continue;
+              if (!lesson) {
+                lesson = {room, teacher:header ? extractTeacherName(header) : "", subject:getSubjectName(header), lessonType:detectClassType(header), students:[]};
+                lessons.push(lesson);
+              }
+              const {teacher,subject,lessonType,students} = lesson;
               const sourceStatus = detectStudentStatusFromTokens(rawText.trim().split(/\s+/).slice(1)) || parsed.status;
               const status = TimetableAlimtalk.scheduleStatus(sourceStatus);
               const key = JSON.stringify([parsed.name, parsed.school, col, teacher, subject, lessonType, status]);
@@ -12233,7 +12244,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               block.held ||= note.held;
               students.push({...parsed, rawText, hour, room, subject, teacher, lessonType, block});
             }
-            if (students.length) lessons.push({room, teacher, subject, lessonType, students});
           });
           if (lessons.length) byHour.set(hour, lessons);
         }
@@ -12324,7 +12334,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                     (entry.lessonType ? getMobileTypeBadgeHtml(entry.lessonType) : "") +
                     (entry.status ? "<span class='teacher-simple-chip " + statusClass + "'>" + escapeHtml(statusLabel) + "</span>" : "") +
                     firstLessonButton(entry.name,entry.school,entry.status,entry.subject,entry.teacher) + "<span class='teacher-simple-chip subject'>" + escapeHtml(entry.subject || "수업") + "</span>" +
-                    (target ? classroomGuideButton(target) : "<span class='teacher-simple-chip room'>" + escapeHtml(entry.room) + "</span>") +
+                    (target ? classroomGuideButton(target, entry.teacher, entry.block.start) : "<span class='teacher-simple-chip room'>" + escapeHtml(entry.room) + "</span>") +
                     (entry.teacher ? "<span class='teacher-simple-teacher-label'>" + escapeHtml(entry.teacher) + "T</span>" : "") +
                   "</div>" +
                 "</div>" +
@@ -12352,7 +12362,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           var lessonHtml = lessons.map(function(lesson, idx) {
             var warn = lessons.length > 1 ? " (강의실 " + (idx + 1) + ")" : "";
             const target = classroomGuideTarget(lesson.room, date, lesson.lessonType);
-            const roomChip = target ? classroomGuideButton(target) : "<div class='teacher-room-chip'>" + escapeHtml(lesson.room) + warn + "</div>";
+            const roomChip = target ? classroomGuideButton(target, lesson.teacher, h * 60) : "<div class='teacher-room-chip'>" + escapeHtml(lesson.room) + warn + "</div>";
             var typeBadge = getMobileTypeBadgeHtml(lesson.lessonType);
             var subjectBadge = lesson.subject ? "<span class='mobile-type-badge mobile-type-blue'>" + escapeHtml(lesson.subject) + "</span>" : "";
             var studentHtml = lesson.students.map(function(parsed){
@@ -12630,17 +12640,19 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         if (!parsed) return null;
         return {hall: parsed.building === '본관' ? '1관' : parsed.building, room: parsed.room, date};
       }
-      function classroomGuideButton(target) {
+      function classroomGuideButton(target, teacher, minute) {
         const hall = escapeHtml(target.hall), room = escapeHtml(target.room);
         const label = hall + ' ' + room + ' 안내';
-        return '<button type="button" class="room-guide-button" data-guide-hall="' + hall + '" data-guide-room="' + room + '" data-guide-date="' + escapeHtml(target.date) + '" aria-haspopup="dialog" aria-controls="classroomGuideDialog" aria-label="' + label + '" title="' + label + '" onclick="openClassroomGuide(this)">' +
+        const lesson = teacher && Number.isFinite(minute) ? ' data-guide-teacher="' + escapeHtml(teacher) + '" data-guide-minute="' + minute + '"' : '';
+        return '<button type="button" class="room-guide-button"' + lesson + ' data-guide-hall="' + hall + '" data-guide-room="' + room + '" data-guide-date="' + escapeHtml(target.date) + '" aria-haspopup="dialog" aria-controls="classroomGuideDialog" aria-label="' + label + '" title="' + label + '" onclick="openClassroomGuide(this)">' +
           '<span class="room-guide-hall room-building">' + hall + '</span> <span class="room-guide-name">' + room + '</span>' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19.5 10c0 5-7.5 11-7.5 11S4.5 15 4.5 10a7.5 7.5 0 0 1 15 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>';
       }
-      function classroomGuideMap(target) {
+      function classroomGuideMap(target, origin) {
         const hall = escapeHtml(target.hall), room = escapeHtml(target.room);
+        const from = origin ? ' from-hall="' + escapeHtml(origin.hall) + '" from-room="' + escapeHtml(origin.room) + '"' : '';
         const site = {'1관':'덕성빌딩 5층','2관':'덕성빌딩 4층','3관':'반포쇼핑타운 2동 5층 (신반포로 165)'}[target.hall];
-        return '<sedu-room-map hall="' + hall + '" room="' + room + '"><p class="room-map-address">' + site + ' · ' + room + '</p></sedu-room-map>';
+        return '<sedu-room-map hall="' + hall + '" room="' + room + '"' + from + '><p class="room-map-address">' + site + ' · ' + room + '</p></sedu-room-map>';
       }
       function openClassroomGuide(button) {
         const dialog = document.getElementById('classroomGuideDialog');
@@ -12654,6 +12666,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         const body = document.getElementById('classroomGuideBody');
         body.innerHTML = classroomGuideMap(target);
         dialog.showModal();
+        window.updateTeacherRoomGuide?.(dialog);
         body.scrollTop = 0;
       }
       function restoreClassroomGuideFocus() {
@@ -12661,9 +12674,10 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         const opener = dialog.guideOpener;
         if (dialog.open || !opener) return;
         const replacement = opener.isConnected ? opener : Array.from(dialog.guideScope?.querySelectorAll('.room-guide-button') || [])
-          .find(button => button.dataset.guideHall === opener.dataset.guideHall && button.dataset.guideRoom === opener.dataset.guideRoom);
+          .find(button => ['guideDate','guideHall','guideRoom','guideTeacher','guideMinute'].every(key => button.dataset[key] === opener.dataset[key]));
         replacement?.focus({preventScroll:true});
-        dialog.guideOpener = dialog.guideScope = null;
+        dialog.guideOpener = dialog.guideScope = dialog.guideJourney = null;
+        document.getElementById('classroomGuideBody').replaceChildren();
       }
       function getVisitorLookupBuilding(roomName) {
         var text = String(roomName || "");
@@ -12800,6 +12814,16 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             "</div>";
           }).join("") + "</div>";
       }
+      function firstHallRoomLayout() {
+        // Coordinates follow the supplied plan. All routes stay in the corridor and end at a door.
+        return [
+          ["1",400,40,140,160,465,200], ["2",540,40,140,160,610,200],
+          ["3",680,40,85,160,735,200], ["4",765,40,195,160,850,200],
+          ["5",875,200,85,230,875,230], ["6",745,260,130,170,795,260],
+          ["7",600,260,145,170,655,260], ["8",445,260,155,170,515,260],
+          ["9",45,200,140,170,185,335]
+        ];
+      }
       function renderVisitorLookupRoomMap(selectedMatch, emptyRooms) {
         var selectedBuilding = selectedMatch ? getVisitorLookupBuilding(selectedMatch.room) : "본관";
         var activeRoom = selectedMatch ? getVisitorLookupRoomNumber(selectedMatch.room) : "";
@@ -12831,14 +12855,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             "</div>" +
             "<div class='visitor-map-textonly'><div><div class='visitor-map-textonly-title'>" + escapeHtml(selectedMatch.room) + "</div><div class='visitor-map-textonly-sub'>이 강의실의 이동 경로는 데스크에 문의해주세요.</div></div></div>";
         }
-        // Coordinates follow the supplied plan. All routes stay in the corridor and end at a door.
-        var rooms = [
-          ["1",400,40,140,160,465,200], ["2",540,40,140,160,610,200],
-          ["3",680,40,85,160,735,200], ["4",765,40,195,160,850,200],
-          ["5",875,200,85,230,875,230], ["6",745,260,130,170,795,260],
-          ["7",600,260,145,170,655,260], ["8",445,260,155,170,515,260],
-          ["9",45,200,140,170,185,335]
-        ];
+        var rooms = firstHallRoomLayout();
         var emptySet = {};
         (emptyRooms || []).forEach(function(item) {
           if (item.building === "본관" && item.number) emptySet[item.number] = true;
