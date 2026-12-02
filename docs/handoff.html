@@ -13,12 +13,13 @@
 .time-field{display:flex;flex-direction:column;gap:7px;min-width:0}.time-field>span{font-size:11px;font-weight:650;color:var(--muted)}.time-input{display:grid;grid-template-columns:minmax(0,1fr) 10px minmax(0,1fr);align-items:center;border:1px solid #bdc8d5;border-radius:4px;background:white;min-height:42px}.time-input input{border:0;min-width:0;text-align:center;padding:9px 2px;font-variant-numeric:tabular-nums;background:none}.time-input b{text-align:center;font-weight:500;color:#6a7787}.time-input input:focus-visible{outline-offset:-3px}.board-empty{text-align:center;padding:70px 20px;color:var(--muted)}.board-empty h3{font-size:18px;color:var(--navy)}.board-empty p{font-size:13px;line-height:1.7}
 @media(max-width:600px){.time-field{gap:4px}.time-input input{font-size:16px;min-height:40px}.time-input{min-height:40px}}
 .shell{margin:0;max-width:none;height:calc(100dvh - 44px);min-height:0;border-radius:0;box-shadow:none}.status.error{color:#a03221}#saveRetry,#reloadDraft{font-size:12px;min-height:32px;margin-bottom:5px}#shell[inert]{opacity:.65}#accountName{font-size:12px}
+.inbox-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.inbox-title button{min-height:32px;padding:4px 9px;font-size:12px}
 </style>
 <div class="demo"><div><b id="accountName">시간표 연결 중</b></div><div class="switches"><button id="teacherTab" aria-pressed="true">선생님</button><button hidden id="adminTab" aria-pressed="false">관리자 수신함</button></div></div>
-<main class="shell" id="shell"><header class="head"><div><h1 id="title">시간표 전달</h1><div class="subtitle" id="subtitle">내가 알고 있는 수업을 한눈에, 관리자에게 정확하게.</div></div><div class="head-actions"><input type="date" id="date" class="date" value="2026-10-01" aria-label="시간표 날짜"><button class="close" id="close" aria-label="시간표 전달 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></header>
+<main class="shell" id="shell"><header class="head"><div><h1 id="title">시간표 전달</h1><div class="subtitle" id="subtitle">내가 알고 있는 수업을 한눈에, 관리자에게 정확하게.</div></div><div class="head-actions"><input type="date" id="date" class="date" aria-label="시간표 날짜"><button class="close" id="close" aria-label="시간표 전달 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></header>
 <form class="entry" id="entry"><div class="fields"><label>학생명<input id="student" placeholder="이름을 입력하세요" autocomplete="off" maxlength="30" required></label><div class="time-field"><span>시작 시간</span><div class="time-input" role="group" aria-label="시작 시간"><input id="startHour" value="14" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" aria-label="시작 시간 시" required><b aria-hidden="true">:</b><input id="startMinute" value="00" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" aria-label="시작 시간 분" required></div></div><div class="time-field"><span>종료 시간</span><div class="time-input" role="group" aria-label="종료 시간"><input id="endHour" value="16" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" aria-label="종료 시간 시" required><b aria-hidden="true">:</b><input id="endMinute" value="00" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" aria-label="종료 시간 분" required></div></div><label>수업 유형<select id="type"><option>개별</option><option>1:1</option><option>그룹</option></select></label><label>비고 · 선택<input id="note" maxlength="150" placeholder="예: 9/11 당일취소 보강"></label><button class="primary" id="add">학생 추가</button></div><div class="entry-note"><span id="feedback" role="status">Enter로 추가 · 시간·유형 유지 · 과목은 아래 시간대에서 입력하세요.</span><button id="cancelEdit" type="button" hidden>수정 취소</button><button id="remove" type="button" hidden>이 학생 삭제</button><button id="undo" type="button" hidden>삭제 실행 취소</button></div></form>
 <div class="admin-note" id="adminNote" hidden>전달받은 내용입니다. 운영 시간표를 수동으로 수정한 뒤 ‘반영 완료’를 표시하세요.</div>
-<div class="body" id="body"><aside class="inbox" id="inbox" hidden><div class="inbox-title">제출 시간표 <span id="receiptCount"></span></div><div class="inbox-filters"><input id="teacherSearch" aria-label="강사 검색" placeholder="강사 검색"><select id="stateFilter" aria-label="처리 상태"><option value="all">전체 상태</option><option>미확인</option><option>확인 중</option><option>반영 완료</option></select></div><div id="receipts"></div></aside><section class="workspace"><div class="board-head"><div><h2 id="boardTitle">10월 1일 목요일 · 작성 중</h2><p id="boardSub" style="margin-top:5px">시간대의 과목을 누르면 직접 입력 · 학생을 누르면 수업 수정</p></div><div class="legend"><i></i>시간대별 최대 동시 인원</div><select id="versions" aria-label="제출 버전" hidden></select></div><div class="scroll"><div class="board" id="board"></div></div></section></div>
+<div class="body" id="body"><aside class="inbox" id="inbox" hidden><div class="inbox-title"><span>제출 시간표 <span id="receiptCount"></span></span><button type="button" id="refreshInbox" aria-label="수신함 새로고침">새로고침</button></div><div class="inbox-filters"><input id="teacherSearch" aria-label="강사 검색" placeholder="강사 검색"><select id="stateFilter" aria-label="처리 상태"><option value="all">전체 상태</option><option>미확인</option><option>확인 중</option><option>반영 완료</option></select></div><div id="receipts"></div></aside><section class="workspace"><div class="board-head"><div><h2 id="boardTitle"></h2><p id="boardSub" style="margin-top:5px">시간대의 과목을 누르면 직접 입력 · 학생을 누르면 수업 수정</p></div><div class="legend"><i></i>시간대별 최대 동시 인원</div><select id="versions" aria-label="제출 버전" hidden></select></div><div class="scroll"><div class="board" id="board"></div></div></section></div>
 <footer class="foot"><div><div class="summary" id="summary"></div><button id="saveRetry" type="button" hidden>저장 재시도</button><button id="reloadDraft" type="button" hidden>서버 초안 다시 불러오기</button><div class="status" id="status" role="status">초안을 불러오는 중입니다.</div></div><div class="send-area" id="sendArea"><small>전송한 내용은 관리자가 확인한 뒤<br>라이브 시간표에 수동 반영합니다.</small><button class="primary" id="send">관리자에게 전송</button></div><div class="admin-tools" id="adminTools" hidden><button id="review">확인 중으로 표시</button><button id="done" class="primary">반영 완료</button></div></footer></main>
 <div id="closed" hidden><h2>작성을 잠시 멈췄습니다.</h2><p>보관된 초안은 다시 열면 이어서 작성할 수 있습니다.</p><button class="primary" id="reopen">시간표 다시 열기</button></div>
 <dialog id="leave"><h2>아직 전송하지 않은 내용이 있습니다.</h2><p>작성한 내용은 아직 관리자에게 전달되지 않았습니다. 임시 보관하면 다음에 이어서 작성할 수 있습니다.</p><div class="actions"><button id="stay" class="primary">계속 작성</button><button id="keep">임시 보관 후 이동</button><button id="discard">변경사항 버리기</button></div></dialog>
@@ -31,8 +32,20 @@ const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStar
 function parse(s){s=s.trim();let m;if((m=s.match(/^(\d{1,2}):(\d{2})$/)))return +m[1]<=24&&+m[2]<60&&(+m[1]<24||+m[2]===0)?+m[1]*60 + +m[2]:NaN;if(/^\d{1,2}$/.test(s))return +s<=24?+s*60:NaN;if(/^\d{3,4}$/.test(s))return parse(s.slice(0,-2)+':'+s.slice(-2));return NaN;}
 function label(d){return new Date(d+'T12:00:00+09:00').toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Seoul'});}
 function current(){return submissions.find(s=>s.id===selected);}
-function currentVersion(){return current()?.versions.find(v=>v.number===version);}
-function mark(){dirty=true;render();scheduleSave();}
+function currentVersion(){
+  const receipt=current();
+  return receipt?.loaded ? receipt.versions.find(v=>v.number===version) : null;
+}
+function canReviewHandoffs(){return !!(identity?.canReviewHandoffs ?? identity?.admin);}
+let inboxRequest=0;
+function scheduleKey(lessons, hourSubjects){
+  const entries=lessons.map(r=>[r.name,r.start,r.end,r.type,r.note||'']);
+  const hours=Object.keys(hourSubjects).filter(hour=>hourSubjects[hour]).sort((a,b)=>a-b);
+  return JSON.stringify([entries,hours.map(hour=>[hour,hourSubjects[hour]])]);
+}
+function updateDirty(){dirty=scheduleKey(rows,subjects)!==scheduleKey(saved,savedSubjects);}
+function unfinished(){return editing!==null||!!$('student').value.trim()||!!$('note').value.trim();}
+function mark(){updateDirty();render();scheduleSave();}
 function resetEdit(){editing=null;$('student').value='';$('note').value='';$('add').textContent='학생 추가';$('cancelEdit').hidden=$('remove').hidden=true;$('feedback').textContent='Enter로 추가 · 시간·유형 유지 · 과목은 아래 시간대에서 입력하세요.';$('feedback').classList.remove('error');}
 function render(){const data=mode==='teacher'?rows:currentVersion()?.rows||[];const hourSubjects=mode==='teacher'?subjects:currentVersion()?.subjects||{};const points=[...new Set(data.flatMap(r=>[r.start,r.end]))].sort((a,b)=>a-b);const max=Math.max(4,...points.map(t=>data.filter(r=>r.start<=t&&r.end>t).length));const scale=Math.ceil(max/4)*4;const low=Math.min(11, ...data.map(r=>Math.floor(r.start/60))),high=Math.max(18,...data.map(r=>Math.ceil(r.end/60)));let h='<div class="columns"><div>시간</div><div>수업 · 학생</div><div class="ticks">'+[0,1,2,3,4].map(n=>'<span>'+n*scale/4+'</span>').join('')+'</div></div>';
 for(let hour=low;hour<high;hour++){const a=hour*60,b=a+60,items=data.filter(r=>r.start<b&&r.end>a),groups={};if(!items.length)continue;items.forEach(r=>(groups[r.type]??=[]).push(r));let lessons=Object.entries(groups).map(([name,rs])=>'<div class="lesson"><div class="lesson-head"><strong>'+esc(name)+'</strong><span>'+rs.length+'명 참여</span></div><div class="students">'+rs.map(r=>'<button type="button" class="student '+(r.id===editing?'selected':'')+'" data-edit="'+r.id+'" '+(mode==='admin'?'disabled':'')+'><span>'+esc(r.name)+'</span><small>'+clock(r.start)+'–'+clock(r.end)+'</small>'+(r.note?'<span class="student-note">'+esc(r.note)+'</span>':'')+'</button>').join('')+'</div></div>').join('');const cuts=[a,...points.filter(t=>t>a&&t<b),b];const counts=cuts.slice(0,-1).map(t=>data.filter(r=>r.start<=t&&r.end>t).length);const peak=Math.max(0,...counts);const changes=new Set(counts).size>1;let bars='<div class="peak"><strong>'+peak+'<small>명</small></strong><span>최대 동시</span></div><div class="meter"><div style="width:'+peak/scale*100+'%"></div></div>'+(changes?'<details class="distribution"><summary>중간 변동 보기</summary>'+counts.map((n,i)=>'<div>'+clock(cuts[i])+'–'+clock(cuts[i+1])+' <b>'+n+'명</b></div>').join('')+'</details>':'');
@@ -43,43 +56,285 @@ $('board').querySelectorAll('[data-hour]').forEach(btn=>btn.onclick=()=>{subject
 $('board').querySelectorAll('[data-edit]').forEach(btn=>btn.onclick=()=>{const r=rows.find(r=>r.id===+btn.dataset.edit);editing=r.id;$('student').value=r.name;setTime('start',r.start);setTime('end',r.end);$('type').value=r.type;$('note').value=r.note||'';$('add').textContent='수정 완료';$('cancelEdit').hidden=$('remove').hidden=false;$('feedback').textContent='선택한 학생의 수업을 수정하고 있습니다.';render();scheduleSave();$('student').focus();});}
 $('entry').onsubmit=e=>{e.preventDefault();const name=$('student').value.trim(),start=readTime('start'),end=readTime('end');let error=editing===null&&rows.length>=200?'하루에 최대 200건까지 입력할 수 있습니다. 기존 수업을 수정하거나 다른 날짜를 선택해 주세요.':!name?'학생명을 입력해 주세요.':!Number.isFinite(start)||!Number.isFinite(end)?'시에는 0–24, 분에는 0–59를 입력해 주세요. 24시는 00분만 가능합니다.':start<480||end>1440?'입력 가능한 시간은 08:00–24:00입니다.':end<=start?'종료 시간은 시작 시간보다 늦어야 합니다.':rows.some(r=>r.id!==editing&&r.name.replace(/\s/g,'')===name.replace(/\s/g,'')&&r.start<end&&r.end>start)?'같은 학생의 시간이 겹칩니다. 시간표에서 기존 입력을 수정해 주세요.':'';if(error){$('feedback').textContent=error;$('feedback').classList.add('error');return;}const row={id:editing||++serial,name,start,end,type:$('type').value,note:$('note').value.trim()};rows=editing?rows.map(r=>r.id===editing?row:r):rows.concat(row);setTime('start',start);setTime('end',end);resetEdit();mark();$('student').focus();};
 $('cancelEdit').onclick=()=>{resetEdit();render();scheduleSave();};$('remove').onclick=()=>{deleted=rows.find(r=>r.id===editing);rows=rows.filter(r=>r.id!==editing);resetEdit();$('undo').hidden=false;mark();};$('undo').onclick=()=>{if(deleted&&!rows.some(r=>r.id===deleted.id||r.name.replace(/\s/g,'')===deleted.name.replace(/\s/g,'')&&r.start<deleted.end&&r.end>deleted.start))rows.push(deleted);deleted=null;$('undo').hidden=true;mark();};
-$('subjectCancel').onclick=()=>$('subjectDialog').close();$('subjectForm').onsubmit=e=>{e.preventDefault();subjects[subjectHour]=$('subjectText').value.trim();$('subjectDialog').close();mark();};
+$('subjectCancel').onclick=()=>$('subjectDialog').close();$('subjectForm').onsubmit=e=>{e.preventDefault();const value=$('subjectText').value.trim();if(value)subjects[subjectHour]=value;else delete subjects[subjectHour];$('subjectDialog').close();mark();};
 function readTime(key){const h=$(key+'Hour').value,m=$(key+'Minute').value;return /^\d{1,2}$/.test(h)&&/^\d{1,2}$/.test(m)?parse(h+':'+m.padStart(2,'0')):NaN;}
 function setTime(key,n){$(key+'Hour').value=String(Math.floor(n/60)).padStart(2,'0');$(key+'Minute').value=String(n%60).padStart(2,'0');}
-['startHour','startMinute','endHour','endMinute'].forEach(id=>{const el=$(id);el.onfocus=()=>el.select();el.oninput=()=>{el.value=el.value.replace(/\D/g,'').slice(0,2);};el.onblur=()=>{if(el.value)el.value=el.value.padStart(2,'0');};el.onkeydown=e=>{if(e.key===':'&&id.endsWith('Hour')){e.preventDefault();$(id.replace('Hour','Minute')).focus();}if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const max=id.endsWith('Hour')?24:59;el.value=String(Math.max(0,Math.min(max,(Number(el.value)||0)+(e.key==='ArrowUp'?1:-1)))).padStart(2,'0');scheduleSave();}};});
+['startHour','startMinute','endHour','endMinute'].forEach(id=>{const el=$(id);el.onfocus=()=>el.select();el.oninput=()=>{el.value=el.value.replace(/\D/g,'').slice(0,2);};el.onblur=()=>{if(el.value.length===1){el.value=el.value.padStart(2,'0');scheduleSave();}};el.onkeydown=e=>{if(e.key===':'&&id.endsWith('Hour')){e.preventDefault();$(id.replace('Hour','Minute')).focus();}if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const max=id.endsWith('Hour')?24:59;el.value=String(Math.max(0,Math.min(max,(Number(el.value)||0)+(e.key==='ArrowUp'?1:-1)))).padStart(2,'0');scheduleSave();}};});
 function clearUndo(){deleted=null;$('undo').hidden=true;}
 // The embedding timetable owns Firebase authentication. Tokens never enter this frame.
 let parentOrigin='',identity=null,revision=0,loaded=false,locked=true,timer=null,inFlight=null,pendingWrite=null,pendingSubmit=null,lastStored='',rpcSerial=0;
+let latestSubmission=null, draftSavedAt=null, loadedDraftDay='', failedDraftDay='', sending=false;
 const waiting=new Map();
 function rpc(body){return new Promise((resolve,reject)=>{if(!parentOrigin)return reject(Error('UNAUTHORIZED'));const id=String(++rpcSerial);const timeout=setTimeout(()=>{waiting.delete(id);reject(Error('TIMEOUT'));},25000);waiting.set(id,{resolve,reject,timeout});parent.postMessage({channel:'timetable-handoff',id,body},parentOrigin);});}
-window.addEventListener('message',async e=>{if(e.source!==parent)return;const m=e.data;if(!m||m.channel!=='timetable-handoff')return;if(m.type==='init'&&!parentOrigin){parentOrigin=e.origin;try{const r=await rpc({action:'identity'});identity=r.identity;$('accountName').textContent=identity.name+' · 시간표 전달';$('adminTab').hidden=!identity.admin;await loadDay(day);}catch(error){notice(error);}return;}if(e.origin!==parentOrigin)return;if(m.type==='close'){requestClose();return;}const item=waiting.get(m.id);if(item){clearTimeout(item.timeout);waiting.delete(m.id);m.error?item.reject(Error(m.error)):item.resolve(m.result);}});
+window.addEventListener('message',async e=>{if(e.source!==parent)return;const m=e.data;if(!m||m.channel!=='timetable-handoff')return;if(m.type==='init'&&!parentOrigin){parentOrigin=e.origin;
+  if(typeof m.date==='string'&&/^20\d{2}-\d{2}-\d{2}$/.test(m.date)&&Number.isFinite(Date.parse(m.date))&&new Date(m.date).toISOString().slice(0,10)===m.date){
+    day=m.date;$('date').value=day;
+  }
+  try{const r=await rpc({action:'identity'});identity=r.identity;$('accountName').textContent=identity.name+' · 시간표 전달';$('adminTab').hidden=!canReviewHandoffs();await loadDay(day);}catch(error){notice(error);}return;}if(e.origin!==parentOrigin)return;if(m.type==='close'){requestClose();return;}const item=waiting.get(m.id);if(item){clearTimeout(item.timeout);waiting.delete(m.id);m.error?item.reject(Error(m.error)):item.resolve(m.result);}});
 function stamp(value){return new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});}
-function setLocked(value){locked=value;['teacherSearch','stateFilter','versions'].forEach(id=>$(id).disabled=value);$('inbox').inert=value;$('entry').inert=value;$('board').inert=value;$('date').disabled=value;$('teacherTab').disabled=value;$('adminTab').disabled=value;$('review').disabled=value;$('done').disabled=value;if(loaded)render();}
+function setLocked(value){locked=value;['teacherSearch','stateFilter','versions','refreshInbox'].forEach(id=>$(id).disabled=value);$('inbox').inert=value;$('entry').inert=value;$('board').inert=value;$('date').disabled=value;$('teacherTab').disabled=value;$('adminTab').disabled=value;$('review').disabled=value;$('done').disabled=value;if(loaded)render();if(mode==='admin')updateReviewControls();}
 function payload(){return {rows:copy(rows),subjects:copy(subjects),editing,form:['student','startHour','startMinute','endHour','endMinute','type','note'].map(id=>$(id).value)};}
-function notice(error){const messages={CONFLICT:'다른 창에서 수정되었습니다. 현재 입력을 확인한 뒤 서버 초안을 다시 불러와 주세요.',FORBIDDEN:'시간표 전달 권한이 없습니다.',UNAUTHORIZED:'로그인이 만료되었습니다. 다시 로그인해 주세요.',SESSION_CHANGED:'계정이 변경되었습니다. 창을 다시 열어 주세요.',INVALID_DATA:'입력 내용을 확인해 주세요.',UNFINISHED_INPUT:'입력 중인 학생을 먼저 추가하거나 수정을 마쳐 주세요.'};$('status').textContent=messages[error.message]||'서버 저장을 확인하지 못했습니다. 입력은 이 창에 남아 있습니다. 다시 시도해 주세요.';$('status').classList.add('error');$('reloadDraft').hidden=error.message!=='CONFLICT';$('saveRetry').hidden=error.message==='CONFLICT';}
-function storedNotice(){$('status').classList.remove('error');$('saveRetry').hidden=$('reloadDraft').hidden=true;$('status').textContent='초안 저장됨 · '+stamp(Date.now())+(dirty?' · 아직 미전송':'');}
-function scheduleSave(){if(!loaded||mode!=='teacher'||locked)return;dirty=true;clearTimeout(timer);$('status').textContent='초안 저장 대기 중';timer=setTimeout(()=>flush().catch(notice),700);}
-function flush(){clearTimeout(timer);if(inFlight)return inFlight;const work=(async()=>{while(pendingWrite||JSON.stringify(payload())!==lastStored){const attempt=pendingWrite||(pendingWrite={action:'saveDraft',date:day,revision,operationId:crypto.randomUUID(),data:payload()});const r=await rpc(attempt);revision=r.revision;lastStored=JSON.stringify(attempt.data);pendingWrite=null;storedNotice();}})();inFlight=work.finally(()=>{inFlight=null;});return inFlight;}
-async function loadDay(next){clearTimeout(timer);setLocked(true);loaded=false;$('status').textContent='초안을 불러오는 중입니다.';try{const r=await rpc({action:'draft',date:next});day=next;revision=r.revision;rows=copy(r.draft.rows);subjects=copy(r.draft.subjects);saved=copy(r.latest?.rows||[]);savedSubjects=copy(r.latest?.subjects||{});resetEdit();r.draft.form.forEach((v,i)=>$(['student','startHour','startMinute','endHour','endMinute','type','note'][i]).value=v);editing=r.draft.editing;if(editing){$('add').textContent='수정 완료';$('remove').hidden=$('cancelEdit').hidden=false;}serial=Math.max(10,...rows.map(r=>r.id));dirty=JSON.stringify({rows,subjects})!==JSON.stringify({rows:saved,subjects:savedSubjects})||!!$('student').value||!!$('note').value;clearUndo();pendingWrite=null;lastStored=JSON.stringify(payload());loaded=true;setLocked(false);storedNotice();render();}catch(e){$('date').value=day;notice(e);$('saveRetry').hidden=false;throw e;}}
+function notice(error){
+  const messages={
+    CONFLICT:'다른 창에서 수정되었습니다. 현재 입력을 확인한 뒤 서버 초안을 다시 불러와 주세요.',
+    FORBIDDEN:'시간표 전달 권한이 없습니다.',
+    UNAUTHORIZED:'로그인이 만료되었습니다. 다시 로그인해 주세요.',
+    SESSION_CHANGED:'계정이 변경되었습니다. 창을 다시 열어 주세요.',
+    INVALID_DATA:'입력 내용을 확인해 주세요.',
+    INVALID_DATE:'시간표 날짜를 확인해 주세요.',
+    OVERLAP:'같은 학생의 수업 시간이 겹칩니다.',
+    INVALID_OPERATION:'저장 요청을 확인하지 못했습니다. 입력 내용을 확인하고 다시 시도해 주세요.',
+    UNFINISHED_INPUT:'입력 중인 학생을 먼저 추가하거나 수정을 마쳐 주세요.'
+  };
+  let message='서버 저장을 확인하지 못했습니다. 입력은 이 창에 남아 있습니다. 다시 시도해 주세요.';
+  let retryLabel='저장 재시도';
+  if(pendingSubmit){
+    message='전송 결과를 확인하지 못했습니다. 전송 재시도로 결과를 확인해 주세요.';
+    retryLabel='전송 재시도';
+  }else if(failedDraftDay){
+    message='선택한 날짜의 초안을 불러오지 못했습니다. 다시 시도해 주세요.';
+    retryLabel='초안 다시 불러오기';
+  }else if(!identity){
+    message='계정 정보를 불러오지 못했습니다. 다시 시도해 주세요.';
+    retryLabel='다시 연결';
+  }
+  $('status').textContent=messages[error.message]||message;
+  $('status').classList.add('error');
+  $('reloadDraft').hidden=error.message!=='CONFLICT';
+  $('saveRetry').hidden=error.message==='CONFLICT';
+  $('saveRetry').textContent=retryLabel;
+}
+function storedNotice(){
+  const status=$('status');
+  status.classList.remove('error');
+  $('saveRetry').hidden=$('reloadDraft').hidden=true;
+  if(!dirty&&!unfinished()&&latestSubmission){
+    status.textContent=latestSubmission.number+'차 전송 완료 · '+latestSubmission.state+' · '+stamp(latestSubmission.time);
+    return;
+  }
+  status.textContent=draftSavedAt?'초안 저장됨 · '+stamp(draftSavedAt)+(dirty||unfinished()?' · 아직 미전송':''):'저장된 초안이 없습니다.';
+}
+function scheduleSave(){
+  if(!loaded||mode!=='teacher'||locked)return;
+  clearTimeout(timer);
+  if(!pendingWrite&&JSON.stringify(payload())===lastStored){storedNotice();return;}
+  $('status').textContent='초안 저장 대기 중';
+  timer=setTimeout(()=>flush().catch(notice),700);
+}
+function flush(){
+  clearTimeout(timer);
+  if(inFlight)return inFlight;
+  const work=(async()=>{
+    while(pendingWrite||JSON.stringify(payload())!==lastStored){
+      const attempt=pendingWrite||(pendingWrite={action:'saveDraft',date:day,revision,operationId:crypto.randomUUID(),data:payload()});
+      let result;
+      try{result=await rpc(attempt);}
+      catch(error){
+        if(['INVALID_DATA','INVALID_DATE','INVALID_OPERATION','OVERLAP','UNFINISHED_INPUT'].includes(error.message))pendingWrite=null;
+        throw error;
+      }
+      revision=result.revision;
+      draftSavedAt=result.updatedAt;
+      lastStored=JSON.stringify(attempt.data);
+      pendingWrite=null;
+    }
+    storedNotice();
+  })();
+  inFlight=work.finally(()=>{inFlight=null;});
+  return inFlight;
+}
+async function loadDay(next){
+  clearTimeout(timer);
+  const preserve=loaded&&next===loadedDraftDay;
+  setLocked(true);
+  loaded=false;
+  failedDraftDay='';
+  if(!preserve){
+    day=next;loadedDraftDay='';
+    rows=[];subjects={};saved=[];savedSubjects={};latestSubmission=null;draftSavedAt=null;
+    dirty=false;resetEdit();clearUndo();
+    setTime('start',840);setTime('end',960);$('type').value='개별';
+    render();
+  }
+  $('status').textContent='초안을 불러오는 중입니다.';
+  try{
+    const result=await rpc({action:'draft',date:next});
+    revision=result.revision;
+    draftSavedAt=result.updatedAt||null;
+    rows=copy(result.draft.rows);subjects=copy(result.draft.subjects);
+    latestSubmission=result.latest;
+    saved=copy(result.latest?.rows||[]);savedSubjects=copy(result.latest?.subjects||{});
+    resetEdit();
+    result.draft.form.forEach((v,i)=>$(['student','startHour','startMinute','endHour','endMinute','type','note'][i]).value=v);
+    editing=result.draft.editing;
+    if(editing){$('add').textContent='수정 완료';$('remove').hidden=$('cancelEdit').hidden=false;}
+    serial=Math.max(10,...rows.map(r=>r.id));
+    updateDirty();clearUndo();
+    pendingWrite=null;lastStored=JSON.stringify(payload());loadedDraftDay=next;loaded=true;
+    setLocked(false);storedNotice();
+  }catch(error){
+    failedDraftDay=next;
+    loaded=preserve;
+    if(preserve)setLocked(false);
+    else $('adminTab').disabled=!canReviewHandoffs();
+    notice(error);throw error;
+  }
+}
 $('entry').addEventListener('input',scheduleSave);$('entry').addEventListener('change',scheduleSave);
-function guard(action){if(locked)return;if(mode==='teacher'&&(dirty||$('student').value.trim()||$('note').value.trim())){pending=action;$('leave').showModal();}else action();}
+function guard(action){if(locked)return;if(mode==='teacher'&&(dirty||unfinished())){pending=action;$('leave').showModal();}else action();}
 $('stay').onclick=()=>{$('leave').close();pending=null;};
 $('keep').onclick=async()=>{const action=pending;try{await flush();$('leave').close();pending=null;await action?.();}catch(e){$('leave').close();notice(e);}};
 $('discard').onclick=async()=>{try{rows=copy(saved);subjects=copy(savedSubjects);resetEdit();clearUndo();dirty=false;await flush();dirty=false;const action=pending;pending=null;$('leave').close();render();await action?.();}catch(e){$('leave').close();notice(e);}};
 $('leave').oncancel=()=>pending=null;
-function requestClose(){if(!loaded&&!pendingWrite&&!pendingSubmit){parent.postMessage({channel:'timetable-handoff',type:'closed'},parentOrigin);return;}guard(async()=>{try{if(mode==='teacher')await flush();parent.postMessage({channel:'timetable-handoff',type:'closed'},parentOrigin);}catch(e){notice(e);}});}
+function requestClose(){
+  const close=()=>parent.postMessage({channel:'timetable-handoff',type:'closed'},parentOrigin);
+  // The draft was acknowledged before submission. Reopening reads the server's actual result.
+  if((pendingSubmit&&!sending)||(!loaded&&!pendingWrite&&!pendingSubmit)){close();return;}
+  guard(async()=>{try{if(mode==='teacher')await flush();close();}catch(e){notice(e);}});
+}
 $('close').onclick=requestClose;
-$('date').onchange=()=>{const next=$('date').value;$('date').value=day;if(!next||next===day)return;guard(async()=>{try{if(mode==='teacher')await flush();await loadDay(next);if(mode==='admin')await loadInbox();}catch(e){notice(e);}});};
-async function send(){if(!loaded)return;if($('student').value.trim()||$('note').value.trim()||editing!==null){$('feedback').textContent='입력 중인 학생을 먼저 추가하거나 수정을 마쳐 주세요.';$('feedback').classList.add('error');return;}setLocked(true);try{if(!pendingSubmit){await flush();pendingSubmit={action:'submit',date:day,revision,operationId:crypto.randomUUID(),data:payload()};}const result=await rpc(pendingSubmit);revision=result.revision;saved=copy(result.version.rows);savedSubjects=copy(result.version.subjects);pendingSubmit=null;dirty=false;lastStored=JSON.stringify(payload());setLocked(false);storedNotice();$('status').textContent=result.version.number+'차 전송 완료 · 관리자가 확인 후 수동 반영합니다.';}catch(e){if(['CONFLICT','FORBIDDEN','UNAUTHORIZED','SESSION_CHANGED','INVALID_DATA','INVALID_DATE','INVALID_OPERATION','OVERLAP','UNFINISHED_INPUT'].includes(e.message))pendingSubmit=null;if(!pendingSubmit)setLocked(false);notice(e);}}
+$('date').onchange=()=>{const next=$('date').value;$('date').value=day;if(!next||next===day)return;if(mode==='admin'){if(!locked){day=next;loadInbox();}return;}guard(async()=>{try{await flush();await loadDay(next);}catch(e){notice(e);}});};
+async function send(){
+  if(!loaded||mode!=='teacher'||sending||(locked&&!pendingSubmit))return;
+  if(unfinished()){
+    $('feedback').textContent='입력 중인 학생을 먼저 추가하거나 수정을 마쳐 주세요.';
+    $('feedback').classList.add('error');return;
+  }
+  if(!pendingSubmit&&(!rows.length||!dirty))return;
+  sending=true;setLocked(true);
+  try{
+    if(!pendingSubmit){
+      await flush();
+      pendingSubmit={action:'submit',date:day,revision,operationId:crypto.randomUUID(),data:payload()};
+    }
+    const result=await rpc(pendingSubmit);
+    revision=result.revision;
+    latestSubmission=result.version;
+    draftSavedAt=result.version.time;
+    saved=copy(result.version.rows);savedSubjects=copy(result.version.subjects);
+    lastStored=JSON.stringify(pendingSubmit.data);pendingSubmit=null;
+    updateDirty();setLocked(false);storedNotice();
+  }catch(error){
+    // A timeout can occur after the server has committed. Retry that same submission.
+    if(['CONFLICT','FORBIDDEN','UNAUTHORIZED','SESSION_CHANGED','INVALID_DATA','INVALID_DATE','INVALID_OPERATION','INVALID_ACTION','NOT_FOUND','OVERLAP','UNFINISHED_INPUT'].includes(error.message))pendingSubmit=null;
+    if(!pendingSubmit)setLocked(false);
+    notice(error);
+  }finally{sending=false;}
+}
 $('send').onclick=send;
-$('saveRetry').onclick=async()=>{try{if(mode==='admin'){await loadInbox();return;}if(!identity){const r=await rpc({action:'identity'});identity=r.identity;$('accountName').textContent=identity.name+' · 시간표 전달';$('adminTab').hidden=!identity.admin;}if(!loaded)await loadDay(day);else if(pendingSubmit)await send();else await flush();}catch(e){notice(e);}};
+$('saveRetry').onclick=async()=>{try{if(mode==='admin'){await loadInbox();return;}if(!identity){const r=await rpc({action:'identity'});identity=r.identity;$('accountName').textContent=identity.name+' · 시간표 전달';$('adminTab').hidden=!canReviewHandoffs();}if(failedDraftDay&&loaded)await $('reloadDraft').onclick();else if(!loaded)await loadDay(day);else if(pendingSubmit)await send();else await flush();}catch(e){notice(e);}};
 $('reloadDraft').onclick=async()=>{if(mode==='admin'){await loadInbox();return;}if(!confirm('이 창의 미저장 내용을 버리고 서버에 보관된 초안을 불러올까요?'))return;pendingWrite=null;pendingSubmit=null;try{await loadDay(day);}catch(e){notice(e);}};
-async function loadInbox(){submissions.splice(0);selected='';version=1;renderInbox();render();setLocked(true);$('status').textContent='제출 시간표를 불러오는 중입니다.';try{let cursor=null,items=[];do{const r=await rpc({action:'list',date:day,cursor});items.push(...r.items);cursor=r.cursor;}while(cursor);submissions.splice(0,submissions.length,...items.map(x=>({id:x.uid,teacher:x.teacher,day,versions:[x.latest],loaded:false})));selected=submissions[0]?.id||'';version=current()?.versions[0]?.number||1;if(selected)await loadVersions();renderInbox();render();}catch(e){notice(e);}finally{setLocked(false);}}
-async function loadVersions(){const s=current();if(!s||s.loaded)return;const r=await rpc({action:'versions',date:day,uid:s.id});s.versions=r.versions.sort((a,b)=>a.number-b.number);s.loaded=true;version=s.versions.at(-1)?.number||1;}
-function renderInbox(){const shown=submissions.filter(s=>s.teacher.includes($('teacherSearch').value)&&($('stateFilter').value==='all'||s.versions.at(-1)?.state===$('stateFilter').value));if(!shown.some(s=>s.id===selected)){selected='';version=1;}$('receiptCount').textContent=shown.length+'건';$('receipts').innerHTML=shown.map(s=>{const v=s.versions.at(-1);return '<button class="receipt" data-receipt="'+esc(s.id)+'" aria-pressed="'+(selected===s.id)+'"><div class="receipt-top"><strong>'+esc(s.teacher)+'</strong><em>'+esc(v.state)+'</em></div><small>'+stamp(v.time)+' · '+v.number+'차 제출</small></button>';}).join('')||'<p class="empty" style="padding:16px">조건에 맞는 제출이 없습니다.</p>';$('receipts').querySelectorAll('button').forEach(btn=>btn.onclick=async()=>{if(locked)return;selected=btn.dataset.receipt;setLocked(true);try{await loadVersions();renderInbox();render();}catch(e){notice(e);}finally{setLocked(false);}});$('versions').innerHTML=(current()?.versions||[]).map(v=>'<option value="'+v.number+'" '+(version===v.number?'selected':'')+'>'+v.number+'차 · '+esc(v.state)+'</option>').join('');$('status').textContent=currentVersion()?currentVersion().state+' · '+version+'차 제출 (최근 50개 버전)':'제출을 선택해 주세요.';$('review').disabled=$('done').disabled=!currentVersion();}
-async function setMode(next){if(locked||next===mode)return;if(next==='admin'&&!identity.admin)return;mode=next;$('subtitle').textContent=mode==='teacher'?'내가 알고 있는 수업을 한눈에, 관리자에게 정확하게.':'전달받은 시간표를 확인하고 반영 상태를 관리합니다.';$('entry').hidden=mode==='admin';$('inbox').hidden=$('adminNote').hidden=$('adminTools').hidden=$('versions').hidden=mode!=='admin';$('sendArea').hidden=mode==='admin';$('body').classList.toggle('admin',mode==='admin');$('teacherTab').setAttribute('aria-pressed',mode==='teacher');$('adminTab').setAttribute('aria-pressed',mode==='admin');$('title').textContent=mode==='teacher'?'시간표 전달':'시간표 수신함';$('boardSub').textContent=mode==='teacher'?'시간대의 과목을 누르면 직접 입력 · 학생을 누르면 수업 수정':'제출 원문 보존 · 라이브 시간표는 자동 변경되지 않습니다.';if(mode==='admin')await loadInbox();else await loadDay(day);render();}
-$('adminTab').onclick=()=>{if(mode==='admin')return;guard(async()=>{try{await flush();await setMode('admin');}catch(e){notice(e);}});};$('teacherTab').onclick=()=>setMode('teacher').catch(notice);$('teacherSearch').oninput=$('stateFilter').onchange=()=>{renderInbox();render();};$('versions').onchange=()=>{version=+$('versions').value;renderInbox();render();};
-async function changeStatus(state){const v=currentVersion();if(!v||locked)return;setLocked(true);try{const r=await rpc({action:'status',date:day,uid:selected,operationId:v.operationId,statusRevision:v.statusRevision,state});Object.assign(v,r.version);renderInbox();render();}catch(e){notice(e);}finally{setLocked(false);}}
+function visibleReceipts(){
+  const search=$('teacherSearch').value.trim(), filter=$('stateFilter').value;
+  return submissions.filter(s=>s.teacher.includes(search)&&(filter==='all'||s.latest.state===filter));
+}
+function updateReviewControls(){
+  const v=currentVersion();
+  $('versions').disabled=locked||!v;
+  $('review').disabled=locked||!v||v.state==='확인 중';
+  $('done').disabled=locked||!v||v.state==='반영 완료';
+}
+function inboxStatus(message,error=false){
+  $('status').classList.toggle('error',error);
+  $('status').textContent=message;
+  $('saveRetry').hidden=$('reloadDraft').hidden=true;
+}
+function showReviewStatus(){
+  const v=currentVersion();
+  inboxStatus(v?v.state+' · '+v.number+'차 제출 (최근 50개 버전)':'제출을 선택해 주세요.');
+}
+function inboxError(error){
+  const messages={
+    CONFLICT:'다른 직원이 처리 상태를 변경했습니다. 수신함을 새로고침하여 최신 상태를 확인해 주세요.',
+    FORBIDDEN:'제출 시간표를 검토할 권한이 없습니다.',
+    UNAUTHORIZED:'로그인이 만료되었습니다. 다시 로그인해 주세요.',
+    SESSION_CHANGED:'계정이 변경되었습니다. 창을 다시 열어 주세요.',
+    NOT_FOUND:'선택한 제출본을 찾을 수 없습니다. 수신함을 새로고침해 주세요.'
+  };
+  inboxStatus(messages[error.message]||'수신함의 최신 내용을 확인하지 못했습니다. 새로고침해 주세요.',true);
+}
+async function loadInbox(){
+  const request=++inboxRequest, date=day, previous=selected;
+  submissions.length=0;selected='';version=1;
+  setLocked(true);renderInbox();render();
+  inboxStatus('제출 시간표를 불러오는 중입니다.');
+  try{
+    let cursor=null;
+    const items=[];
+    do{
+      const r=await rpc({action:'list',date,cursor});
+      if(request!==inboxRequest)return;
+      items.push(...r.items);cursor=r.cursor;
+    }while(cursor);
+    submissions.push(...items.map(x=>({id:x.uid,teacher:x.teacher,latest:x.latest,versions:[],loaded:false})));
+    const shown=visibleReceipts();
+    selected=(shown.find(s=>s.id===previous)||shown[0])?.id||'';
+    renderInbox();render();
+    if(selected)await loadVersions(current(),request,date);
+    if(request===inboxRequest){renderInbox();render();showReviewStatus();}
+  }catch(e){if(request===inboxRequest)inboxError(e);}
+  finally{if(request===inboxRequest)setLocked(false);}
+}
+async function loadVersions(receipt,request,date){
+  const r=await rpc({action:'versions',date,uid:receipt.id});
+  if(request!==inboxRequest)return;
+  const versions=r.versions.sort((a,b)=>a.number-b.number);
+  if(!versions.length)throw Error('NOT_FOUND');
+  receipt.versions=versions;receipt.latest=versions.at(-1);receipt.loaded=true;
+  version=receipt.latest.number;
+}
+async function selectReceipt(id){
+  if(locked)return;
+  selected=id;
+  const receipt=current();
+  if(!receipt)return;
+  const request=++inboxRequest;
+  version=receipt.latest.number;
+  setLocked(true);renderInbox();render();
+  inboxStatus('제출본을 불러오는 중입니다.');
+  try{
+    if(!receipt.loaded)await loadVersions(receipt,request,day);
+    if(request===inboxRequest){renderInbox();render();showReviewStatus();}
+  }catch(e){if(request===inboxRequest)inboxError(e);}
+  finally{if(request===inboxRequest)setLocked(false);}
+}
+function renderInbox(){
+  const shown=visibleReceipts();
+  if(!shown.some(s=>s.id===selected)){selected='';version=1;}
+  $('receiptCount').textContent=shown.length+'건';
+  $('receipts').innerHTML=shown.map(s=>{
+    const v=s.latest;
+    return '<button class="receipt" data-receipt="'+esc(s.id)+'" aria-pressed="'+(selected===s.id)+'"><div class="receipt-top"><strong>'+esc(s.teacher)+'</strong><em>'+esc(v.state)+'</em></div><small>'+stamp(v.time)+' · '+v.number+'차 제출</small></button>';
+  }).join('')||'<p class="empty" style="padding:16px">조건에 맞는 제출이 없습니다.</p>';
+  $('receipts').querySelectorAll('button').forEach(btn=>btn.onclick=()=>selectReceipt(btn.dataset.receipt));
+  $('versions').innerHTML=(current()?.versions||[]).map(v=>'<option value="'+v.number+'" '+(version===v.number?'selected':'')+'>'+v.number+'차 · '+esc(v.state)+'</option>').join('');
+  updateReviewControls();
+}
+async function setMode(next){if(next===mode)return;if(next==='admin'&&!canReviewHandoffs())return;if(locked&&!(next==='admin'&&!loaded&&!$('adminTab').disabled))return;mode=next;$('subtitle').textContent=mode==='teacher'?'내가 알고 있는 수업을 한눈에, 관리자에게 정확하게.':'전달받은 시간표를 확인하고 반영 상태를 관리합니다.';$('entry').hidden=mode==='admin';$('inbox').hidden=$('adminNote').hidden=$('adminTools').hidden=$('versions').hidden=mode!=='admin';$('sendArea').hidden=mode==='admin';$('body').classList.toggle('admin',mode==='admin');$('teacherTab').setAttribute('aria-pressed',mode==='teacher');$('adminTab').setAttribute('aria-pressed',mode==='admin');$('title').textContent=mode==='teacher'?'시간표 전달':'시간표 수신함';$('boardSub').textContent=mode==='teacher'?'시간대의 과목을 누르면 직접 입력 · 학생을 누르면 수업 수정':'제출 원문 보존 · 라이브 시간표는 자동 변경되지 않습니다.';if(mode==='admin')await loadInbox();else await loadDay(day);render();}
+$('adminTab').onclick=()=>{
+  if(mode==='admin'||!canReviewHandoffs())return;
+  if(!loaded){if(!$('adminTab').disabled)return setMode('admin');return;}
+  guard(async()=>{try{await flush();await setMode('admin');}catch(e){notice(e);}});
+};
+$('teacherTab').onclick=()=>setMode('teacher').catch(notice);
+$('refreshInbox').onclick=()=>{if(mode==='admin'&&!locked)return loadInbox();};
+$('teacherSearch').oninput=$('stateFilter').onchange=()=>{renderInbox();render();if(!selected||currentVersion())showReviewStatus();};
+$('versions').onchange=()=>{version=+$('versions').value;renderInbox();render();showReviewStatus();};
+async function changeStatus(state){
+  const receipt=current(), v=currentVersion();
+  if(mode!=='admin'||locked||!v||v.state===state)return;
+  const request=++inboxRequest;
+  setLocked(true);
+  try{
+    const r=await rpc({action:'status',date:day,uid:receipt.id,operationId:v.operationId,statusRevision:v.statusRevision,state});
+    if(request!==inboxRequest)return;
+    Object.assign(v,r.version);renderInbox();render();showReviewStatus();
+  }catch(e){
+    if(request!==inboxRequest)return;
+    receipt.loaded=false;receipt.versions=[];
+    renderInbox();render();inboxError(e);
+  }finally{if(request===inboxRequest)setLocked(false);}
+}
 $('review').onclick=()=>changeStatus('확인 중');$('done').onclick=()=>changeStatus('반영 완료');
 window.addEventListener('beforeunload',e=>{if(dirty||pendingWrite||pendingSubmit||$('student').value.trim()||$('note').value.trim()){e.preventDefault();e.returnValue='';}});
 setLocked(true);render();

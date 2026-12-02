@@ -4,6 +4,12 @@
 
 실제 화면과 서버 로직을 연결한 격리 환경에서 초안 복원, 연결 실패 후 재시도, 제출, 관리자 조회, 제출 버전별 상태를 합성 데이터로 검증했습니다. 운영 브라우저의 새 탭은 로그인이 필요해 실제 계정으로 작성·제출하는 운영 종단 간 검증은 수행하지 않았습니다. 운영 학생 데이터나 시험용 제출 기록은 생성하지 않았습니다.
 
+## 일일 교차 검토
+
+1. 선생님은 라이브 시간표에서 수업 날짜를 선택하고 업무 도구의 **시간표 전달**을 엽니다. 학생, 시간, 수업 유형을 입력하고 시간대별 과목을 확인한 뒤 **관리자에게 전송**을 누릅니다.
+2. 관리자나 데스크 직원은 같은 날짜의 **관리자 수신함**을 열고 강사와 제출 차수를 확인합니다. 수신함의 **새로고침**을 누르면 추가 제출과 다른 직원의 처리 결과를 확인할 수 있습니다.
+3. **확인 중**으로 표시하고 제출 내용을 원본 시간표와 대조합니다. 필요한 수정을 원본 시간표에 반영한 뒤 해당 제출본을 **반영 완료**로 표시합니다. 강사는 같은 날짜의 시간표 전달을 다시 열어 제출 차수와 검토 상태를 확인할 수 있습니다.
+
 ## 기능과 데이터 경계
 
 로그인한 사용자가 날짜별 수업을 작성하고 명시적으로 전송합니다. 서버 초안은 본인 전용이며 관리자 수신함에는 전송된 버전만 나타납니다. 초안에는 학생 목록, 시간대별 과목, 입력 중인 이름·네 개의 시/분 필드·유형·비고, 수정 대상이 포함됩니다. 입력 후 700ms 대기하여 자동 저장하고 서버 응답 뒤 저장 완료를 표시합니다.
@@ -20,7 +26,7 @@
 - `liveTimetableHandoffDays/{date}/teachers/{uid}`: 본인 초안과 최신 제출 메타데이터. 하위 `versions/{operationId}`에는 제출 원문과 변경 가능한 관리자 상태를 둡니다.
 - Firebase 프로젝트 `fir-lms-prod`, Functions codebase `live-timetable-handoff`, 리전 `asia-northeast3`, HTTPS 함수 `timetableHandoffApi`. 전달 데이터는 Firebase API → Firestore 경로만 사용하며 GAS·Sheets를 거치지 않습니다.
 
-활성 계정 및 앱 사용 권한을 서버에서 검사합니다. 관리자는 ADMIN 또는 계정·시간표 관리 권한을 가진 STAFF로 판정합니다. 클라이언트가 보낸 역할을 신뢰하지 않습니다. 기존 Firestore 규칙의 해당 경로 기본 거부를 읽기 전용으로 확인했으며 규칙 배포는 하지 않았습니다. 브라우저의 Firestore 직접 접근을 열지 않고 Admin SDK 호출에 앞서 API가 소유권·관리자 권한을 검사합니다.
+활성 계정 및 앱 사용 권한을 서버에서 검사합니다. 시간표 전달 수신함은 ADMIN, STAFF, DESK 계정에서 조회하고 처리할 수 있습니다. TEACHER와 INSTRUCTOR는 자신의 초안과 제출본을 확인할 수 있습니다. 클라이언트가 보낸 역할을 신뢰하지 않습니다. 기존 Firestore 규칙의 해당 경로 기본 거부를 읽기 전용으로 확인했으며 규칙 배포는 하지 않았습니다. 브라우저의 Firestore 직접 접근을 열지 않고 Admin SDK 호출에 앞서 API가 소유권·관리자 권한을 검사합니다.
 
 ## 저장 실패와 충돌
 
@@ -36,14 +42,14 @@ node scripts/handoff-client-test.cjs
 node scripts/handoff-bridge-test.cjs
 ```
 
-서버 테스트 5개는 계정 권한, 입력·중복 시간 검증, 날짜 격리, revision 충돌, 중복 재시도, 제출 원문 보존, 버전별 상태 및 미완료 입력 거부를 확인합니다. 클라이언트 테스트는 초안 저장 직렬화·동시 저장 호출·실패한 날짜 수신함 격리·스크립트 구문을, 브리지 테스트는 source/origin 검사·조회 전용 차단·Firebase 전용 경로·두 배포 HTML의 브리지 일치를 확인합니다.
+서버 테스트는 계정 권한, 입력·중복 시간 검증, 날짜 격리, revision 충돌, 중복 재시도, 제출 원문 보존, 버전별 상태 및 미완료 입력 거부를 확인합니다. 클라이언트 테스트는 초안 저장 직렬화·동시 저장 호출·실패한 날짜 수신함 격리·스크립트 구문을, 브리지 테스트는 source/origin 검사·조회 전용 차단·Firebase 전용 경로·두 배포 HTML의 브리지 일치를 확인합니다.
 
 ## 릴리스 순서
 
-프로젝트 루트에서 전용 codebase만 배포합니다.
+운영 함수에 함께 등록된 처리 경로를 최신 배포 소스와 대조한 뒤 시간표 전달 함수 한 개를 배포합니다.
 
 ```sh
-npx firebase-tools deploy --config firebase.handoff.json --project fir-lms-prod --only functions:live-timetable-handoff --non-interactive
+npx firebase-tools deploy --config firebase.handoff.json --project fir-lms-prod --only functions:live-timetable-handoff:timetableHandoffApi --non-interactive
 ```
 
 함수 배포 성공과 인증 없는 요청 거부를 확인한 뒤 기존 프로젝트 절차로 GitHub Pages 및 clasp 배포를 진행합니다. 프레임 파일과 부모 브리지가 함께 공개되는지 확인하고, 승인된 테스트 계정으로 초안 복원·명시적 제출·관리자 버전 조회·상태 변경을 확인한 뒤 릴리스 완료를 기록합니다. 이 명령은 다른 Functions codebase나 Firestore 규칙을 배포하지 않습니다.
