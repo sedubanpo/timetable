@@ -5,6 +5,10 @@ import {fileURLToPath} from 'node:url';
 
 const {default: playwright} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const docs = fileURLToPath(new URL('../docs/', import.meta.url));
+const hallLocations = {
+  '1관': '덕성빌딩 5층', '2관': '덕성빌딩 4층', '3관': '반포쇼핑타운 2동 5층'
+};
+const hallThreeDirections = 'https://app.notion.com/p/3-3b3d8b6280e780c78fadda35b0a11b00?source=copy_link';
 const browser = await playwright.chromium.launch({channel:'chrome'});
 try {
   const page = await browser.newPage({viewport:{width:1280,height:800}, timezoneId:'Asia/Seoul'});
@@ -41,6 +45,21 @@ try {
     const opener = grid.getByRole('button',{name:title,exact:true});
     await opener.click();
     assert.equal(await dialog.getByRole('heading',{level:2}).innerText(),title);
+    assert.equal(await dialog.getByRole('heading',{level:3}).innerText(),hallLocations[hall]);
+    assert.equal(await dialog.locator('.room-map-address').innerText(),hall === '3관' ? '서울 서초구 신반포로 165' : '서울 서초구 반포대로 300');
+    const guideText = dialog.locator('h2, h3, h4, .room-map-address, .room-map-step, li');
+    assert(await guideText.evaluateAll(elements => elements.every(el => {
+      const style = getComputedStyle(el);
+      return style.fontFamily.split(',')[0].includes('Apple SD Gothic Neo') && Number(style.fontWeight) >= 700;
+    })));
+    const directions = dialog.getByRole('link',{name:'3관 가시는 길 (새 탭)',exact:true});
+    assert.equal(await directions.count(),hall === '3관' ? 1 : 0);
+    if (hall === '3관') {
+      assert.equal(await directions.getAttribute('href'),hallThreeDirections);
+      assert.equal(await directions.getAttribute('target'),'_blank');
+      assert.match(await directions.getAttribute('rel'),/\bnoopener\b/);
+      assert.match(await dialog.locator('.room-map-step').innerText(),/5층/);
+    }
     const image = dialog.locator('img');
     await image.evaluate(img => img.decode());
     assert.equal(await image.getAttribute('src'), 'http://localhost/assets/' + (hall === '2관' ? 'banpo-hall-2-floor.webp' : 'banpo-campus-map.webp'));
@@ -53,7 +72,11 @@ try {
       const doors = [[617,1184],[617,1069],[385,773],[382,612],[380,482],[610,320],[727,380],[763,538],[748,613]];
       assert.deepEqual(end, doors[room-1]);
     } else {
-      assert((await dialog.locator('svg text').textContent()).includes(hall));
+      assert.equal(await dialog.locator('svg text').textContent(),hall + ' · ' + hallLocations[hall]);
+      assert(await dialog.locator('svg text').evaluate(label => {
+        const text = label.getBBox(), box = label.previousElementSibling.getBBox();
+        return text.x >= box.x && text.x + text.width <= box.x + box.width;
+      }));
     }
     if (hall!=='2관' || room===5) {
       if (process.env.GUIDE_CAPTURE) await dialog.screenshot({path:path.join(process.env.GUIDE_CAPTURE,hall+'.png')});
@@ -114,7 +137,11 @@ try {
   await page.evaluate(() => {
     authState.isLookup = true;
     currentSheetName = '12/2(수)';
-    lastData = {headers:['1관-4강의실','2관-6강의실'],grid:{16:[['수학\t개별\t검증강사T','가학생 가상중1 정규'],[]],17:[[],['영어\t개별\t검증강사T','가학생 가상중1 정규']]}};
+    lastData = {headers:['1관-4강의실','2관-6강의실','3관-1강의실'],grid:{
+      16:[['수학\t개별\t검증강사T','가학생 가상중1 정규'],[],[]],
+      17:[[],['영어\t개별\t검증강사T','가학생 가상중1 정규'],[]],
+      18:[[],[],['국어\t개별\t검증강사T','가학생 가상중1 정규']]
+    }};
     resetVisitorLookupIndexCache();
     document.getElementById('searchInput').value = '가학생';
     renderTable(lastData,false);
@@ -126,6 +153,21 @@ try {
   assert.equal(await dialog.locator('.room-guide-route').getAttribute('d'),await inline.locator('.room-guide-route').getAttribute('d'));
   assert.notEqual(await dialog.locator('marker').getAttribute('id'),await inline.locator('marker').getAttribute('id'));
   await page.keyboard.press('Escape');
+  await page.locator('.visitor-lookup-card').nth(2).click();
+  assert.equal(await inline.getByRole('heading',{level:3}).innerText(),hallLocations['3관']);
+  assert.equal(await inline.getByRole('link',{name:'3관 가시는 길 (새 탭)'}).getAttribute('href'),hallThreeDirections);
+  await inline.getByRole('button',{name:'3관 1강의실 안내'}).click();
+  assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  const directions = dialog.getByRole('link',{name:'3관 가시는 길 (새 탭)'});
+  const linkBox = await directions.boundingBox();
+  assert(linkBox && linkBox.x >= 0 && linkBox.x + linkBox.width <= 360 && linkBox.height >= 44);
+  // Exercise the new tab without a network dependency on Notion.
+  await page.context().route(hallThreeDirections,route => route.fulfill({body:'Directions',contentType:'text/plain'}));
+  const [directionsPage] = await Promise.all([page.waitForEvent('popup'),directions.click()]);
+  await directionsPage.waitForLoadState();
+  assert.equal(directionsPage.url(),hallThreeDirections);
+  assert(await dialog.isVisible());
+  await directionsPage.close();
   assert.deepEqual(errors,[]);
   console.log('Passed campus highlights, nine classroom doors, keyboard focus, mobile lesson views, remote classes and dated visitor maps.');
 } finally {

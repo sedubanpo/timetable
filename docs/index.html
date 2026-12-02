@@ -3667,8 +3667,8 @@ root.TimetableNoticeContactsUI={mount};
 
 
 </script>
-    <link rel="stylesheet" href="./classroom-guide.css?v=20261202">
-    <script defer src="./classroom-guide.js?v=20261202"></script>
+    <link rel="stylesheet" href="./classroom-guide.css?v=20261202-2">
+    <script defer src="./classroom-guide.js?v=20261202-2"></script>
 </head>
   <body>
     <div id="loginGate">
@@ -12657,7 +12657,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
       }
       function classroomGuideMap(target) {
         const hall = escapeHtml(target.hall), room = escapeHtml(target.room);
-        const site = {'1관':'덕성빌딩 5층','2관':'덕성빌딩 4층','3관':'반포쇼핑타운 2동'}[target.hall];
+        const site = {'1관':'덕성빌딩 5층','2관':'덕성빌딩 4층','3관':'반포쇼핑타운 2동 5층 (신반포로 165)'}[target.hall];
         return '<sedu-room-map hall="' + hall + '" room="' + room + '"><p class="room-map-address">' + site + ' · ' + room + '</p></sedu-room-map>';
       }
       function openClassroomGuide(button) {

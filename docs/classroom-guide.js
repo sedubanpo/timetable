@@ -69,12 +69,13 @@
       const route = hall === '2관' && rooms[number];
       const shopping = hall === '3관';
       const place = shopping ? '반포쇼핑타운 2동' : '덕성빌딩';
-      const floor = hall === '1관' ? '5층' : '4층';
-      const location = shopping ? place : place + ' ' + floor;
+      const floor = hall === '2관' ? '4층' : '5층';
+      const location = place + ' ' + floor;
+      const address = shopping ? '서울 서초구 신반포로 165' : '서울 서초구 반포대로 300';
       const destination = hall + ' ' + room;
       const steps = route
         ? ['4층 엘리베이터에서 내려 왼쪽 2관 입구로 들어가세요.', route.turn]
-        : shopping ? ['신반포로에 있는 반포쇼핑타운 2동으로 오세요.']
+        : shopping ? ['2동 입구로 들어가 ' + floor + '으로 올라가세요.']
         : ['반포대로에서 금정빌딩과 상화빌딩 사이의 덕성빌딩을 찾으세요.', '엘리베이터로 ' + floor + '에 올라가세요.'];
       const file = route ? 'banpo-hall-2-floor.webp' : 'banpo-campus-map.webp';
       const viewBox = route ? '252 196 712 1200' : '116 1842 2008 1068';
@@ -82,15 +83,17 @@
       this.className = route ? 'room-map-floor' : 'room-map-campus';
       this.innerHTML = `<div class="room-map-layout"><div class="room-map-details">
         <h3>${location}</h3>
-        ${shopping ? '' : '<p class="room-map-address">서울 서초구 반포대로 300</p>'}
+        <p class="room-map-address">${address}</p>
       </div><div class="room-map-directions">
         <h4>${route ? '강의실까지 가는 길' : '찾아오시는 길'}</h4>
-        <ol>${steps.map(step => '<li>' + step + '</li>').join('')}</ol>
+        ${steps.length === 1 ? '<p class="room-map-step">' + steps[0] + '</p>'
+          : '<ol>' + steps.map(step => '<li>' + step + '</li>').join('') + '</ol>'}
+        ${shopping ? '<a class="room-map-directions-link" href="https://app.notion.com/p/3-3b3d8b6280e780c78fadda35b0a11b00?source=copy_link" target="_blank" rel="noopener noreferrer" aria-label="3관 가시는 길 (새 탭)">3관 가시는 길 <span aria-hidden="true">↗</span></a>' : ''}
         ${!route && hall === '2관' ? '<p class="room-map-address">이 강의실의 실내 경로는 데스크에서 확인해 주세요.</p>' : ''}
       </div><figure class="room-map-figure" aria-label="${destination} 안내">
         <div class="room-map-viewport"><div class="room-map-art" role="img" aria-label="${alt}">
           <img src="${new URL(file,assetRoot).href}" alt="" decoding="async" draggable="false">
-          <svg viewBox="${viewBox}" aria-hidden="true" focusable="false">${route ? floorOverlay(route,number) : buildingOverlay(hall,shopping ? place : location)}</svg>
+          <svg viewBox="${viewBox}" aria-hidden="true" focusable="false">${route ? floorOverlay(route,number) : buildingOverlay(hall,location)}</svg>
         </div></div>
         <button type="button" class="room-map-zoom" aria-label="지도 확대" aria-pressed="false">확대</button>
       </figure></div>`;
