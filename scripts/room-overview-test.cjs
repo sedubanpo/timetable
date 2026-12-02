@@ -5,7 +5,7 @@ const raw={headers:['1강의실','2관 1강의실','학생비밀'],grid:{13:[['�
 let authorized=false, reads=0;
 const c={SCHEDULE_START_HOUR:8,SCHEDULE_END_HOUR:23,authenticateFirebaseTeacher_(token){if(token!=='valid')throw Error('UNAUTHORIZED');authorized=true;return {teacherName:'가상'};},getFixedGridData(){assert(authorized);reads++;return raw;}};
 vm.createContext(c);
-for(const name of ['sheetLessonFields_','getSubjectName_','isTeacherHeader_','extractTeacherName_','normalizeTeacherName_','getAuthenticatedRoomOccupancy'])vm.runInContext(serverFunction(name),c);
+for(const name of ['sheetLessonFields_','getSubjectName_','isTeacherHeader_','extractTeacherName_','normalizeTeacherName_','publicRoomLabel_','getAuthenticatedRoomOccupancy'])vm.runInContext(serverFunction(name),c);
 assert.throws(()=>c.getAuthenticatedRoomOccupancy('9/26',false,''),/UNAUTHORIZED/);assert.equal(reads,0);
 const result=c.getAuthenticatedRoomOccupancy('9/26',false,'valid');const json=JSON.stringify(result);
 const tokens=new Map();
@@ -50,6 +50,14 @@ async function lifecycle(){
   elements.roomOverviewPage.hidden=false;pending=client.loadRoomOverview(false);client.authState.loginId='other';resolveRead(result);await pending;assert.equal(rendered,0);
   fail=true;await client.loadRoomOverview(true);assert.match(elements.roomOverviewStatus.textContent,/못했습니다/);assert.equal(elements.roomOverviewRefresh.disabled,false);
   fail=false;pending=client.loadRoomOverview(true);resolveRead(result);await pending;assert.equal(rendered,1);
+  const fragment=fs.readFileSync('scripts/snapshot-client.fragment.js','utf8');
+  vm.runInContext(fragment,client);
+  Object.assign(client,{setTimeout,clearTimeout,snapshotRequest:async()=>({sheet:client.roomOverviewSheet,savedAt:Date.now(),data:result})});
+  for (const invalid of [{error:'SOURCE_UNAVAILABLE'},{rooms:[],rows:[null]}]) {
+    pending=client.loadRoomOverview(true);resolveRead(invalid);await pending;
+    assert.equal(client.roomOverviewData,result,'a malformed live reply uses the valid saved occupancy');
+    assert.match(elements.roomOverviewStatus.textContent,/저장본 표시 중/);
+  }
   console.log('PASS: close during load, account switch isolation, failure/retry, button restoration');
 }
 lifecycle().catch(e=>{console.error(e);process.exitCode=1;});

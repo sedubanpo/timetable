@@ -27,7 +27,7 @@ async function read(statuses) {
 (async () => {
   assert.match(run(`getStudentCardErrorDetail({code:'API_TIMEOUT',requestId:'req_12'})`), /응답 시간 초과.*req_12/);
   assert(!run(`getStudentCardErrorDetail({code:'secret student',requestId:'<secret>',message:'private'})`).includes('secret'));
-  const logout = app.slice(app.indexOf('function logoutTeacher()'), app.indexOf('function logoutTeacher()') + 400);
+  const logout = run('logoutTeacher.toString()');
   assert(logout.includes('studentCardStatusContext = ""') && logout.includes('studentCardStatusSequence++'), 'logout invalidates card history and pending requests');
   run(`markStudentCardSentStatus('Alice',true);`);
   assert.equal(run('requests.length'), 0, 'unknown status blocks writes');

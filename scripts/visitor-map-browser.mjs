@@ -88,6 +88,25 @@ try {
     results.cases.keyboardSpaceFocusRetained = await page.locator('.visitor-lookup-card').nth(1).evaluate(el => el === document.activeElement);
     results.cases.reducedMotionStatic = await page.locator('.visitor-map-route').evaluate(el => getComputedStyle(el).animationName === 'none');
     results.cases.sameMapPreserved = await page.evaluate(() => {const svg=document.querySelector('.visitor-floorplan');renderVisitorLookupResults();return svg===document.querySelector('.visitor-floorplan');});
+    results.cases.liveRefreshKeepsMapAndFocus = await page.evaluate(() => {
+      const svg = document.querySelector('.visitor-floorplan'), card = document.activeElement;
+      lastData = {...lastData, version: 'new-revision'};
+      resetVisitorLookupIndexCache();
+      renderTable(lastData,true);
+      return card.matches('.visitor-lookup-card') && card === document.activeElement && svg === document.querySelector('.visitor-floorplan');
+    });
+    results.cases.liveRefreshUpdatesChangedRoom = await page.evaluate(() => {
+      const original = lastData;
+      lastData = {...original, headers: ['1강의실','8강의실'], version:'room-moved'};
+      resetVisitorLookupIndexCache();
+      renderTable(lastData,true);
+      const updated = !!document.querySelector('.visitor-floorplan [data-room="8"].active') &&
+        document.querySelector('.visitor-lookup-card.active').textContent.includes('8강의실');
+      lastData = original;
+      resetVisitorLookupIndexCache();
+      renderTable(lastData,true);
+      return updated;
+    });
     await page.screenshot({ path: path.join(evidence, 'after-desktop-room9.png'), fullPage: true });
     await page.evaluate(() => {visitorLookupTab='study';renderVisitorLookupResults();});
     results.cases.studyNoRoute = await page.locator('.visitor-map-route').count() === 0;

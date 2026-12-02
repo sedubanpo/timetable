@@ -16,5 +16,10 @@ function fixture(){let timer;const c={setTimeout(fn){timer=fn;return 1;},clearTi
   f=fixture();let resolveSaved;display=[];f.c.snapshotRequest=()=>new Promise(r=>resolveSaved=r);
   p=f.c.withScheduleSnapshot(new Promise(r=>resolveLive=r),saved.sheet,'',r=>display.push(r),false);f.tick();resolveLive({version:'live'});await p;resolveSaved(saved);await flush();assert.equal(display.length,0);
   f=fixture();f.c.snapshotRequest=async()=>({...saved,savedAt:Date.now()-86400001});await assert.rejects(f.c.withScheduleSnapshot(Promise.reject(Error('API_TIMEOUT')),saved.sheet,'',()=>{throw Error('stale');},false));
+  for (const denial of ['UNAUTHORIZED','FORBIDDEN']) {
+    f=fixture();f.c.snapshotRequest=async()=>{throw Error(denial);};
+    await assert.rejects(f.c.withScheduleSnapshot(Promise.reject(Error('API_TIMEOUT')),saved.sheet,'',()=>{},false),error=>error.message===denial);
+    assert.equal((await f.c.withScheduleSnapshot(Promise.resolve({version:'live'}),saved.sheet,'',()=>{},false)).version,'live');
+  }
   console.log('PASS snapshot parity, delayed fallback, live recovery, no duplicate read, permission rejection, late snapshot discard and expiry');
 })().catch(e=>{console.error(e);process.exitCode=1;});

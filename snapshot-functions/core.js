@@ -56,14 +56,19 @@ function validate(snapshot, now = Date.now()) {
   if (Buffer.byteLength(JSON.stringify(snapshot)) > 850000) fail('SNAPSHOT_TOO_LARGE','size');
   return snapshot;
 }
+// Recover physical room labels from signed source headers, including on older snapshots.
+function publicRoomLabel(value, index) {
+  const match = value.trim().match(/^(?:(본관|[1-9]관)\s*(?:-\s*)?)?(\d+)\s*강의실$/);
+  return match ? (match[1] ? match[1] + ' ' : '') + match[2] + '강의실' : (index + 1) + '강의실';
+}
 function project(snapshot, who, teacher = '', roomView = false, now = Date.now()) {
   validate(snapshot,now);
   if (roomView) {
-    const rooms={rooms:snapshot.rooms.rooms,rows:snapshot.rooms.rows.map(row=>({hour:row.hour,cells:row.cells.map(cell=>({occupied:!!cell.occupied,lessons:cell.lessons.map(lesson=>({teacher:lesson.teacher,subject:lesson.subject,own:!!who.name && normalize(lesson.teacher)===who.name}))}))}))};
+    const rooms={rooms:snapshot.data.headers.map(publicRoomLabel),rows:snapshot.rooms.rows.map(row=>({hour:row.hour,cells:row.cells.map(cell=>({occupied:!!cell.occupied,lessons:cell.lessons.map(lesson=>({teacher:lesson.teacher,subject:lesson.subject,own:!!who.name && normalize(lesson.teacher)===who.name}))}))}))};
     return {data:rooms,savedAt:snapshot.capturedAt,sheet:snapshot.sheet,date:snapshot.date};
   }
   const selected=who.full ? normalize(teacher) : who.name;
-  const data={headers:who.full?snapshot.data.headers:snapshot.rooms.rooms,version:snapshot.data.version,grid:{}};
+  const data={headers:who.full?snapshot.data.headers:snapshot.data.headers.map(publicRoomLabel),version:snapshot.data.version,grid:{}};
   for (let h=8;h<=23;h++) data.grid[h]=snapshot.data.grid[h].map((cell,i)=>{
     const owners=snapshot.owners[h][i];
     return !selected || (owners.length===1 && normalize(owners[0])===selected) ? cell : [];

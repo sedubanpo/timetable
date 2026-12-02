@@ -8,6 +8,7 @@ async function verify(file) {
   const scope = { console, window: { addEventListener() {} }, document: { hidden: false, querySelector:()=>null, querySelectorAll:()=>[], addEventListener() {}, getElementById: element, body: { classList: { remove() {} } } }, localStorage: { getItem() { return null; } }, setTimeout() {}, clearTimeout() {}, setInterval(fn, ms) { timers.set(++id, { fn, ms }); return id; }, clearInterval(k) { timers.delete(k); }, URLSearchParams, Date, Promise, Set, Map };
   vm.createContext(scope); vm.runInContext(source, scope);
   const run = code => vm.runInContext(code, scope);
+  const versionRpc = run('callServer');
   const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
   run(`authState={loggedIn:true,isMaster:true,loginId:'qa'};currentSheetName='9/17';getActiveTeacherName=()=>'';recordTeacherViewAfterSuccessfulLoad=()=>{};
     renderTable=resetVisitorLookupIndexCache=syncLookupDimmingState=()=>{};
@@ -64,6 +65,28 @@ async function verify(file) {
   assert.equal(run('currentVersion'),'teacher-2','stale session ignored');
   run("authState.isLookup=true");tick.fn();latest().resolve('lookup-2');await flush();
   assert.equal(latest().method,'checkDataVersion');assert.equal(element('updateText').textContent,'업데이트 확인됨!');
+  const digest = 'content-v1-' + 'a'.repeat(64);
+  scope.digest = digest;
+  run('currentVersion=digest');
+  tick.fn();assert.deepEqual([...latest().args],['9/18'],'lookup requests only a revision');
+  latest().resolve(digest);await flush();
+  run('authState.isLookup=false');
+  tick.fn();assert.deepEqual([...latest().args],['9/18',digest],'signed-in poll supplies the source revision');
+  latest().resolve(digest);await flush();
+  run("currentVersion='legacy'");
+  tick.fn();assert.deepEqual([...latest().args],['9/18'],'older revisions still poll normally');
+  latest().resolve('legacy');await flush();
+  run("hasGasRunner=()=>false;apiJsonp=params=>{globalThis.versionQuery=params;return Promise.resolve({ok:true,version:digest})}");
+  assert.equal(await versionRpc('checkDataVersion',['9/18',digest]),digest);
+  assert.deepEqual({...scope.versionQuery},{action:'version',sheet:'9/18',knownVersion:digest});
+  await versionRpc('checkDataVersion',['9/18']);
+  assert.deepEqual({...scope.versionQuery},{action:'version',sheet:'9/18'});
+  run(`hasGasRunner=()=>true;globalThis.google={script:{run:{
+    withSuccessHandler(handler){this.success=handler;return this;},withFailureHandler(){return this;},
+    checkDataVersion(...args){globalThis.versionNativeArgs=args;this.success(digest);}
+  }}}`);
+  assert.equal(await versionRpc('checkDataVersion',['9/18',digest]),digest);
+  assert.deepEqual([...scope.versionNativeArgs],['9/18',digest]);
   run("authState.isLookup=false;globalThis.manual=0;loadData=()=>{manual++};canCurrentUserSubmitAttendance=()=>false;refreshData();");
   assert.equal(scope.manual,1,'manual refresh starts without waiting for poll');
   run("processData({headers:[],grid:{},version:'next'},false)"); assert.equal(timers.size, 1);

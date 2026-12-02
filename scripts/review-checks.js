@@ -48,7 +48,12 @@ function sharedBody(html) {
   return html.replace(/^window\.SeduHubAdapter=\{\n[\s\S]*?^\};\n/m, "")
     .split(/\s*<script (?:type="module" src="hub-start\.mjs"|defer src='\.\/exam-review\/model\.js')/)[0];
 }
-assert(sharedBody(index) === sharedBody(mirror), "Shared application body differs");
+// GAS loads the three classroom-guide assets from Pages; compare their paths and revisions.
+const gasIndexWithRelativeGuideAssets = index.replace(
+  /((?:href|src)=")https:\/\/sedubanpo\.github\.io\/timetable\/(?=(?:classroom-guide\.(?:css|js)|classroom-itinerary\.js)(?:\?|"))/g,
+  "$1./"
+);
+assert(sharedBody(gasIndexWithRelativeGuideAssets) === sharedBody(mirror), "Shared application body differs");
 assert(mirror.includes('src="hub-start.mjs"'), "Pages adapter missing");
 assert(mirror.includes('src="dot-alert-sync.js?'), "Pages subscription module missing");
 

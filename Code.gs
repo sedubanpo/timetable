@@ -88,9 +88,14 @@ function exportScheduleSnapshots_(requestedSheet) {
   });
 }
 
+function publicRoomLabel_(value, index) {
+  var match = String(value || '').trim().match(/^(?:(본관|[1-9]관)\s*(?:-\s*)?)?(\d+)\s*강의실$/);
+  return match ? (match[1] ? match[1] + ' ' : '') + match[2] + '강의실' : (index + 1) + '강의실';
+}
+
 function buildScheduleSnapshot_(base,sheet,date,capturedAt) {
     var owners={}, grid={}, rows=[];
-    var rooms=base.headers.map(function(name,i){return /^(?:(?:본관|[1-9]관)\s*)?[0-9]+\s*강의실$/.test(String(name).trim()) ? String(name).trim() : (i+1)+"강의실";});
+    var rooms=base.headers.map(publicRoomLabel_);
     for (var h=8;h<=23;h++) {
       owners[h]=[];
       grid[h]=base.headers.map(function(_,i){return (base.grid[h] || [])[i] || [];});
@@ -261,7 +266,7 @@ function dispatchApiRequest_(params) {
     if (action === "version") {
       var targetSheet = String(params.sheet || "").trim();
       if (!targetSheet) return jsonOutput_({ ok: false, error: "SHEET_REQUIRED" }, params);
-      return jsonOutput_({ ok: true, version: checkDataVersion(targetSheet) }, params);
+      return jsonOutput_({ ok: true, version: checkDataVersion(targetSheet, params.knownVersion) }, params);
     }
 
     if (action === "room_occupancy") {
@@ -905,10 +910,7 @@ function getAuthenticatedRoomOccupancy(sheetName, forceRefresh, idToken, lookupR
   if (!sheetName) throw new Error("SHEET_REQUIRED");
   var base = getFixedGridData(sheetName, forceRefresh);
   if (!base || base.error) throw new Error("강의실 시간표를 불러오지 못했습니다.");
-  var rooms = (base.headers || []).map(function(header, index) {
-    var name = String(header || "").trim();
-    return /^(?:(?:본관|[1-9]관)\s*)?[0-9]+\s*강의실$/.test(name) ? name : (index + 1) + "강의실";
-  });
+  var rooms = (base.headers || []).map(publicRoomLabel_);
   var rows = [];
   for (var hour = SCHEDULE_START_HOUR; hour <= SCHEDULE_END_HOUR; hour++) {
     var row = (base.grid || {})[hour] || [];
@@ -1409,8 +1411,20 @@ function scheduleRevisionSnapshot_(sheetName) {
   } catch (e) { return { version: "ERROR" }; }
 }
 
-function checkDataVersion(sheetName) {
-  return scheduleRevisionSnapshot_(sheetName).version;
+function scheduleGridCacheKey_(sheetName) {
+  return "SHEET_DATA_V68_" + sheetName;
+}
+
+function checkDataVersion(sheetName, knownVersion) {
+  var snapshot = scheduleRevisionSnapshot_(sheetName);
+  if (snapshot.values && snapshot.values.length && /^content-v1-[0-9a-f]{64}$/.test(knownVersion) && knownVersion !== snapshot.version) {
+    // A changed source was just read. The following authorized grid request can reuse it.
+    try {
+      var grid = parseScheduleGrid_(snapshot.values, snapshot.capturedAt, snapshot.version);
+      scheduleCachePut_(CacheService.getScriptCache(), scheduleGridCacheKey_(sheetName), JSON.stringify(grid), 21600);
+    } catch (cacheError) {} // A normal grid request still reads the source when warming fails.
+  }
+  return snapshot.version;
 }
 
 function parseScheduleStartHour_(timeText) {
@@ -1435,7 +1449,7 @@ function parseScheduleStartHour_(timeText) {
 function getFixedGridData(sheetName, forceRefresh) {
   try {
     var cache = CacheService.getScriptCache();
-    var cacheKey = "SHEET_DATA_V68_" + sheetName;
+    var cacheKey = scheduleGridCacheKey_(sheetName);
     var snapshot = null;
 
     if (!forceRefresh) {
@@ -1471,7 +1485,15 @@ function getFixedGridData(sheetName, forceRefresh) {
       values = sheet.getDataRange().getDisplayValues();
     }
     if (!values || values.length === 0) return { headers: [], grid: {}, version: 0 };
+    var version = snapshot && snapshot.values ? snapshot.version : scheduleContentRevision_(values);
+    var result = parseScheduleGrid_(values, capturedAt, version);
+    if (!snapshot || !snapshot.values) scheduleCachePut_(cache, scheduleRevisionCacheKey_(sheetName), version, 15);
+    scheduleCachePut_(cache, cacheKey, JSON.stringify(result), 21600);
+    return result;
+  } catch (e) { return { error: "SERVER_ERR: " + e.message }; }
+}
 
+function parseScheduleGrid_(values, capturedAt, version) {
     var headerRowIndex = -1;
     for (var i = 0; i < Math.min(20, values.length); i++) {
       var rowStr = values[i].join("");
@@ -1575,14 +1597,10 @@ function getFixedGridData(sheetName, forceRefresh) {
         });
       }
     }
-    var result = {
+    return {
       headers: classrooms.map(function(c) { return c.name; }),
       grid: gridData,
       capturedAt: capturedAt,
-      version: snapshot && snapshot.values ? snapshot.version : scheduleContentRevision_(values)
+      version: version
     };
-    scheduleCachePut_(cache, scheduleRevisionCacheKey_(sheetName), result.version, 15);
-    scheduleCachePut_(cache, cacheKey, JSON.stringify(result), 21600);
-    return result;
-  } catch (e) { return { error: "SERVER_ERR: " + e.message }; }
 }

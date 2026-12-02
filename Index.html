@@ -6095,9 +6095,9 @@ root.TimetableNoticeContactsUI={mount};
         });
         document.querySelectorAll('.operation-memo-student-badge').forEach(function(el) { el.remove(); });
       }
-      function getOperationMemoMaps() {
-        var maps = { student: {}, school: [] };
-        getVisibleOperationMemoItems().forEach(function(item) {
+      function getOperationMemoMaps(visibleItems) {
+        var maps = { student: Object.create(null), school: [] };
+        visibleItems.forEach(function(item) {
           var kind = getOperationMemoKind(item);
           if (kind === "student") {
             var key = normalizeOperationMemoName(item.student_name || item.studentName);
@@ -6136,12 +6136,12 @@ root.TimetableNoticeContactsUI={mount};
         clearOperationMemoHighlights();
         var visibleItems = getVisibleOperationMemoItems();
         if (!isOperationMemoReadable() || !visibleItems.length) return;
-        var memoMaps = getOperationMemoMaps();
+        var memoMaps = getOperationMemoMaps(visibleItems);
         document.querySelectorAll('.student-item.is-student').forEach(function(itemEl) {
           var raw = itemEl.dataset.originalText || itemEl.textContent || "";
           var parsed = parseStudentRawText(raw);
           var key = normalizeOperationMemoName(parsed.name);
-          var memos = key ? (memoMaps.student[key] || []) : [];
+          var memos = (memoMaps.student[key] || []).slice();
           var parsedSchool = parseOperationMemoSchoolTarget(parsed.school || "");
           memoMaps.school.forEach(function(entry) {
             if (!entry.school || parsedSchool.school !== entry.school) return;
@@ -6544,14 +6544,25 @@ root.TimetableNoticeContactsUI={mount};
         roomOverviewData = null;
         document.getElementById('roomOverviewTable').innerHTML = '';
         document.getElementById('roomOverviewBuildings').innerHTML = '';
-        return withScheduleSnapshot(callServer('getAuthenticatedRoomOccupancy', [roomOverviewSheet, !!force]), roomOverviewSheet, '', function(result) {
-          if (request!==roomOverviewRequest || !authState.loggedIn || authState.loginId!==loginId) return;
-          roomOverviewData=result.data;renderRoomOverview();
+        function validateOccupancy(data) {
+          if (data && data.error) throw new Error(data.error);
+          if (!data || !Array.isArray(data.rooms) || !Array.isArray(data.rows)) throw new Error('INVALID_OCCUPANCY');
+          for (const row of data.rows) {
+            if (!row || !Array.isArray(row.cells)) throw new Error('INVALID_OCCUPANCY');
+            for (const cell of row.cells) {
+              if (!cell || (cell.lessons != null && (!Array.isArray(cell.lessons) || cell.lessons.includes(null)))) throw new Error('INVALID_OCCUPANCY');
+            }
+          }
+          return data;
+        }
+        var live = callServer('getAuthenticatedRoomOccupancy', [roomOverviewSheet, !!force]).then(validateOccupancy);
+        return withScheduleSnapshot(live, roomOverviewSheet, '', function(result) {
+          if (request!==roomOverviewRequest || !authState.loggedIn || authState.loginId!==loginId) return false;
+          roomOverviewData=validateOccupancy(result.data);renderRoomOverview();
           status.textContent='저장본 표시 중 · '+new Date(result.savedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 기준 · 최신 변경은 반영되지 않았을 수 있습니다.';
         }, true).then(function(data) {
           if (request !== roomOverviewRequest || !authState.loggedIn || authState.loginId !== loginId) return;
           if (data && data.__snapshotHandled) return;
-          if (!data || !Array.isArray(data.rooms) || !Array.isArray(data.rows)) throw new Error('INVALID_OCCUPANCY');
           roomOverviewData = data;
           status.textContent = data.rows.some(function(row) { return row.cells.some(function(cell) { return cell.occupied; }); }) ? '' : '이 날짜에는 등록된 수업이 없습니다.';
           renderRoomOverview();
@@ -6561,6 +6572,7 @@ root.TimetableNoticeContactsUI={mount};
           if (request !== roomOverviewRequest || authState.loginId !== loginId) return;
           roomOverviewData=null;
           document.getElementById('roomOverviewTable').innerHTML='';
+          document.getElementById('roomOverviewBuildings').innerHTML='';
           status.textContent = '시간표를 불러오지 못했습니다. 새로고침 후에도 계속되면 다시 로그인해 주세요.';
         }).finally(function() { if (request === roomOverviewRequest) button.disabled = false; });
       }
@@ -6766,7 +6778,9 @@ root.TimetableNoticeContactsUI={mount};
           });
         }
         if (method === "checkDataVersion") {
-          return apiJsonp({ action: "version", sheet: a[0] || "" }, { timeoutMs: 12000, retries: 1 }).then(function(res){
+          var versionParams = { action: "version", sheet: a[0] || "" };
+          if (a[1]) versionParams.knownVersion = a[1];
+          return apiJsonp(versionParams, { timeoutMs: 12000, retries: 1 }).then(function(res){
             if (!res || !res.ok) return "ERROR";
             return String(res.version || "ERROR");
           });
@@ -8055,9 +8069,10 @@ root.TimetableNoticeContactsUI={mount};
             if(!auth && !identity.lookupToken)throw new Error('LOOKUP_RELOGIN_REQUIRED');
             if(!valid())throw new Error('INVALIDATED');
             var response=await fetch(SNAPSHOT_API_URL,{method:'POST',signal:signal,cache:'no-store',headers:Object.assign({'Content-Type':'application/json'},identity.token?{Authorization:'Bearer '+identity.token}:{}),body:JSON.stringify({action:action,sheet:sheet,teacher:teacher||'',lookupToken:identity.lookupToken||'',receipt:null})});
-            var result=await response.json();
             if(!valid())throw new Error('INVALIDATED');
             if(response.status===401 || response.status===403)throw new Error(response.status===401?'UNAUTHORIZED':'FORBIDDEN');
+            var result=await response.json();
+            if(!valid())throw new Error('INVALIDATED');
             if(!result || !result.ok)throw new Error(result && result.error || 'SNAPSHOT_UNAVAILABLE');
             return result;
           });
@@ -8066,8 +8081,16 @@ root.TimetableNoticeContactsUI={mount};
       function snapshotRequestUnshared(action, sheet, teacher, receipt, extra) {
         var session = getScheduleSessionKey();
         var controller = new AbortController();
-        var timer = setTimeout(function(){controller.abort();}, (action === 'save' || action === 'visitor_banner_save') ? 95000 : 12000);
-        return Promise.resolve().then(function() {
+        var timer, timeoutMs = (action === 'save' || action === 'visitor_banner_save') ? 95000 : 12000;
+        // Abort the transport and settle the caller even if authentication is still pending.
+        var deadline = new Promise(function(_,reject) {
+          timer=setTimeout(function(){
+            controller.abort();
+            var error=new Error('SNAPSHOT_TIMEOUT');error.name='AbortError';
+            reject(error);
+          },timeoutMs);
+        });
+        var request = Promise.resolve().then(function() {
           if (!authState.loggedIn) throw new Error('UNAUTHORIZED');
           if (authState.isLookup) {
             if (!authState.snapshotLookupToken) throw new Error('LOOKUP_RELOGIN_REQUIRED');
@@ -8086,7 +8109,8 @@ root.TimetableNoticeContactsUI={mount};
           if (session !== getScheduleSessionKey()) throw new Error('SESSION_CHANGED');
           if (!result || !result.ok) throw new Error(result && result.error || 'SNAPSHOT_UNAVAILABLE');
           return result;
-        }).finally(function(){clearTimeout(timer);});
+        });
+        return Promise.race([request,deadline]).finally(function(){clearTimeout(timer);});
       }
       function setSnapshotNotice(savedAt, message) {
         var bar = document.getElementById('snapshotNotice');
@@ -8101,7 +8125,8 @@ root.TimetableNoticeContactsUI={mount};
         if (retry) retry.hidden = !backupAt;
         savedAt = backupAt;
         var stamp = savedAt ? new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(savedAt)) : '';
-        document.getElementById('snapshotNoticeText').textContent = message || (savedAt ? (stamp + ' 저장 · 최신 변경 내용은 반영되지 않았을 수 있습니다.' + (Date.now()-savedAt>7200000 ? ' · 저장 후 2시간이 지났습니다.' : '')) : '원본 조회 기준 · 자동 갱신');
+        var backupNotice = savedAt ? stamp + ' 저장 · 최신 변경 내용은 반영되지 않았을 수 있습니다.' + (Date.now()-savedAt>7200000 ? ' · 저장 후 2시간이 지났습니다.' : '') : '';
+        document.getElementById('snapshotNoticeText').textContent = [message,backupNotice].filter(Boolean).join(' · ') || '원본 조회 기준 · 자동 갱신';
       }
       function updateSnapshotSaveAccess() {
         var button=document.getElementById('snapshotSaveBtn'), session=getScheduleSessionKey();
@@ -8132,12 +8157,11 @@ root.TimetableNoticeContactsUI={mount};
         return snapshotRequest('save',sheet,'',receipt).then(function(result){
           if (session!==getScheduleSessionKey() || sheet!==currentSheetName) return;
           if (!result.saved || !result.saved.some(function(item){return item.sheet===sheet;})) throw new Error('SAVE_FAILED');
-          if (snapshotView) setSnapshotNotice(snapshotView.savedAt);
-          else setSnapshotNotice(null,result.outcome==='already-newer'?'같거나 더 최신인 저장본이 이미 있습니다. 저장 이력을 확인해 주세요.':(receipt?'조회한 시간표 저장 완료 · ':'스냅샷 저장 완료 · ')+'조회 지연 시 이 저장본을 사용할 수 있습니다.');
+          setSnapshotNotice(null,result.outcome==='already-newer'?'같거나 더 최신인 저장본이 이미 있습니다. 저장 이력을 확인해 주세요.':(receipt?'조회한 시간표 저장 완료 · ':'스냅샷 저장 완료 · ')+'조회 지연 시 이 저장본을 사용할 수 있습니다.');
         }).catch(function(error){
           if (session!==getScheduleSessionKey() || sheet!==currentSheetName) return;
           var messages={SAVE_IN_PROGRESS:'다른 저장 작업이 진행 중입니다. 잠시 후 저장 이력을 확인해 주세요.',SOURCE_RATE_LIMIT:'원본 요청이 제한되어 저장하지 못했습니다. 반복 저장을 멈추고 잠시 후 다시 시도해 주세요.',RECEIPT_EXPIRED:'조회한 지 2시간이 지났습니다. 시간표를 새로고침한 뒤 저장해 주세요.',INVALID_RECEIPT:'조회 데이터 검증에 실패했습니다. 시간표를 새로고침한 뒤 저장해 주세요.',UNAUTHORIZED:'로그인이 만료되었습니다. 다시 로그인해 주세요.',FORBIDDEN:'스냅샷을 저장할 관리자·데스크 직원 권한이 없습니다.',AbortError:'저장 결과를 확인하지 못했습니다. 다시 저장하기 전에 저장 이력을 확인해 주세요.'};
-          setSnapshotNotice(null,(messages[error.name]||messages[error.message]||'저장하지 못했습니다. 잠시 후 저장 이력을 확인하고 다시 시도해 주세요.')+' 기존 저장본은 유지됩니다.');
+          setSnapshotNotice(null, messages[error.name] || messages[error.message] || '저장 결과를 확인하지 못했습니다. 저장 이력을 확인해 주세요.');
         }).finally(function(){snapshotSaveBusy=false;button.disabled=false;button.removeAttribute('aria-busy');});
       }
       var snapshotHistorySequence=0, snapshotHistoryFocus=null;
@@ -8195,6 +8219,7 @@ root.TimetableNoticeContactsUI={mount};
           if (/AUTH|FORBIDDEN|BLOCKED|권한|로그인/i.test(String(error && error.message))) {finished=true;throw error;}
           return fallback().then(function(used){
             finished=true;if(used)return {__snapshotHandled:true};
+            if (backupError && /^(?:UNAUTHORIZED|FORBIDDEN)$/.test(backupError.message)) throw backupError;
             var notice={SNAPSHOT_EXPIRED:'저장본이 24시간 유효기간을 지나 사용할 수 없습니다.',INVALID_SNAPSHOT:'저장본 검증에 실패해 표시하지 않았습니다.',SNAPSHOT_TOO_LARGE:'저장본 크기 제한을 초과해 표시하지 않았습니다.',SNAPSHOT_NOT_FOUND:'이 날짜의 저장본이 없습니다.'}[backupError && backupError.message];
             if(notice)throw new Error((error && error.message || '원본 조회 실패')+' · '+notice+' 원본 연결을 확인한 뒤 새로고침해 주세요.');
             throw error;
@@ -8227,9 +8252,13 @@ root.TimetableNoticeContactsUI={mount};
         var attendanceManualRefreshId = requestOptions && typeof requestOptions === "object"
           ? Number(requestOptions.attendanceManualRefreshId || 0)
           : 0;
-        var retainDisplay = currentSheetName===n && (
-          (snapshotView && snapshotView.session===sessionKey && Date.now()-snapshotView.savedAt<86400000) ||
-          (lastSuccessfulSchedule && lastSuccessfulSchedule.sheet===n && lastSuccessfulSchedule.session===sessionKey));
+        function canKeepSnapshot() {
+          return snapshotView && currentSheetName===n && snapshotView.sheet===n && snapshotView.session===sessionKey &&
+            Number.isFinite(snapshotView.savedAt) && Date.now()-snapshotView.savedAt<86400000;
+        }
+        var retainLive = currentSheetName===n && !snapshotView && lastSuccessfulSchedule &&
+          lastSuccessfulSchedule.sheet===n && lastSuccessfulSchedule.session===sessionKey;
+        var retainDisplay = retainLive || canKeepSnapshot();
         closeSnapshotHistory();
         currentSheetName=n; 
         if (!snapshotView || snapshotView.sheet!==n || snapshotView.session!==sessionKey || Date.now()-snapshotView.savedAt>=86400000) {snapshotView=null;setSnapshotNotice(null);}
@@ -8270,19 +8299,24 @@ root.TimetableNoticeContactsUI={mount};
 
         var flight = { sheet: n, session: sessionKey, requestId: requestId, force: forceOrigin, attendanceManualRefreshId: attendanceManualRefreshId };
         scheduleInFlight = flight;
-        flight.promise = withScheduleSnapshot(requestScheduleGrid(n, teacherName, forceOrigin), n, teacherName, function(result) {
-          if (!isCurrentLoad()) return;
-          // Never replace an already visible live result with an older backup.
-          if (retainDisplay && lastSuccessfulSchedule && lastSuccessfulSchedule.sheet===n && lastSuccessfulSchedule.session===sessionKey) return false;
-          if (retainDisplay && snapshotView && snapshotView.savedAt>=result.savedAt) return true;
+        var read = requestScheduleGrid(n, teacherName, forceOrigin);
+        // A live view remains usable while the origin is refreshed. Only race a backup when it could be displayed.
+        if (!retainLive) read = withScheduleSnapshot(read, n, teacherName, function(result) {
+          if (!isCurrentLoad()) return false;
+          if (canKeepSnapshot() && snapshotView.savedAt>=result.savedAt) return false;
           snapshotView={sheet:n,session:sessionKey,savedAt:result.savedAt};
           // Saved data is display-only; never enter live caches or acknowledge desk replies.
           processData(result.data, false, 0, !!retainDisplay);
           setSnapshotNotice(result.savedAt);
-        }, false).then(function(d){
+        }, false);
+        flight.promise = read.then(function(d){
           if (!isCurrentLoad()) return;
-          if (d && d.__snapshotHandled) return;
           attendanceManualRefreshId = flight.attendanceManualRefreshId;
+          if (d && d.__snapshotHandled) {
+            if (!canKeepSnapshot()) throw new Error("저장본의 24시간 유효기간이 지났습니다.");
+            if (attendancePendingManualRefreshId === attendanceManualRefreshId) attendancePendingManualRefreshId = 0;
+            return;
+          }
           if (!d || d.error) throw new Error(d && d.error || "시간표 응답이 비어 있습니다.");
           var preserveDisplay=!!retainDisplay || !!snapshotView;
           snapshotView=null;setSnapshotNotice(null);
@@ -8299,20 +8333,22 @@ root.TimetableNoticeContactsUI={mount};
             snapshotView=null;setSnapshotNotice(null);lastSuccessfulSchedule=null;clientCache={};
           }
           attendanceManualRefreshId = flight.attendanceManualRefreshId;
-          var retained = lastSuccessfulSchedule && lastSuccessfulSchedule.sheet === n && lastSuccessfulSchedule.session === sessionKey;
+          var saved = canKeepSnapshot();
+          if (snapshotView && !saved) { snapshotView=null;setSnapshotNotice(null); }
+          var retained = saved || (lastSuccessfulSchedule && lastSuccessfulSchedule.sheet === n && lastSuccessfulSchedule.session === sessionKey);
           if (retained) {
-            lastData = lastSuccessfulSchedule.data;
-            currentVersion = String(lastData.version || "").split("_T_")[0];
-            renderTable(lastData, true);
+            if (!saved && (!retainLive || lastData !== lastSuccessfulSchedule.data)) {
+              lastData = lastSuccessfulSchedule.data;
+              currentVersion = String(lastData.version || "").split("_T_")[0];
+              renderTable(lastData, true);
+            }
             loadOperationMemosForCurrentSheet(true, { silent: true });
             document.body.classList.remove('loading-protected');
             document.getElementById('loading').style.display = 'none';
             document.getElementById('mobileLoading').style.display = 'none';
             document.getElementById('refreshBtn').classList.remove('spinning');
             if (attendancePendingManualRefreshId === attendanceManualRefreshId) attendancePendingManualRefreshId = 0;
-            document.getElementById('updateAlert').style.display = 'block';
-            document.getElementById('updateText').textContent = '갱신 실패 · 이전 시간표 표시 중';
-            document.getElementById('updateText').style.display = 'block';
+            setScheduleUpdateNotice(saved ? '원본 갱신 실패 · 저장본 표시 중' : '갱신 실패 · 이전 시간표 표시 중');
             studentImageRefreshPendingSelection = "";
             var cardRefresh = document.getElementById('studentImageRefreshBtn');
             if (cardRefresh) { cardRefresh.disabled = false; cardRefresh.textContent = "새로고침"; }
@@ -8455,8 +8491,9 @@ root.TimetableNoticeContactsUI={mount};
           });
         }
         versionCheckPending = true;
+        var versionArgs = signedIn && /^content-v1-[0-9a-f]{64}$/.test(currentVersion) ? [sheet, currentVersion] : [sheet];
         var check = signedIn && (snapshotView || forceGrid === true) ? Promise.resolve().then(reloadGrid) :
-          callServer('checkDataVersion',[sheet]).then(function(version) {
+          callServer('checkDataVersion',versionArgs).then(function(version) {
             if (!current()) return;
             if (version == null || version === '' || version === 'ERROR') throw new Error('시간표 버전 조회 실패');
             if (String(version) === currentVersion) { deferredScheduleCheck = null; setScheduleUpdateNotice(''); return; }
@@ -11992,10 +12029,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         var lookupPane = document.getElementById('visitorLookupPane');
         if (isLookupViewActive()) {
           if (!visitorLookupShowFullDay) {
-            if (lookupPane) {
-              lookupPane.innerHTML = "";
-              lookupPane.style.display = "block";
-            }
             renderVisitorLookupResults();
             updateTimelinePosition();
             return;
@@ -12135,7 +12168,10 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 return aStr.localeCompare(bStr); 
               });
               var teacherItem = items.find(function(t) { return t && isTeacherHeader(t); });
-              if (teacherItem && detectClassType(String(teacherItem)) === "1:1") {
+              var subject = getSubjectName(teacherItem || "");
+              var teacher = teacherItem ? extractTeacherName(String(teacherItem)) : "";
+              var lessonType = detectClassType(teacherItem || "");
+              if (lessonType === "1:1") {
                 div.classList.add("oneonone-cell");
               }
               if (teacherItem) { 
@@ -12153,9 +12189,9 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 itemDiv.dataset.originalText = text; 
                 itemDiv.dataset.scheduleHour = String(h);
                 itemDiv.dataset.scheduleRoom = String(data.headers[i] || "");
-                itemDiv.dataset.scheduleSubject = getSubjectName(teacherItem || "");
-                itemDiv.dataset.scheduleTeacher = teacherItem ? extractTeacherName(String(teacherItem)) : "";
-                itemDiv.dataset.scheduleLessonType = detectClassType(teacherItem || "");
+                itemDiv.dataset.scheduleSubject = subject;
+                itemDiv.dataset.scheduleTeacher = teacher;
+                itemDiv.dataset.scheduleLessonType = lessonType;
                 renderTableItem(itemDiv, text); 
                 appendTeacherAttendanceButton(itemDiv, text);
                 applyEnrollmentStatusWarning(itemDiv, text);
@@ -12349,7 +12385,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 "<div class='teacher-simple-count'>" + entries.length + "명</div>" +
               "</div>" +
               "<div class='teacher-simple-students'>" + studentsHtml + "</div>";
-            simpleCard.dataset.originalHtml = simpleCard.innerHTML;
             mobileWrap.appendChild(simpleCard);
           }
           return;
@@ -12397,7 +12432,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             "</div>";
           }).join("");
           card.innerHTML = "<div class='teacher-hour-title'>" + start + " - " + end + "</div>" + lessonHtml;
-          card.dataset.originalHtml = card.innerHTML;
           mobileWrap.appendChild(card);
         }
 
@@ -12410,7 +12444,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         visitorLookupIndexVersion = "";
         visitorLookupIndexRows = [];
         visitorLookupMatchCache = Object.create(null);
-        visitorLookupShellKey = "";
       }
       function getVisitorLookupIndexVersion() {
         if (!lastData || !lastData.headers) return "";
@@ -12897,6 +12930,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
       }
       function ensureVisitorLookupShell(pane) {
         var shellKey = [
+          getScheduleSessionKey(),
           currentSheetName || "시간표",
           visitorLookupTab
         ].join("::");
@@ -12991,7 +13025,10 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         ensureVisitorLookupShell(pane);
         var resultsHost = document.getElementById('visitorLookupResultsHost');
         var mapHost = document.getElementById('visitorLookupMapHost');
-        if (resultsHost) resultsHost.innerHTML = resultHtml;
+        if (resultsHost && resultsHost._visitorResultsHtml !== resultHtml) {
+          resultsHost.innerHTML = resultHtml;
+          resultsHost._visitorResultsHtml = resultHtml;
+        }
         if (mapHost) {
           var mapHtml = (selectedMatch && !TimetableAlimtalk.isRemoteType(selectedMatch.classType) ? visitorRoomNotice(selectedMatch) : "") + renderVisitorLookupRoomMap(selectedMatch, emptyInfo ? emptyInfo.rooms : []);
           if (mapHost._visitorMapHtml !== mapHtml) {
@@ -13056,7 +13093,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             card.style.display = visible ? "" : "none";
             if (!teacherMobileSimpleView && visible && rawInput) highlightScheduleText(card, rawInput);
           });
-          applyOperationMemoHighlights();
           return;
         }
         
@@ -13115,7 +13151,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         } else {
            document.querySelectorAll('th[data-col-index], td[data-col-index]').forEach(el => el.style.display = "");
         }
-        applyOperationMemoHighlights();
         scheduleTimelinePosition();
       }
       // Each source owns its successful cache and request. Consumers never own shared cancellation.
@@ -14693,7 +14728,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         if (displayText.includes("자기주도") || displayText.includes("자습")) {
            itemDiv.classList.add("self-study");
         }
-        var parsedStatus = normalizeStatusLabel(parseStudentRawText(rawText).status || "");
+        var parsed = parseStudentRawText(rawText);
+        var parsedStatus = normalizeStatusLabel(parsed.status || "");
         var isSupplement = parsedStatus === "보충" || parsedStatus === "보강";
         var isCancel = parsedStatus === "당일취소";
         var isAbsent = parsedStatus === "결석예고";
@@ -14717,7 +14753,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           itemDiv.innerHTML = typeBadgeHtml + subjBadge + " <button type='button' class='teacher-name' aria-pressed='false' title='같은 강사의 수업 강조'>" + escapeHtml(content) + "</button>" + allBadges;
         } else { 
           itemDiv.classList.add("is-student");
-          var parsed = parseStudentRawText(rawText);
           var studentName = parsed.name || rawText.split(/\s+/)[0] || "";
           var statusLabel = normalizeStatusLabel(parsed.status || "");
           var noteButton = getStatusButtonHtml(statusLabel, parsed.note);

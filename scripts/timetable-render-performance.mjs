@@ -13,7 +13,7 @@ const server = http.createServer((req, res) => {
   res.end(fs.readFileSync(file));
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const browser = await pw.chromium.launch({ headless: true });
+const browser = await pw.chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, timezoneId: 'Asia/Seoul' });
   const errors = [], external = [];
@@ -97,6 +97,21 @@ try {
     });
     assert.deepEqual(hiddenClock, { hidden: 0, resumed: 1 });
     assert(!external.some(u => u.startsWith('https://fonts.googleapis.com/css2?family=Pretendard')), 'no unavailable render-blocking font CSS');
+    const schoolMemoCounts = await page.evaluate(() => {
+      operationMemoState.items = [
+        {type:'student',student_name:'가학생',message:'학생 전달사항'},
+        {type:'school',target_school:'가상고',target_grade:'2',message:'학교 전달사항'}
+      ];
+      const teacher = '개별 영어 검증강사T';
+      lastData = {headers:['1강의실'],grid:{12:[[teacher,'가학생 가상고2 정규']],13:[[teacher,'가학생 가상고2 정규']],14:[[teacher,'가학생 다른고2 정규']]}};
+      renderTable(lastData,true);
+      const rows = [...document.querySelectorAll('#scheduleTable .is-student')];
+      const badge = rows[0].querySelector('.operation-memo-student-badge');
+      document.getElementById('searchInput').value = '가학생';
+      searchTable();
+      return {counts:rows.map(el=>(el.dataset.operationMemo.match(/학교 전달사항/g)||[]).length),sameBadge:badge === rows[0].querySelector('.operation-memo-student-badge')};
+    });
+    assert.deepEqual(schoolMemoCounts,{counts:[1,1,0],sameBadge:true},'school memos stay scoped to each row across rendering and search');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => {
       authState = { loggedIn: true, isMaster: false, isLookup: false, loginId: 'fixture-teacher', teacherName: '검증강사A' };
@@ -110,6 +125,10 @@ try {
       return [...document.querySelectorAll('.teacher-hour-card, .teacher-simple-hour-card')].filter(e => e.style.display !== 'none').length;
     }, query));
     assert.deepEqual(mobileResults, [1, 1, 0, 2], 'mobile search/clear preserve lesson matching');
+    for (const simple of [true,false]) {
+      await page.evaluate(simple=>{teacherMobileSimpleView=simple; renderTeacherMobileView(lastData);},simple);
+      assert.equal(await page.locator('#teacherMobileList [data-original-html]').count(),0,'mobile cards do not retain a second copy of their markup');
+    }
   }
   assert.deepEqual(errors, []);
   const report = { ...counts, search: results, searchLayoutCount: after.LayoutCount - before.LayoutCount,

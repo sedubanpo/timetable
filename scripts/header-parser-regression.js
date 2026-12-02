@@ -17,7 +17,7 @@ function load(source, names, globals = {}) {
 const a = load(client, ['isTeacherHeader', 'getSubjectName'], {
   TimetableAlimtalk: require('../assets/alimtalk-contract.js')
 });
-const b = load(server, ['isTeacherHeader_', 'getSubjectName_']);
+const b = load(server, ['sheetLessonFields_', 'isTeacherHeader_', 'getSubjectName_']);
 for (const [text, expected] of [
   ['생윤 1:1 정지호T', true], ['개별 수학 안준성T', true],
   ['과학 3:1 유소연T', true], ['과학 4:1 유소연T', true],

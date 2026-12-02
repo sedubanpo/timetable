@@ -39,3 +39,19 @@ c.exportScheduleSnapshots_=sheet=>{assert.equal(sheet,'9/28(월)');return [verif
 assert.equal(c.doPost(request(manualBody)).ok,true);
 assert.equal(c.snapshotEncodingDiagnostics_().explicitMatchesUtf8,true);
 console.log('PASS explicit UTF-8 on all production HMAC paths, Korean manual request and fixed non-secret runtime probe');
+
+// Some existing signed snapshots projected hyphenated hall names to column numbers.
+const roomHeaders=['본관 1강의실','2관-5강의실','3관 - 2 강의실','본관-9강의실','운영 메모'];
+const publicRooms=['본관 1강의실','2관 5강의실','3관 2강의실','본관 9강의실','5강의실'];
+const mixed={headers:roomHeaders,grid:{},version:'room-labels',capturedAt:now};
+c.getFixedGridData=()=>mixed;
+const snapshot=c.buildScheduleSnapshot_(mixed,'9/28(월)','2026-09-28',now);
+const occupancy=c.getAuthenticatedRoomOccupancy('9/28(월)',false,'token');
+assert.deepEqual(Array.from(occupancy.rooms),publicRooms);
+assert.deepEqual(Array.from(snapshot.rooms.rooms),publicRooms);
+snapshot.rooms.rooms=['본관 1강의실','2강의실','3강의실','4강의실','5강의실'];
+const teacher={name:'가상',full:false};
+assert.deepEqual(Array.from(core.project(snapshot,teacher,'',true,now).data.rooms),publicRooms);
+assert.deepEqual(Array.from(core.project(snapshot,teacher,'',false,now).data.headers),publicRooms);
+assert.deepEqual(Array.from(snapshot.data.headers),roomHeaders);
+console.log('PASS live room overview, signed snapshot and legacy backup projection preserve hall and classroom');
