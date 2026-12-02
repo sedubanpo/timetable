@@ -3667,6 +3667,8 @@ root.TimetableNoticeContactsUI={mount};
 
 
 </script>
+    <link rel="stylesheet" href="https://sedubanpo.github.io/timetable/classroom-guide.css?v=20261202">
+    <script defer src="https://sedubanpo.github.io/timetable/classroom-guide.js?v=20261202"></script>
 </head>
   <body>
     <div id="loginGate">
@@ -3898,6 +3900,10 @@ root.TimetableNoticeContactsUI={mount};
         <div class="close-modal" onclick="closeOperationMemoModal()">닫기</div>
       </div>
     </div>
+    <dialog id="classroomGuideDialog" aria-labelledby="classroomGuideTitle" aria-describedby="classroomGuideDate" onkeydown="if(event.key==='Escape')event.stopPropagation()" onclose="restoreClassroomGuideFocus()">
+      <header><div class="room-guide-heading"><h2 id="classroomGuideTitle">강의실 안내</h2><span id="classroomGuideDate"></span></div><button type="button" autofocus onclick="this.closest('dialog').close()">닫기</button></header>
+      <div id="classroomGuideBody"></div>
+    </dialog>
     <section id="roomOverviewPage" hidden aria-labelledby="roomOverviewTitle">
       <header class="room-overview-head">
         <button type="button" id="roomOverviewBack" onclick="closeRoomOverview()">← 시간표</button>
@@ -6588,7 +6594,11 @@ root.TimetableNoticeContactsUI={mount};
         var max = active.length ? Math.min(23, active[active.length - 1].hour + 1) : 23;
         var rows = data.rows.filter(function(row) { return row.hour >= min && row.hour <= max; });
         var html = '<caption class="sr-only">강의실별 수업 유무. 블러는 실제 학생 수와 무관한 고정 예시입니다.</caption><thead><tr><th scope="col">시간</th>';
-        indices.forEach(function(i) { html += '<th scope="col">' + escapeHtml(data.rooms[i]) + '</th>'; });
+        const guideDate = attendanceDateKey(roomOverviewSheet);
+        indices.forEach(function(i) {
+          const target = classroomGuideTarget(data.rooms[i], guideDate);
+          html += '<th scope="col">' + (target ? classroomGuideButton(target) : escapeHtml(data.rooms[i])) + '</th>';
+        });
         html += '</tr></thead><tbody>';
         rows.forEach(function(row) {
           html += '<tr><th scope="row">' + row.hour + ':00<small>~' + (row.hour + 1) + ':00</small></th>';
@@ -12065,6 +12075,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         var thead = document.createElement('thead'); var trHead = document.createElement('tr'); 
         var thTime = document.createElement('th'); thTime.textContent = ""; trHead.appendChild(thTime);
         
+        const guideDate = attendanceDateKey(currentSheetName);
         data.headers.forEach(function(h, index) { 
           if (hiddenIndices.has(index)) return;
           var th = document.createElement('th'); 
@@ -12073,10 +12084,9 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           var room = TimetableAlimtalk.parseRoomLabel(h);
           if (room) {
             th.dataset.building = room.building;
-            var building = document.createElement('span');
-            building.className = 'room-building';
-            building.textContent = room.building;
-            th.append(building, ' ' + room.room);
+            const target = classroomGuideTarget(h, guideDate);
+            th.innerHTML = target ? classroomGuideButton(target) :
+              '<span class="room-building">' + escapeHtml(room.building) + '</span> ' + escapeHtml(room.room);
           } else {
             th.textContent = h;
           }
@@ -12301,6 +12311,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               var safeNote = encodeURIComponent(entry.note || "비고 없음").replace(/'/g, "%27");
               var enrollmentLabel = getEnrollmentWarningForStudent(entry.name);
               var attendanceContext = buildAttendanceContext(entry.rawText, entry.hour, entry.room, entry.subject || "수업", entry.lessonType);
+              const target = classroomGuideTarget(entry.room, date, entry.lessonType);
               return "<div class='teacher-simple-student" + rowClass + (enrollmentLabel ? " enrollment-alert" : "") + "'>" +
                 "<div class='teacher-simple-main'>" +
                 "<div class='teacher-simple-name-row'>" +
@@ -12313,7 +12324,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                     (entry.lessonType ? getMobileTypeBadgeHtml(entry.lessonType) : "") +
                     (entry.status ? "<span class='teacher-simple-chip " + statusClass + "'>" + escapeHtml(statusLabel) + "</span>" : "") +
                     firstLessonButton(entry.name,entry.school,entry.status,entry.subject,entry.teacher) + "<span class='teacher-simple-chip subject'>" + escapeHtml(entry.subject || "수업") + "</span>" +
-                    "<span class='teacher-simple-chip room'>" + escapeHtml(entry.room) + "</span>" +
+                    (target ? classroomGuideButton(target) : "<span class='teacher-simple-chip room'>" + escapeHtml(entry.room) + "</span>") +
                     (entry.teacher ? "<span class='teacher-simple-teacher-label'>" + escapeHtml(entry.teacher) + "T</span>" : "") +
                   "</div>" +
                 "</div>" +
@@ -12340,6 +12351,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           var end = (h + 1) + ":00";
           var lessonHtml = lessons.map(function(lesson, idx) {
             var warn = lessons.length > 1 ? " (강의실 " + (idx + 1) + ")" : "";
+            const target = classroomGuideTarget(lesson.room, date, lesson.lessonType);
+            const roomChip = target ? classroomGuideButton(target) : "<div class='teacher-room-chip'>" + escapeHtml(lesson.room) + warn + "</div>";
             var typeBadge = getMobileTypeBadgeHtml(lesson.lessonType);
             var subjectBadge = lesson.subject ? "<span class='mobile-type-badge mobile-type-blue'>" + escapeHtml(lesson.subject) + "</span>" : "";
             var studentHtml = lesson.students.map(function(parsed){
@@ -12369,7 +12382,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                      "</div>";
             }).join("");
             return "<div class='teacher-lesson-row'>" +
-              "<div class='teacher-lesson-head'><div class='teacher-room-chip'>" + escapeHtml(lesson.room) + warn + "</div>" + typeBadge + subjectBadge + (lesson.teacher ? "<span class='teacher-simple-teacher-label'>" + escapeHtml(lesson.teacher) + "T</span>" : "") + "</div>" +
+              "<div class='teacher-lesson-head'>" + roomChip + typeBadge + subjectBadge + (lesson.teacher ? "<span class='teacher-simple-teacher-label'>" + escapeHtml(lesson.teacher) + "T</span>" : "") + "</div>" +
               "<div class='teacher-student-list'>" + studentHtml + "</div>" +
             "</div>";
           }).join("");
@@ -12609,6 +12622,49 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
         });
       }
+      // The same 2관 label referred to Shopping Town on sheets before the move.
+      const classroomGuideStartDate = '2026-12-02';
+      function classroomGuideTarget(raw, date, lessonType) {
+        if (!date || date < classroomGuideStartDate || TimetableAlimtalk.isRemoteType(lessonType)) return null;
+        const parsed = TimetableAlimtalk.parseRoomLabel(raw);
+        if (!parsed) return null;
+        return {hall: parsed.building === '본관' ? '1관' : parsed.building, room: parsed.room, date};
+      }
+      function classroomGuideButton(target) {
+        const hall = escapeHtml(target.hall), room = escapeHtml(target.room);
+        const label = hall + ' ' + room + ' 안내';
+        return '<button type="button" class="room-guide-button" data-guide-hall="' + hall + '" data-guide-room="' + room + '" data-guide-date="' + escapeHtml(target.date) + '" aria-haspopup="dialog" aria-controls="classroomGuideDialog" aria-label="' + label + '" title="' + label + '" onclick="openClassroomGuide(this)">' +
+          '<span class="room-guide-hall room-building">' + hall + '</span> <span class="room-guide-name">' + room + '</span>' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19.5 10c0 5-7.5 11-7.5 11S4.5 15 4.5 10a7.5 7.5 0 0 1 15 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>';
+      }
+      function classroomGuideMap(target) {
+        const hall = escapeHtml(target.hall), room = escapeHtml(target.room);
+        const site = {'1관':'덕성빌딩 5층','2관':'덕성빌딩 4층','3관':'반포쇼핑타운 2동'}[target.hall];
+        return '<sedu-room-map hall="' + hall + '" room="' + room + '"><p class="room-map-address">' + site + ' · ' + room + '</p></sedu-room-map>';
+      }
+      function openClassroomGuide(button) {
+        const dialog = document.getElementById('classroomGuideDialog');
+        const target = {hall: button.dataset.guideHall, room: button.dataset.guideRoom};
+        dialog.guideOpener = button;
+        dialog.guideScope = button.closest('table, #teacherMobileList, #visitorLookupPane');
+        document.getElementById('classroomGuideTitle').textContent = target.hall + ' ' + target.room + ' 안내';
+        document.getElementById('classroomGuideDate').textContent = new Intl.DateTimeFormat('ko-KR', {
+          month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Seoul'
+        }).format(new Date(button.dataset.guideDate + 'T12:00:00+09:00'));
+        const body = document.getElementById('classroomGuideBody');
+        body.innerHTML = classroomGuideMap(target);
+        dialog.showModal();
+        body.scrollTop = 0;
+      }
+      function restoreClassroomGuideFocus() {
+        const dialog = document.getElementById('classroomGuideDialog');
+        const opener = dialog.guideOpener;
+        if (dialog.open || !opener) return;
+        const replacement = opener.isConnected ? opener : Array.from(dialog.guideScope?.querySelectorAll('.room-guide-button') || [])
+          .find(button => button.dataset.guideHall === opener.dataset.guideHall && button.dataset.guideRoom === opener.dataset.guideRoom);
+        replacement?.focus({preventScroll:true});
+        dialog.guideOpener = dialog.guideScope = null;
+      }
       function getVisitorLookupBuilding(roomName) {
         var text = String(roomName || "");
         if (text.indexOf("2관") !== -1) return "2관";
@@ -12748,7 +12804,17 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         var selectedBuilding = selectedMatch ? getVisitorLookupBuilding(selectedMatch.room) : "본관";
         var activeRoom = selectedMatch ? getVisitorLookupRoomNumber(selectedMatch.room) : "";
         var activeRoomLabel = activeRoom ? activeRoom + "강의실" : "강의실";
-        var emptyCount = (emptyRooms || []).length;
+        const date = attendanceDateKey(currentSheetName);
+        const target = selectedMatch && classroomGuideTarget(selectedMatch.room, date, selectedMatch.classType);
+        if (selectedMatch && TimetableAlimtalk.isRemoteType(selectedMatch.classType)) {
+          return "<div class='visitor-map-head'><div class='visitor-map-title'>비대면 수업</div></div>";
+        }
+        if (target && (target.hall !== '1관' || !activeRoom || Number.parseInt(target.room, 10) > 9)) {
+          return "<div class='visitor-map-head'><div class='visitor-map-title'>강의실 안내</div>" + classroomGuideButton(target) + "</div>" + classroomGuideMap(target);
+        }
+        if (!target && date >= classroomGuideStartDate && selectedMatch && selectedBuilding !== '본관') {
+          return "<p class='visitor-map-instruction'>이 강의실의 위치는 데스크에서 확인해 주세요.</p>";
+        }
         if (selectedMatch && (selectedBuilding === "2관" || selectedBuilding === "3관")) {
           var annexNumber = selectedBuilding === "2관" ? "2" : "3";
           var destinationAddress = selectedBuilding === "2관" ? "반포쇼핑타운 2동 5층" : "반포쇼핑타운 3동 4층";
@@ -12799,7 +12865,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           var vertical = room[0] === "5" || room[0] === "9";
           return "<path class='visitor-map-door' d='M" + (room[5]-(vertical?0:12)) + " " + (room[6]-(vertical?12:0)) + " l" + (vertical?0:24) + " " + (vertical?24:0) + "'/>";
         }).join("");
-        return "<div class='visitor-map-head'><div class='visitor-map-title'>" + (activeRoom ? "본관 " + activeRoomLabel : "본관 강의실 안내도") + "</div></div>" +
+        return "<div class='visitor-map-head'><div class='visitor-map-title'>" + (target ? "데스크에서 강의실까지" : activeRoom ? "본관 " + activeRoomLabel : "본관 강의실 안내도") + "</div>" + (target ? classroomGuideButton(target) : "") + "</div>" +
           "<p class='visitor-map-instruction' role='status'>" + direction + "</p>" +
           "<div class='visitor-room-map-scroll' role='region' aria-label='본관 강의실 안내도, 좁은 화면에서는 좌우로 스크롤' tabindex='0'>" +
           "<svg class='visitor-floorplan' viewBox='0 0 1000 470' role='img' aria-labelledby='visitorMapTitle visitorMapDesc'>" +
@@ -12889,7 +12955,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 "</div>" +
                 "<div class='visitor-lookup-field'>" +
                   "<div class='visitor-lookup-field-label'>배정 강의실</div>" +
-                  "<div class='visitor-lookup-field-value visitor-lookup-room'>" + escapeHtml(item.room) + "</div>" + visitorOccupancy(item.room) +
+                  (TimetableAlimtalk.isRemoteType(item.classType) ? "<div class='visitor-lookup-field-value visitor-lookup-room'>비대면 수업</div>" : "<div class='visitor-lookup-field-value visitor-lookup-room'>" + escapeHtml(item.room) + "</div>" + visitorOccupancy(item.room)) +
                 "</div>" +
                 "<div class='visitor-lookup-field'>" +
                   "<div class='visitor-lookup-field-label'>강의명</div>" +
@@ -12910,7 +12976,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         var mapHost = document.getElementById('visitorLookupMapHost');
         if (resultsHost) resultsHost.innerHTML = resultHtml;
         if (mapHost) {
-          var mapHtml = (selectedMatch ? visitorRoomNotice(selectedMatch) : "") + renderVisitorLookupRoomMap(selectedMatch, emptyInfo ? emptyInfo.rooms : []);
+          var mapHtml = (selectedMatch && !TimetableAlimtalk.isRemoteType(selectedMatch.classType) ? visitorRoomNotice(selectedMatch) : "") + renderVisitorLookupRoomMap(selectedMatch, emptyInfo ? emptyInfo.rooms : []);
           if (mapHost._visitorMapHtml !== mapHtml) {
             mapHost.innerHTML = mapHtml;
             mapHost._visitorMapHtml = mapHtml;

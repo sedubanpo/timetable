@@ -1,0 +1,129 @@
+.room-guide-button,
+#roomOverviewPage .room-guide-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 3px 6px;
+  border: 1px solid #a8bfcd;
+  border-radius: 6px;
+  background: #f5fafc;
+  color: #234658;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.room-guide-button svg { width: 15px; height: 15px; flex: none; }
+.room-guide-button .room-guide-hall { font-size: .9em; }
+.room-guide-button .room-guide-name { white-space: nowrap; }
+.room-guide-button:hover { background: #e5f0f4; }
+#scheduleTable th:has(.room-guide-button), #roomOverviewTable th:has(.room-guide-button) { padding: 0; }
+#scheduleTable th .room-guide-button, #roomOverviewTable th .room-guide-button {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: "hall pin" "room room";
+  align-content: center;
+  justify-content: center;
+  justify-items: center;
+  gap: 2px 4px;
+  width: 100%;
+  min-height: 46px;
+  padding: 3px 1px;
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+th .room-guide-button .room-guide-hall { grid-area: hall; font-size: 10px; line-height: 1.25; }
+th .room-guide-button .room-guide-name { grid-area: room; font-size: 12px; }
+th .room-guide-button svg { grid-area: pin; width: 13px; height: 13px; opacity: .9; }
+#scheduleTable th .room-guide-button:hover, #roomOverviewTable th .room-guide-button:hover { background: #ffffff25; }
+.teacher-simple-inline .room-guide-button, .teacher-lesson-head .room-guide-button { font-size: 11px; }
+.room-guide-button:focus-visible, .room-map-zoom:focus-visible, #classroomGuideDialog button:focus-visible,
+.room-map-viewport:focus-visible { outline: 3px solid #2877b8; outline-offset: 2px; }
+#scheduleTable th .room-guide-button:focus-visible, #roomOverviewTable th .room-guide-button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+
+#classroomGuideDialog {
+  box-sizing: border-box;
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: white;
+  color: #192e40;
+  box-shadow: 0 18px 64px #14283c40;
+  font-family: inherit;
+}
+#classroomGuideDialog[open] { display: flex; flex-direction: column; }
+#classroomGuideDialog::backdrop { background: #12283bb3; }
+#classroomGuideDialog header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex: none; padding: 12px 20px; border-bottom: 1px solid #d7e1e7;
+}
+#classroomGuideDialog h2 { margin: 0; font-size: 21px; line-height: 1.35; }
+.room-guide-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; }
+#classroomGuideDate { font-size: 13px; color: #516372; }
+#classroomGuideDialog header button, .room-map-zoom {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 40px; padding: 4px 11px;
+  border: 1px solid #b1c1cc; border-radius: 6px; color: #1f4353;
+  background: white; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+#classroomGuideDialog header button:hover, .room-map-zoom:hover { background: #edf4f7; }
+#classroomGuideBody { overflow: auto; overscroll-behavior: contain; min-height: 0; }
+sedu-room-map {
+  --guide-accent: #00675b; --guide-tint: #93d7c1;
+  display: block; container-type: inline-size; color: #192e40; text-align: left;
+}
+sedu-room-map[hall="1관"] { --guide-accent: #144e89; --guide-tint: #a5c9ec; }
+sedu-room-map[hall="3관"] { --guide-accent: #155955; --guide-tint: #9fd9cb; }
+.room-map-layout { padding: 16px 20px 20px; }
+.room-map-details h3 { margin: 0; font-size: 18px; line-height: 1.4; color: var(--guide-accent); }
+.room-map-directions h4 { margin: 12px 0 6px; font-size: 14px; line-height: 1.4; }
+.room-map-address { margin: 3px 0 0; font-size: 14px; line-height: 1.5; color: #516372; }
+.room-map-directions ol { margin: 0; padding-left: 1.5em; color: #253e4b; font-size: 14px; line-height: 1.6; }
+.room-map-directions li + li { margin-top: 3px; }
+.room-map-directions li::marker { color: var(--guide-accent); font-weight: 750; }
+.room-map-figure { position: relative; margin: 14px 0 0; min-width: 0; align-self: start; }
+.room-map-viewport { overflow: auto; overscroll-behavior: contain; border-radius: 8px; background: #f2f5f5; }
+.room-map-art { position: relative; width: 100%; }
+.room-map-floor .room-map-art { aspect-ratio: 712 / 1200; }
+.room-map-campus .room-map-art { aspect-ratio: 2008 / 1068; }
+.room-map-art img, .room-map-art svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.room-map-campus img { filter: grayscale(1); opacity: .74; }
+.room-map-zoom { position: absolute; right: 6px; top: 6px; min-height: 36px; }
+.room-map-figure.is-enlarged .room-map-art { width: 180%; }
+.room-map-figure.is-enlarged .room-map-viewport { max-height: min(68dvh, 640px); }
+.visitor-map-head .room-guide-button { margin-left: auto; }
+.room-map-floor .room-map-layout {
+  display: grid;
+  grid-template-areas: "details" "map" "directions";
+}
+.room-map-floor .room-map-details { grid-area: details; }
+.room-map-floor .room-map-directions { grid-area: directions; }
+.room-map-floor .room-map-figure {
+  grid-area: map; justify-self: center;
+  width: min(100%, max(190px, calc((100dvh - 175px) * .5933)));
+}
+@container (min-width: 550px) {
+  .room-map-floor .room-map-layout {
+    grid-template-columns: minmax(170px, 1fr) minmax(0, 1.35fr);
+    grid-template-areas: "details map" "directions map";
+    grid-template-rows: auto 1fr; column-gap: 24px; align-items: start;
+  }
+  .room-map-floor .room-map-figure {
+    width: min(100%, max(260px, calc((100dvh - 135px) * .5933)));
+    justify-self: center; margin: 0;
+  }
+}
+@media (max-width: 768px) {
+  #classroomGuideDialog { width: calc(100% - 16px); max-height: calc(100dvh - 16px); }
+  #classroomGuideDialog header, .room-map-layout { padding: 12px 14px; }
+  .teacher-simple-inline .room-guide-button, .teacher-lesson-head .room-guide-button,
+  #classroomGuideDialog header button, .room-map-zoom { min-height: 44px; }
+}
