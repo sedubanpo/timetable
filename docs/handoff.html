@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>시간표 매니저</title>
   <link rel="stylesheet" href="./timetable-manager.css?v=20261202-1">
+  <link rel="stylesheet" href="./attendance-manager.css?v=20261202-1">
 </head>
 <body>
 <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -12,6 +13,8 @@
   <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="8.5" y="3" width="7" height="4" rx="1.5"/><path d="m8.5 13 2.5 2.5 4.5-5"/></symbol>
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5"/><path d="M5.5 8a7 7 0 0 1 12-3l2.5 3M4 16l2.5 3a7 7 0 0 0 12-3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14 6 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
@@ -22,8 +25,8 @@
     <b>시간표 매니저</b>
   </div>
   <nav class="manager-menu" aria-label="시간표 매니저 메뉴">
-    <span aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>오늘의 시간표</span>
-    <button type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg>오늘의 출결 <small>준비 중</small></button>
+    <button type="button" id="scheduleNav" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>오늘의 시간표</button>
+    <button type="button" id="attendanceNav" disabled><svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg>오늘의 출결</button>
   </nav>
   <div class="appbar-tools">
     <span class="account" id="accountName">계정 연결 중</span>
@@ -38,6 +41,7 @@
     <div><h1 id="title">오늘의 시간표</h1><p id="subtitle">수업을 입력하고 선택한 날짜의 시간표를 전송하세요.</p></div>
     <div class="head-actions">
       <input type="date" id="date" class="date" aria-label="시간표 날짜">
+      <button type="button" id="attRefresh" hidden><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>명단 새로고침</button>
       <button type="button" id="historyOpen"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>변경 이력</button>
     </div>
   </div>
@@ -67,19 +71,48 @@
       <div class="scroll"><div class="board" id="board"></div></div>
     </section>
   </div>
-  <footer class="foot">
+  <section id="attendancePanel" class="att-panel" aria-label="내 수업 출결" hidden>
+    <div class="att-roster">
+      <div class="att-roster-head"><div><h2>수업 명단</h2><span id="attCount"></span></div><p id="attSource" role="status"></p></div>
+      <div class="att-filters" id="attFilters" hidden>
+        <label class="att-search"><svg aria-hidden="true" class="icon"><use href="#i-search"/></svg><input id="attSearch" type="search" aria-label="학생명 또는 학교 검색" placeholder="학생명 또는 학교 검색" autocomplete="off"></label>
+        <button type="button" id="attUnmarked" aria-pressed="false">미기록만</button>
+      </div>
+      <div id="attList" aria-label="수업 시간순 명단"></div>
+      <details id="attDetached" class="att-detached" hidden><summary id="attDetachedTitle">시간표에서 빠진 기록</summary><ul id="attDetachedList"></ul></details>
+    </div>
+    <aside class="att-detail" id="attDetail" aria-label="학생 출결 입력">
+      <div class="att-placeholder" id="attPlaceholder">학생을 선택하면 출결을 기록할 수 있습니다.</div>
+      <form id="attForm" hidden>
+        <div class="att-person"><div><h2 id="attName"></h2><span id="attSchool"></span></div><button type="button" id="attFold" class="att-fold" aria-label="수업 명단으로 돌아가기"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>명단으로</button></div>
+        <p id="attLesson"></p><p id="attSourceStatus" hidden></p><p id="attMobileError" class="att-error" role="status" hidden></p>
+        <fieldset id="attFields"><legend>출결 상태</legend><div class="att-options" id="attOptions"></div>
+          <div class="att-note"><label for="attNote">비고 <small>선택</small></label><textarea id="attNote" rows="3" maxlength="500" placeholder="도착 시각, 변경한 수업 시간 등"></textarea></div>
+          <div id="attLinks" hidden>
+            <label for="attLink" id="attLinkLabel">연결할 기록</label><select id="attLink"></select>
+            <div class="att-link-help"><small id="attLinkInfo" role="status"></small><button type="button" id="attMore" hidden>이전 기록 더 보기</button></div>
+          </div>
+        </fieldset>
+        <div class="att-save-line"><p id="attFeedback" role="status"></p><button type="submit" class="primary" id="attSave">출결 저장</button></div>
+        <button type="button" id="attRestore" hidden>최신 기록 다시 불러오기</button>
+      </form>
+    </aside>
+  </section>
+  <footer class="foot" id="scheduleFooter">
     <div class="footer-state"><div class="summary" id="summary"></div><div class="status" id="status" role="status">초안을 불러오는 중입니다.</div><button id="saveRetry" type="button" hidden>저장 재시도</button><button id="reloadDraft" type="button" hidden>서버 초안 다시 불러오기</button></div>
     <div class="send-area" id="sendArea"><small>전송한 시간표는 관리자 수신함에서 검토합니다.</small><button class="primary" id="send">관리자에게 전송</button></div>
     <div class="admin-tools" id="adminTools" hidden><button id="review">확인 중으로 표시</button><button id="done" class="primary">반영 완료</button></div>
   </footer>
 </main>
 <div id="closed" hidden><h2>작성을 잠시 멈췄습니다.</h2><p>보관된 초안은 다시 열면 이어서 작성할 수 있습니다.</p><button class="primary" id="reopen">시간표 다시 열기</button></div>
+<dialog id="attLeave" aria-labelledby="attLeaveTitle"><h2 id="attLeaveTitle">작성 중인 출결을 저장할까요?</h2><p id="attLeaveText">선택한 출결 상태와 비고가 아직 저장되지 않았습니다.</p><div class="actions"><button type="button" id="attStay">계속 작성</button><button type="button" id="attDiscard">저장하지 않고 이동</button><button type="button" class="primary" id="attKeep">저장 후 이동</button></div></dialog>
 <dialog id="historyDialog" aria-labelledby="historyTitle">
   <div class="dialog-head"><div><h2 id="historyTitle">변경 이력</h2><p id="historyDate"></p></div><button type="button" class="dialog-close" id="historyClose" aria-label="변경 이력 닫기"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div id="historyContent"></div>
 </dialog>
 <dialog id="leave" aria-labelledby="leaveTitle"><h2 id="leaveTitle">아직 전송하지 않은 내용이 있습니다.</h2><p>임시 보관하면 다음에 이어서 작성할 수 있습니다.</p><div class="actions"><button id="stay" class="primary">계속 작성</button><button id="keep">임시 보관 후 이동</button><button id="discard">변경사항 버리기</button></div></dialog>
 <dialog id="subjectDialog" aria-labelledby="subjectTitle"><form id="subjectForm"><h2 id="subjectTitle">과목 입력</h2><label>과목<input id="subjectText" maxlength="60" placeholder="예: 수학 · 미적분 보강" autocomplete="off"></label><div class="actions"><button type="button" id="subjectCancel">취소</button><button class="primary">적용</button></div></form></dialog>
+<script src="./attendance-manager.js?v=20261202-1"></script>
 <script>
 const $=id=>document.getElementById(id),copy=v=>JSON.parse(JSON.stringify(v)),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let subjects={},savedSubjects={},subjectHour=null;
@@ -93,6 +126,7 @@ function currentVersion(){
   const receipt=current();
   return receipt?.loaded ? receipt.versions.find(v=>v.number===version) : null;
 }
+let attendance=null;
 function canReviewHandoffs(){return !!(identity?.canReviewHandoffs ?? identity?.admin);}
 let inboxRequest=0;
 function scheduleKey(lessons, hourSubjects){
@@ -159,6 +193,7 @@ function hourCell(hour,items,subject,editable){
     '<div class="hour-content"><div class="hour-meta">'+control+participation.html+'</div>'+blocks+'</div></section>'};
 }
 function render(){
+  if(mode==='attendance')return;
   const editable=mode==='teacher';
   const data=editable?rows:currentVersion()?.rows||[];
   const hourSubjects=editable?subjects:currentVersion()?.subjects||{};
@@ -221,14 +256,14 @@ function clearUndo(){deleted=null;$('undo').hidden=true;}
 let parentOrigin='',identity=null,revision=0,loaded=false,locked=true,timer=null,inFlight=null,pendingWrite=null,pendingSubmit=null,lastStored='',rpcSerial=0;
 let latestSubmission=null, draftSavedAt=null, loadedDraftDay='', failedDraftDay='', sending=false;
 const waiting=new Map();
-function rpc(body){return new Promise((resolve,reject)=>{if(!parentOrigin)return reject(Error('UNAUTHORIZED'));const id=String(++rpcSerial);const timeout=setTimeout(()=>{waiting.delete(id);reject(Error('TIMEOUT'));},25000);waiting.set(id,{resolve,reject,timeout});parent.postMessage({channel:'timetable-handoff',id,body},parentOrigin);});}
+function rpc(body){return new Promise((resolve,reject)=>{if(!parentOrigin)return reject(Error('UNAUTHORIZED'));const id=String(++rpcSerial);const timeout=setTimeout(()=>{waiting.delete(id);reject(Error('TIMEOUT'));},body.action.startsWith('attendance')?34000:25000);waiting.set(id,{resolve,reject,timeout});parent.postMessage({channel:'timetable-handoff',id,body},parentOrigin);});}
 window.addEventListener('message',async e=>{if(e.source!==parent)return;const m=e.data;if(!m||m.channel!=='timetable-handoff')return;if(m.type==='init'&&!parentOrigin){parentOrigin=e.origin;
   if(typeof m.date==='string'&&/^20\d{2}-\d{2}-\d{2}$/.test(m.date)&&Number.isFinite(Date.parse(m.date))&&new Date(m.date).toISOString().slice(0,10)===m.date){
     day=m.date;$('date').value=day;
   }
   try{const r=await rpc({action:'identity'});identity=r.identity;$('accountName').textContent=identity.name;$('adminTab').hidden=!canReviewHandoffs();await loadDay(day);}catch(error){notice(error);}return;}if(e.origin!==parentOrigin)return;if(m.type==='close'){requestClose();return;}const item=waiting.get(m.id);if(item){clearTimeout(item.timeout);waiting.delete(m.id);m.error?item.reject(Error(m.error)):item.resolve(m.result);}});
 function stamp(value){return new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});}
-function setLocked(value){locked=value;updateHistoryButton();['teacherSearch','stateFilter','versions','refreshInbox'].forEach(id=>$(id).disabled=value);$('inbox').inert=value;$('entry').inert=value;$('board').inert=value;$('date').disabled=value;$('teacherTab').disabled=value;$('adminTab').disabled=value;$('review').disabled=value;$('done').disabled=value;if(loaded)render();if(mode==='admin')updateReviewControls();}
+function setLocked(value){locked=value;$('attendanceNav').disabled=!identity||value;$('scheduleNav').disabled=value;updateHistoryButton();['teacherSearch','stateFilter','versions','refreshInbox'].forEach(id=>$(id).disabled=value);$('inbox').inert=value;$('entry').inert=value;$('board').inert=value;$('date').disabled=value;$('teacherTab').disabled=value;$('adminTab').disabled=value;$('review').disabled=value;$('done').disabled=value;if(loaded)render();if(mode==='admin')updateReviewControls();}
 function payload(){return {rows:copy(rows),subjects:copy(subjects),editing,formSchoolGrade:$('schoolGrade').value,form:['student','startHour','startMinute','endHour','endMinute','type','note'].map(id=>$(id).value)};}
 function notice(error){
   const messages={
@@ -333,7 +368,7 @@ async function loadDay(next){
     failedDraftDay=next;
     loaded=preserve;
     if(preserve)setLocked(false);
-    else $('adminTab').disabled=!canReviewHandoffs();
+    else { $('adminTab').disabled=!canReviewHandoffs(); $('attendanceNav').disabled=!identity; }
     notice(error);throw error;
   }
 }
@@ -344,6 +379,7 @@ $('keep').onclick=async()=>{const action=pending;try{await flush();$('leave').cl
 $('discard').onclick=async()=>{try{rows=copy(saved);subjects=copy(savedSubjects);resetEdit();clearUndo();dirty=false;await flush();dirty=false;const action=pending;pending=null;$('leave').close();render();await action?.();}catch(e){$('leave').close();notice(e);}};
 $('leave').oncancel=()=>pending=null;
 function requestClose(){
+  if(mode==='attendance'){attendance.leave(()=>parent.postMessage({channel:'timetable-handoff',type:'closed'},parentOrigin));return;}
   if($('historyDialog').open){$('historyDialog').close();return;}
   const close=()=>parent.postMessage({channel:'timetable-handoff',type:'closed'},parentOrigin);
   // The draft was acknowledged before submission. Reopening reads the server's actual result.
@@ -351,7 +387,7 @@ function requestClose(){
   guard(async()=>{try{if(mode==='teacher')await flush();close();}catch(e){notice(e);}});
 }
 $('close').onclick=requestClose;
-$('date').onchange=()=>{const next=$('date').value;$('date').value=day;if(!next||next===day)return;if(mode==='admin'){if(!locked){day=next;loadInbox();}return;}guard(async()=>{try{await flush();await loadDay(next);}catch(e){notice(e);}});};
+$('date').onchange=()=>{const next=$('date').value;$('date').value=day;if(!next||next===day)return;if(mode==='attendance'){attendance.leave(()=>{day=next;$('date').value=next;return attendance.open(next);});return;}if(mode==='admin'){if(!locked){day=next;loadInbox();}return;}guard(async()=>{try{await flush();await loadDay(next);}catch(e){notice(e);}});};
 async function send(){
   if(!loaded||mode!=='teacher'||sending||(locked&&!pendingSubmit))return;
   if(unfinished()){
@@ -468,13 +504,40 @@ function renderInbox(){
   $('versions').innerHTML=(current()?.versions||[]).map(v=>'<option value="'+v.number+'" '+(version===v.number?'selected':'')+'>'+v.number+'차 · '+esc(v.state)+'</option>').join('');
   updateReviewControls();
 }
-async function setMode(next){if(next===mode)return;if(next==='admin'&&!canReviewHandoffs())return;if(locked&&!(next==='admin'&&!loaded&&!$('adminTab').disabled))return;mode=next;$('subtitle').textContent=mode==='teacher'?'수업을 입력하고 선택한 날짜의 시간표를 전송하세요.':'전달받은 시간표를 확인하고 반영 상태를 관리합니다.';$('entry').hidden=mode==='admin';$('inbox').hidden=$('adminNote').hidden=$('adminTools').hidden=$('versions').hidden=mode!=='admin';$('sendArea').hidden=mode==='admin';$('body').classList.toggle('admin',mode==='admin');$('teacherTab').setAttribute('aria-pressed',mode==='teacher');$('adminTab').setAttribute('aria-pressed',mode==='admin');$('title').textContent=mode==='teacher'?'오늘의 시간표':'관리자 수신함';$('boardSub').textContent=mode==='teacher'?'시간대의 과목을 입력하거나 학생을 선택해 수업을 수정하세요.':'제출 원문 보존 · 라이브 시간표는 자동 변경되지 않습니다.';if(mode==='admin')await loadInbox();else await loadDay(day);render();}
+async function setMode(next){if(next===mode)return;if(next==='admin'&&!canReviewHandoffs())return;if(locked&&!(next==='admin'&&!loaded&&!$('adminTab').disabled))return;configureAttendance(false);mode=next;$('subtitle').textContent=mode==='teacher'?'수업을 입력하고 선택한 날짜의 시간표를 전송하세요.':'전달받은 시간표를 확인하고 반영 상태를 관리합니다.';$('entry').hidden=mode==='admin';$('inbox').hidden=$('adminNote').hidden=$('adminTools').hidden=$('versions').hidden=mode!=='admin';$('sendArea').hidden=mode==='admin';$('body').classList.toggle('admin',mode==='admin');$('teacherTab').setAttribute('aria-pressed',mode==='teacher');$('adminTab').setAttribute('aria-pressed',mode==='admin');$('title').textContent=mode==='teacher'?'오늘의 시간표':'관리자 수신함';$('boardSub').textContent=mode==='teacher'?'시간대의 과목을 입력하거나 학생을 선택해 수업을 수정하세요.':'제출 원문 보존 · 라이브 시간표는 자동 변경되지 않습니다.';if(mode==='admin')await loadInbox();else await loadDay(day);render();}
 $('adminTab').onclick=()=>{
   if(mode==='admin'||!canReviewHandoffs())return;
+  if(mode==='attendance')return attendance.leave(()=>setMode('admin'));
   if(!loaded){if(!$('adminTab').disabled)return setMode('admin');return;}
   guard(async()=>{try{await flush();await setMode('admin');}catch(e){notice(e);}});
 };
-$('teacherTab').onclick=()=>setMode('teacher').catch(notice);
+function configureAttendance(active){
+  $('attendancePanel').hidden=!active;$('body').hidden=$('scheduleFooter').hidden=active;
+  $('attRefresh').hidden=!active;
+  $('scheduleNav').setAttribute('aria-current',active?'false':'page');
+  $('attendanceNav').setAttribute('aria-current',active?'page':'false');
+  $('date').setAttribute('aria-label',active?'출결 날짜':'시간표 날짜');
+  if(!active)attendance?.stop();
+}
+async function enterAttendance(){
+  if(mode==='attendance'||!identity||sending||pendingSubmit)return;
+  const enter=async()=>{
+    if(mode==='teacher'&&loaded){try{await flush();}catch(error){notice(error);return;}}
+    if(!attendance)attendance=createAttendanceManager({rpc,clockLabel:stamp});
+    mode='attendance';configureAttendance(true);setLocked(false);
+    $('adminNote').hidden=$('historyOpen').hidden=true;
+    $('teacherTab').setAttribute('aria-pressed','true');$('adminTab').setAttribute('aria-pressed','false');
+    $('title').textContent='오늘의 출결';$('subtitle').textContent='라이브 시간표에 배정된 내 수업의 출결을 기록하세요.';
+    $('date').value=day;await attendance.open(day);
+  };
+  if(mode==='teacher'&&loaded)guard(enter);else return enter();
+}
+$('attendanceNav').onclick=enterAttendance;
+function showSchedule(){
+  if(mode==='attendance')return attendance.leave(()=>setMode('teacher').catch(notice));
+  return setMode('teacher').catch(notice);
+}
+$('scheduleNav').onclick=$('teacherTab').onclick=showSchedule;
 $('refreshInbox').onclick=()=>{if(mode==='admin'&&!locked)return loadInbox();};
 $('teacherSearch').oninput=$('stateFilter').onchange=()=>{renderInbox();render();if(!selected||currentVersion())showReviewStatus();};
 $('versions').onchange=()=>{version=+$('versions').value;renderInbox();render();showReviewStatus();};
@@ -627,7 +690,7 @@ $('historyClose').onclick=()=>$('historyDialog').close();
 $('historyDialog').addEventListener('close',()=>{
   if(!$('historyDialog').open){historySession=null;$('historyContent').replaceChildren();}
 });
-window.addEventListener('beforeunload',e=>{if(dirty||pendingWrite||pendingSubmit||unfinished()){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if((mode==='attendance'&&attendance?.hasChanges())||dirty||pendingWrite||pendingSubmit||unfinished()){e.preventDefault();e.returnValue='';}});
 setLocked(true);render();
 if(parent===window){$('status').textContent='라이브 시간표의 업무 도구에서 시간표 매니저를 열어 주세요.';}else parent.postMessage({channel:'timetable-handoff',type:'ready'},'*');
 </script></html>

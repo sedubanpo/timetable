@@ -1,0 +1,112 @@
+/* The attendance register shares navigation and controls with the daily timetable. */
+.manager-menu button {border:0; border-radius:0; color:#c9d9e4; background:transparent}
+.manager-menu button[aria-current="page"] {color:white}
+.manager-menu button[aria-current="false"]::after {display:none}
+.manager-menu button:not(:disabled):hover {color:white; background:#293f53}
+.manager-menu button:focus-visible {outline-color:#b3dacd; outline-offset:-3px}
+#attRefresh {display:flex; align-items:center; justify-content:center; gap:7px; white-space:nowrap}
+#attRefresh .icon {width:16px; height:16px}
+.att-panel {display:grid; grid-template-columns:minmax(0,1.28fr) minmax(320px,.82fr); flex:1; min-height:0; overflow:hidden}
+.att-roster,.att-detail {overflow:auto; overscroll-behavior:contain}
+.att-roster {padding:24px var(--inset) 36px}
+.att-roster-head {display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:4px 12px; margin-bottom:15px}
+.att-roster-head>div,.att-person>div {display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 9px}
+.att-panel h2 {font-size:20px; font-weight:740; letter-spacing:-.035em; line-height:1.4}
+#attCount,#attSource,#attSchool,#attLesson,.att-row-info,.att-ident small,.att-empty,.att-placeholder,.att-link-help small,#attFeedback {font-size:13px; color:var(--sub); line-height:1.55}
+#attCount,#attSource,#attLesson,#attFeedback {font-variant-numeric:tabular-nums}
+#attCount {white-space:nowrap}
+#attSource {font-size:12px}
+.att-filters {display:flex; align-items:center; gap:8px; margin-bottom:18px}
+.att-search {position:relative; flex:1}
+.att-search .icon {position:absolute; left:11px; top:50%; transform:translateY(-50%); color:#566c7d; width:16px; height:16px}
+.att-search input {padding-left:35px; min-height:40px; font-size:13px; font-weight:450; background:#fff}
+#attUnmarked {white-space:nowrap}
+#attUnmarked[aria-pressed="true"] {background:#e6eff5; border-color:#82a1b8; color:#214765}
+.att-hour {display:grid; grid-template-columns:76px minmax(0,1fr); border-bottom:1px solid var(--line)}
+.att-hour:first-child {border-top:1px solid #bfcdd7}
+.att-hour h3 {background:#f2f6f8; border-right:1px solid var(--line); padding:16px 10px; display:flex; flex-direction:column; align-items:flex-start; gap:3px}
+.att-hour time {font-size:17px; line-height:1.3; letter-spacing:-.025em; font-variant-numeric:tabular-nums}
+.att-hour h3 small {font-size:12px; color:var(--sub); font-weight:500}
+.att-row {display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; min-height:62px; background:white; text-align:left; border:0; border-radius:0; padding:9px 12px}
+.att-row+.att-row {border-top:1px solid #e5ebef}
+.att-row[aria-pressed="true"] {background:#edf4f8; box-shadow:inset 0 0 0 1px #95b0c3}
+.att-row:focus-visible {outline-offset:-3px}
+.att-ident {display:grid; min-width:0; gap:2px}
+.att-ident strong {font-size:15px; font-weight:700; color:#21394b}
+.att-ident small {margin-left:3px; font-size:12px; font-weight:500}
+.att-row-info {font-size:12px; font-weight:450; overflow-wrap:anywhere}
+.att-badge {display:inline-flex; flex:none; align-items:center; gap:5px; font-size:12px; font-weight:650; white-space:nowrap; color:var(--tone)}
+.att-badge::before {content:''; display:block; width:7px; height:7px; border-radius:50%; background:var(--tone)}
+.att-badge[data-tone="blank"]::before {background:transparent; border:1px solid #788a96}
+[data-tone="present"] {--tone:#21624c; --tint:#e6f2e9}
+[data-tone="late"] {--tone:#79531b; --tint:#fbf1de}
+[data-tone="absence"] {--tone:#963e38; --tint:#f7eae6}
+[data-tone="makeup"] {--tone:#5f4d87; --tint:#eeeaf6}
+[data-tone="blank"] {--tone:#536778; --tint:#eef2f4}
+.att-detail {border-left:1px solid var(--line); background:#f6f8f9; padding:26px clamp(18px,3vw,40px) 30px}
+.att-person {display:flex; align-items:center; justify-content:space-between; gap:12px}
+.att-person h2 {font-size:23px}
+#attSchool {font-weight:550}
+#attLesson {margin:4px 0 0; overflow-wrap:anywhere}
+#attSourceStatus {font-size:12px; color:#496174; margin-top:4px}
+#attFields {padding:0; margin:24px 0 0; border:0; min-width:0}
+#attFields legend,#attFields label:not(.att-option) {font-size:13px; color:var(--ink); font-weight:670}
+#attFields legend {padding:0; margin-bottom:9px}
+.att-options {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px}
+.att-option {display:block; position:relative}
+.att-option input {position:absolute; width:1px; height:1px; min-height:0; opacity:0; padding:0; border:0}
+.att-option span {display:flex; align-items:center; justify-content:center; white-space:nowrap; min-height:42px; border:1px solid #b9c9d3; border-radius:6px; background:#fff; color:#374d5f; font-size:13px; font-weight:600; cursor:pointer}
+.att-option input:checked+span {background:var(--tint); color:var(--tone); border-color:var(--tone); font-weight:740}
+.att-option:hover input:not(:disabled)+span {border-color:var(--tone)}
+.att-option input:focus-visible+span {outline:3px solid var(--focus); outline-offset:2px}
+#attClear {grid-column:1/-1; justify-self:end; min-height:30px; padding:4px 2px; border:0; color:#476176; background:transparent; font-size:12px}
+#attClear:disabled {color:#617485}
+.att-note {margin:9px 0 19px}
+#attFields label:not(.att-option) {display:block; margin-bottom:6px}
+#attNote {width:100%; min-height:83px; max-height:220px; resize:vertical; border:1px solid #bac9d4; border-radius:6px; padding:9px 10px; color:var(--ink); font:inherit; font-size:14px; line-height:1.6; caret-color:var(--focus)}
+#attNote::placeholder {color:#617385}
+#attNote:focus-visible {outline:3px solid var(--focus); outline-offset:2px}
+.att-link-help {display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:4px 8px}
+.att-link-help small {font-size:12px; margin-top:5px}
+#attMore,#attRestore {min-height:34px; font-size:12px}
+.att-save-line {display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid #d6e0e5; margin-top:18px; padding-top:16px}
+#attFeedback {font-size:12px; overflow-wrap:anywhere}
+#attSave {white-space:nowrap; padding:8px 16px}
+#attRestore {margin-top:8px}
+#attSource.att-error,#attFeedback.att-error {color:#963e38}
+.att-placeholder,.att-empty {padding:20px 4px; line-height:1.7}
+.att-fold,#attMobileError {display:none}
+.att-detached {margin-top:20px; border-top:1px solid var(--line); padding-top:9px}
+.att-detached summary {font-size:13px; font-weight:650; min-height:40px; padding:8px 0}
+.att-detached ul {list-style:none; padding:0; margin:0; display:grid; gap:6px}
+.att-detached li {font-size:13px; padding:6px 0; overflow-wrap:anywhere}
+.att-detached li small {display:block; color:var(--sub); font-size:12px}
+@media (min-width:741px) and (max-width:1050px) {
+  .att-panel {grid-template-columns:minmax(0,1fr) minmax(280px,.78fr)}
+  .att-roster {padding-left:16px; padding-right:16px}
+  .att-detail {padding:21px 16px}
+  .att-hour {grid-template-columns:58px minmax(0,1fr)}
+  .att-hour h3 {padding:12px 5px}
+  .att-option span {font-size:12px}
+}
+@media (max-width:740px) {
+  .att-panel {display:block; overflow:visible; min-height:0}
+  .att-roster {padding:19px var(--inset) 36px}
+  .att-roster-head {margin-bottom:10px}
+  .att-panel h2 {font-size:18px}
+  .att-search input,#attNote,#attLink {font-size:16px}
+  .att-hour {grid-template-columns:57px minmax(0,1fr)}
+  .att-hour h3 {padding:13px 6px}
+  .att-hour time {font-size:14px}
+  .att-row {padding:9px 8px}
+  .att-detail {display:none; overflow:visible; padding:18px var(--inset) 30px; border:0; background:white}
+  .att-panel.has-editor .att-roster {display:none}
+  .att-panel.has-editor .att-detail {display:block}
+  .att-person h2 {font-size:22px}
+  .att-fold {display:flex; justify-content:center; align-items:center; gap:4px; min-height:40px; padding:5px 9px; white-space:nowrap; font-size:12px}
+  #attMobileError {display:block; margin-top:7px; color:#963e38; font-size:12px}
+  .att-fold .icon {width:15px; height:15px; transform:rotate(90deg)}
+  .att-options {gap:6px}
+  .att-option span {min-height:44px}
+  #attRefresh {font-size:12px; min-height:37px}
+}

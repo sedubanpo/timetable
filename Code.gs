@@ -27,10 +27,11 @@ function doGet(e) {
       .setFaviconUrl("https://raw.githubusercontent.com/whdtjd5294/whdtjd5294.github.io/main/sedu_logo.png");
 }
 
-// Server-to-server snapshot export. Never expose this through JSONP or accept a client grid.
+// POST-only server reads. Neither action accepts a client-supplied grid.
 function doPost(e) {
   try {
     var envelope = JSON.parse(e.postData.contents || "{}");
+    if (envelope && envelope.action === "attendance_roster") return jsonOutput_(attendanceRosterResponse_(envelope));
     var secret = PropertiesService.getScriptProperties().getProperty("TIMETABLE_SNAPSHOT_SECRET") || "";
     if (secret.length < 32 || typeof envelope.body !== "string" || envelope.body.length > 2000) throw new Error("UNAUTHORIZED");
     var expected = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(envelope.body, secret, Utilities.Charset.UTF_8)).replace(/=+$/, "");
@@ -1498,7 +1499,7 @@ function getFixedGridData(sheetName, forceRefresh) {
   } catch (e) { return { error: "SERVER_ERR: " + e.message }; }
 }
 
-function parseScheduleGrid_(values, capturedAt, version) {
+function parseScheduleGrid_(values, capturedAt, version, visitSourceRow) {
     var headerRowIndex = -1;
     for (var i = 0; i < Math.min(20, values.length); i++) {
       var rowStr = values[i].join("");
@@ -1552,6 +1553,7 @@ function parseScheduleGrid_(values, capturedAt, version) {
           });
           var header = rawFields.join("\t").trimEnd();
           if (sheetLessonFields_(header) && getSubjectName_(rawFields[0]) !== rawFields[0]) {
+            if (visitSourceRow) visitSourceRow(currentHour, roomIndex, room.name, header, rawFields);
             if (!gridData[currentHour][roomIndex].includes(header)) gridData[currentHour][roomIndex].push(header);
             return;
           }
@@ -1595,6 +1597,7 @@ function parseScheduleGrid_(values, capturedAt, version) {
           }
           if (parts.length > 0) {
             var combinedText = parts.join(" ");
+            if (visitSourceRow) visitSourceRow(currentHour, roomIndex, room.name, combinedText, rawFields);
             if (!gridData[currentHour][roomIndex].includes(combinedText)) {
               gridData[currentHour][roomIndex].push(combinedText);
             }

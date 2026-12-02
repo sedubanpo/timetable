@@ -1,5 +1,6 @@
 'use strict';
 const crypto=require('node:crypto');
+const attendance=require('./attendance');
 const fail=code=>{throw Object.assign(new Error(code),{code});};
 const hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
 function date(value){if(typeof value!=='string'||!/^20\d\d-\d\d-\d\d$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value)fail('INVALID_DATE');return value;}
@@ -88,7 +89,9 @@ async function readDescendingPage(collection, field, size, cursor) {
  const items=docs.slice(0,size).map(doc=>doc.data());
  return {items,cursor:docs.length>size?items.at(-1)[field]:null};
 }
-async function handle(db,who,b){const action=b.action;if(action==='identity')return {identity:who};const day=date(b.date),collection=db.collection('liveTimetableHandoffDays').doc(day).collection('teachers');
+async function handle(db,who,b,services={}){const action=b.action;if(action==='identity')return {identity:who};
+ if(attendance.ACTIONS.has(action))return attendance.handle(db,who,b,{loadRoster:services.loadAttendanceRoster,validateDate:date,validateOperation:op});
+ const day=date(b.date),collection=db.collection('liveTimetableHandoffDays').doc(day).collection('teachers');
  const canReviewHandoffs=who.canReviewHandoffs??who.admin;
  if(action==='list'){if(!canReviewHandoffs)fail('FORBIDDEN');let q=collection.orderBy('__name__').limit(51);if(b.cursor)q=q.startAfter(text(b.cursor,128));const snap=await q.get(),docs=snap.docs.slice(0,50);return {items:docs.filter(d=>d.data().latest).map(d=>({uid:d.id,teacher:d.data().teacher,date:day,latest:d.data().latest})),cursor:snap.docs.length>50?docs.at(-1).id:null};}
  if(action==='review'){

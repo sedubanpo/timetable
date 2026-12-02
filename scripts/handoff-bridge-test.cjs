@@ -70,7 +70,7 @@ test('a replaced account cannot reuse an open frame', async () => {
 });
 test('validation and transport errors are distinguishable even for non-JSON authorization failures', async () => {
   const {send,ctx,messages} = fixture();
-  for (const [status,code,expected] of [[400,'OVERLAP','OVERLAP'],[400,'INVALID_DATE','INVALID_DATE'],[404,'NOT_FOUND','NOT_FOUND'],[503,'backend detail','UNAVAILABLE'],[403,null,'FORBIDDEN'],[401,null,'UNAUTHORIZED']]) {
+  for (const [status,code,expected] of [[400,'OVERLAP','OVERLAP'],[400,'INVALID_DATE','INVALID_DATE'],[404,'NOT_FOUND','NOT_FOUND'],[409,'NOT_ON_ROSTER','NOT_ON_ROSTER'],[409,'LINK_CHANGED','LINK_CHANGED'],[503,'backend detail','UNAVAILABLE'],[403,null,'FORBIDDEN'],[401,null,'UNAUTHORIZED']]) {
     ctx.fetch = async () => ({status,json:async () => {if(!code) throw Error(); return {ok:false,error:code};}});
     await send();
     assert.equal(messages.at(-1).error,expected);

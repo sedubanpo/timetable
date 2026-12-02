@@ -8,7 +8,7 @@
         handoffDialog=document.createElement('dialog');handoffDialog.setAttribute('aria-label','시간표 매니저');
         handoffDialog.style.cssText='padding:0;border:0;border-radius:10px;width:min(1400px,98vw);max-width:98vw;height:94dvh;max-height:94dvh;background:#fff;';
         handoffFrame=document.createElement('iframe');handoffFrame.title='시간표 매니저';handoffFrame.style.cssText='width:100%;height:100%;border:0;display:block';
-        handoffFrame.src=HANDOFF_ORIGIN+'/timetable/handoff.html?v=20261202-2';
+        handoffFrame.src=HANDOFF_ORIGIN+'/timetable/handoff.html?v=20261202-3';
         handoffDialog.appendChild(handoffFrame);document.body.appendChild(handoffDialog);
         handoffDialog.addEventListener('cancel',function(e){e.preventDefault();if(handoffFrame)handoffFrame.contentWindow.postMessage({channel:'timetable-handoff',type:'close'},HANDOFF_ORIGIN);});
         handoffDialog.showModal();
@@ -22,7 +22,8 @@
         if(m.type==='ready'){handoffFrame.contentWindow.postMessage({channel:'timetable-handoff',type:'init',date:attendanceDateKey(currentSheetName)},HANDOFF_ORIGIN);return;}
         if(m.type==='closed'){disposeTimetableHandoff();return;}
         if(typeof m.id!=='string'||m.id.length>30||!m.body||typeof m.body!=='object')return;
-        var frame=handoffFrame,session=handoffSession,controller=new AbortController(),timeout=setTimeout(function(){controller.abort();},20000);
+        var attendanceRequest=['attendanceDay','attendanceSave','attendanceCandidates'].includes(m.body.action);
+        var frame=handoffFrame,session=handoffSession,controller=new AbortController(),timeout=setTimeout(function(){controller.abort();},attendanceRequest?30000:20000);
         function checkSession(auth,user){
           if(frame!==handoffFrame||session!==getScheduleSessionKey()||!authState.loggedIn||authState.isLookup||
               auth.currentUser!==user||(handoffUid&&handoffUid!==user.uid))throw Error('SESSION_CHANGED');
@@ -49,7 +50,7 @@
           if(frame!==handoffFrame)return;
           if(error.message==='SESSION_CHANGED'){disposeTimetableHandoff();return;}
           var known=['FORBIDDEN','UNAUTHORIZED','CONFLICT','INVALID_DATA','INVALID_DATE','INVALID_OPERATION',
-            'INVALID_ACTION','OVERLAP','NOT_FOUND','UNFINISHED_INPUT'];
+            'INVALID_ACTION','OVERLAP','NOT_FOUND','UNFINISHED_INPUT','NOT_ON_ROSTER','LINK_CHANGED'];
           frame.contentWindow.postMessage({channel:'timetable-handoff',id:m.id,
             error:known.includes(error.message)?error.message:'UNAVAILABLE'},HANDOFF_ORIGIN);
         }

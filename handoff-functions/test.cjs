@@ -51,6 +51,7 @@ function database() {
       const writes=[];
       const tx={
         get:ref=>ref.get(),
+        delete:ref=>writes.push(()=>data.delete(ref.path)),
         set:(ref,value,options)=>writes.push(()=>set(ref,value,options)),
         update:(ref,value)=>writes.push(()=>set(ref,value,{mergeFields:Object.keys(value)})),
         create:(ref,value)=>{

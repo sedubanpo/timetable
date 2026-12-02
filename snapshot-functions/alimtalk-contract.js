@@ -217,7 +217,7 @@
       const same=last&&['subject','teacher','building','room','type','status'].every(k=>last[k]===l[k]);
       // Only adjacent repeated cells merge. Overlapping entries always require human review.
       if(last&&l.start<last.end)reasons.push('수업 시간 충돌');
-      if(same&&last.end===l.start){last.end=l.end;last.timeHeld||=l.timeHeld;last.todayOnly=last.todayOnly||l.todayOnly;last.timeRanges.push(...l.timeRanges);last.sourceIds.push(...l.sourceIds);}else merged.push(l);
+      if(same&&last.end===l.start){last.end=l.end;last.timeHeld=last.timeHeld||l.timeHeld;last.todayOnly=last.todayOnly||l.todayOnly;last.timeRanges.push(...l.timeRanges);last.sourceIds.push(...l.sourceIds);}else merged.push(l);
     }
     for(const block of merged){
       if(!block.timeHeld&&!applyTimeNotes(block))reasons.push('시간 메모 확인 필요');

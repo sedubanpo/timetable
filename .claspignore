@@ -1,4 +1,6 @@
 **/**
 !appsscript.json
 !Code.gs
+!AttendanceRoster.gs
+!assets/alimtalk-contract.js
 !Index.html
