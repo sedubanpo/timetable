@@ -33,7 +33,7 @@ function database() {
           const x=value(a), y=value(b);
           return (x<y?-1:x>y?1:0)*(desc?-1:1);
         });
-        return {docs:docs.filter(doc=>!after||doc.id>after).slice(0,size)};
+        return {docs:docs.filter(doc=>after==null||(desc?value(doc)<after:value(doc)>after)).slice(0,size)};
       }
     };
   }
@@ -128,4 +128,78 @@ test('a draft replaces its complete set of subjects and reports the persisted sa
   const retry=await handle(db,teacher,req('submit',0,first));
   assert.equal(retry.version.number,1);
   assert.equal(retry.updatedAt,submitted.version.time);
+});
+
+test('school and grade roundtrip with seven-field clients and pre-upgrade operation fingerprints',async()=>{
+ const db=database(), original=body(), legacy=req('submit');
+ const baseline=require('node:crypto').createHash('sha256').update(JSON.stringify({action:'submit',payload:original})).digest('hex');
+ const first=await handle(db,teacher,legacy);
+ assert.equal(first.version.fingerprint,baseline);
+ const enhanced=body();
+ enhanced.rows[0].schoolGrade='검증중 2학년';
+ enhanced.formSchoolGrade='다음 학년';
+ enhanced.form[0]='작성 중';
+ await handle(db,teacher,req('saveDraft',1,enhanced,'new-fields-operation'));
+ const draft=()=>handle(db,teacher,{action:'draft',date:legacy.date});
+ assert.equal((await draft()).draft.formSchoolGrade,'다음 학년');
+ // An older tab reads seven positional fields and, when editing a row, omits the grade.
+ const oldTab=body();oldTab.rows[0].end=915;oldTab.form[0]='작성 중';
+ await handle(db,teacher,req('saveDraft',2,oldTab,'old-client-edit-op'));
+ assert.equal((await draft()).draft.rows[0].schoolGrade,'검증중 2학년');
+ assert.equal((await draft()).draft.formSchoolGrade,'다음 학년');
+ await handle(db,teacher,req('submit',3,body(),'old-client-submit-op'));
+ assert.equal((await draft()).latest.rows[0].schoolGrade,'검증중 2학년');
+ const cleared=body();cleared.rows[0].schoolGrade='';
+ const submitted=await handle(db,teacher,req('submit',4,cleared,'clear-school-submit'));
+ assert.equal(submitted.version.rows[0].schoolGrade,'');
+ const gradeOnly=body();gradeOnly.formSchoolGrade='미완료';
+ await assert.rejects(handle(db,teacher,req('submit',5,gradeOnly,'grade-only-submit')),/UNFINISHED_INPUT/);
+ assert.throws(()=>validate({...original,rows:[{...original.rows[0],schoolGrade:'가'.repeat(61)}]}),/INVALID_DATA/);
+ assert.equal((await handle(db,teacher,legacy)).version.number,1);
+});
+
+test('history records schedule diffs atomically, skips form typing, and isolates writers and days',async()=>{
+ const db=database(), data=body(), date='2026-10-01';
+ const history=(opts={})=>handle(db,teacher,{action:'history',date,...opts});
+ const form=empty();form.formSchoolGrade='검증초';
+ await handle(db,teacher,req('saveDraft',0,form,'typing-only-event'));
+ assert.deepEqual((await history()).items,[]);
+ data.rows[0].schoolGrade='검증초 6학년';
+ const first=req('saveDraft',1,data,'first-record-op-001');
+ await Promise.all([handle(db,teacher,first),handle(db,teacher,first)]);
+ const edited=structuredClone(data);Object.assign(edited.rows[0],{type:'1:1',schoolGrade:'검증중1',end:930,note:''});edited.subjects[14]='영어';
+ await handle(db,teacher,req('saveDraft',2,edited,'edit-record-op-002'));
+ const submission=req('submit',3,edited,'submit-record-op-003');
+ await Promise.all([handle(db,teacher,submission),handle(db,teacher,submission)]);
+ await handle(db,teacher,req('saveDraft',4,empty(),'delete-record-op-004'));
+ const events=(await history()).items;
+ assert.deepEqual(events.map(e=>e.revision),[5,4,3,2]);
+ assert.equal(events[0].changes[0].after,null);
+ assert.equal(events[1].number,1);assert.deepEqual(events[1].changes,[]);
+ assert.deepEqual(events[2].changes,[{kind:'row',before:data.rows[0],after:edited.rows[0]},{kind:'subject',hour:14,before:'수학',after:'영어'}]);
+ assert.deepEqual(events[3].changes[0],{kind:'row',before:null,after:data.rows[0]});
+ assert.deepEqual((await history({date:'2026-10-02'})).items,[]);
+ assert.deepEqual((await handle(db,admin,{action:'history',date})).items,[]);
+ await assert.rejects(handle(db,admin,{action:'history',date,uid:teacher.uid}),/FORBIDDEN/);
+ await assert.rejects(handle(db,teacher,req('saveDraft',1,edited,'outdated-record-0001')),/CONFLICT/);
+ assert.equal((await history()).items.length,4);
+});
+
+test('history and prior submissions can be paged without re-reading newer edits', async()=>{
+ const db=database(), date='2026-10-01', data=body();
+ for(let i=0;i<53;i++){
+  data.rows[0].end=900+i;
+  await handle(db,teacher,req('submit',i,data,'paging-operation-'+String(i).padStart(3,'0')));
+ }
+ for(const [action,field,size] of [['history','revision',15],['versions','number',50]]){
+  const page=cursor=>handle(db,teacher,{action,date,cursor});
+  const unpack=p=>p.items||p.versions;
+  const first=await page(null);
+  assert.equal(unpack(first).length,size);
+  let cursor=first.cursor;
+  const numbers=unpack(first).map(x=>x[field]);
+  while(cursor){const next=await page(cursor);numbers.push(...unpack(next).map(x=>x[field]));cursor=next.cursor;}
+  assert.deepEqual(numbers,Array.from({length:53},(_,i)=>53-i));
+  await assert.rejects(page('bad'),/INVALID_DATA/);
+ }
 });

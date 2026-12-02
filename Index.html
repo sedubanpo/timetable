@@ -4057,12 +4057,12 @@ root.TimetableNoticeContactsUI={mount};
           <button id="attendanceInboxBtn" class="review-btn attendance-inbox-btn" onclick="openAttendanceInbox()" style="display:none;" title="보낸 출결과 접수·처리 기록 확인">
             <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 3a2 2 0 00-2 2v9a2 2 0 002 2h3.586l2.707 2.707a1 1 0 001.414 0L13.414 16H17a2 2 0 002-2V5a2 2 0 00-2-2H3zm3 5a1 1 0 100 2h8a1 1 0 100-2H6zm0 3a1 1 0 100 2h5a1 1 0 100-2H6z" clip-rule="evenodd"/></svg><span>출결 전달함</span><span id="attendanceInboxCount" class="attendance-inbox-count"></span>
           </button>
-          <button id="timetableHandoffBtn" class="review-btn" type="button" onclick="openTimetableHandoff()" title="선생님 시간표 작성 및 전달"><svg class="icon work-tool-art" aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+          <button id="timetableHandoffBtn" class="review-btn" type="button" onclick="openTimetableHandoff()" title="강사 일일 시간표 작성 및 검토"><svg class="icon work-tool-art" aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
                 <rect width="32" height="32" rx="9" fill="#def1fc"/>
                 <rect x="5" y="6" width="17" height="21" rx="3" fill="#4481aa"/>
                 <rect x="7" y="10" width="13" height="14" rx="1" fill="#fff"/>
                 <path stroke="#8fc3d9" d="M9 14h8m-8 4h5"/><path fill="#247b9e" d="M16 18h5v-4l7 6-7 6v-4h-5z"/>
-              </svg><span>시간표 전달</span></button>
+              </svg><span>시간표 매니저</span></button>
           <button id="snapshotSaveBtn" class="review-btn" type="button" hidden onclick="saveScheduleSnapshot()" title="선택 날짜의 원본 시간표를 스냅샷으로 저장">
             <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3h11l3 3v11H3zM6 3v5h7V3M6 17v-6h8v6"/></svg><span>스냅샷 저장</span>
           </button>
@@ -8057,13 +8057,13 @@ root.TimetableNoticeContactsUI={mount};
       var handoffDialog=null,handoffFrame=null,handoffSession='',handoffUid='',handoffWatch=null,handoffReturnFocus=null;
       var HANDOFF_ORIGIN='https://sedubanpo.github.io';
       function openTimetableHandoff(){
-        if(!authState.loggedIn||authState.isLookup){alert('로그인한 선생님과 관리자만 시간표를 전달할 수 있습니다.');return;}
+        if(!authState.loggedIn||authState.isLookup){alert('로그인 후 시간표 매니저를 열어 주세요.');return;}
         if(handoffDialog&&handoffDialog.open)return;
         handoffSession=getScheduleSessionKey();handoffUid='';handoffReturnFocus=document.activeElement;
-        handoffDialog=document.createElement('dialog');handoffDialog.setAttribute('aria-label','시간표 전달');
+        handoffDialog=document.createElement('dialog');handoffDialog.setAttribute('aria-label','시간표 매니저');
         handoffDialog.style.cssText='padding:0;border:0;border-radius:10px;width:min(1400px,98vw);max-width:98vw;height:94dvh;max-height:94dvh;background:#fff;';
-        handoffFrame=document.createElement('iframe');handoffFrame.title='시간표 전달';handoffFrame.style.cssText='width:100%;height:100%;border:0;display:block';
-        handoffFrame.src=HANDOFF_ORIGIN+'/timetable/handoff.html?v=20261202-1';
+        handoffFrame=document.createElement('iframe');handoffFrame.title='시간표 매니저';handoffFrame.style.cssText='width:100%;height:100%;border:0;display:block';
+        handoffFrame.src=HANDOFF_ORIGIN+'/timetable/handoff.html?v=20261202-2';
         handoffDialog.appendChild(handoffFrame);document.body.appendChild(handoffDialog);
         handoffDialog.addEventListener('cancel',function(e){e.preventDefault();if(handoffFrame)handoffFrame.contentWindow.postMessage({channel:'timetable-handoff',type:'close'},HANDOFF_ORIGIN);});
         handoffDialog.showModal();

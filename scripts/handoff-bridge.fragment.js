@@ -2,13 +2,13 @@
       var handoffDialog=null,handoffFrame=null,handoffSession='',handoffUid='',handoffWatch=null,handoffReturnFocus=null;
       var HANDOFF_ORIGIN='https://sedubanpo.github.io';
       function openTimetableHandoff(){
-        if(!authState.loggedIn||authState.isLookup){alert('로그인한 선생님과 관리자만 시간표를 전달할 수 있습니다.');return;}
+        if(!authState.loggedIn||authState.isLookup){alert('로그인 후 시간표 매니저를 열어 주세요.');return;}
         if(handoffDialog&&handoffDialog.open)return;
         handoffSession=getScheduleSessionKey();handoffUid='';handoffReturnFocus=document.activeElement;
-        handoffDialog=document.createElement('dialog');handoffDialog.setAttribute('aria-label','시간표 전달');
+        handoffDialog=document.createElement('dialog');handoffDialog.setAttribute('aria-label','시간표 매니저');
         handoffDialog.style.cssText='padding:0;border:0;border-radius:10px;width:min(1400px,98vw);max-width:98vw;height:94dvh;max-height:94dvh;background:#fff;';
-        handoffFrame=document.createElement('iframe');handoffFrame.title='시간표 전달';handoffFrame.style.cssText='width:100%;height:100%;border:0;display:block';
-        handoffFrame.src=HANDOFF_ORIGIN+'/timetable/handoff.html?v=20261202-1';
+        handoffFrame=document.createElement('iframe');handoffFrame.title='시간표 매니저';handoffFrame.style.cssText='width:100%;height:100%;border:0;display:block';
+        handoffFrame.src=HANDOFF_ORIGIN+'/timetable/handoff.html?v=20261202-2';
         handoffDialog.appendChild(handoffFrame);document.body.appendChild(handoffDialog);
         handoffDialog.addEventListener('cancel',function(e){e.preventDefault();if(handoffFrame)handoffFrame.contentWindow.postMessage({channel:'timetable-handoff',type:'close'},HANDOFF_ORIGIN);});
         handoffDialog.showModal();

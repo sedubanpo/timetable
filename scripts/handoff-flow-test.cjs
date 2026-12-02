@@ -53,10 +53,12 @@ function page() {
   assert.equal(p.element('startHour').value,'15');assert(p.timers.size);
   await p.run('flush()');await p.run("loadDay('2026-10-01')");assert.equal(p.element('startHour').value,'15');
   p.element('student').value='합성 학생';
+  p.element('schoolGrade').value='검증중2';
   p.element('entry').onsubmit({preventDefault(){}});
   const currentForm=p.element('student').value;
   await p.run("setMode('teacher')");assert.equal(p.element('student').value,currentForm);
   await p.run('send()');assert.equal(p.run('dirty'),false);
+  assert.equal(p.run('saved[0].schoolGrade'),'검증중2');
   assert.equal(p.run('revision'),3);assert.equal(p.requests.filter(r=>r.action==='submit').length,1);
   await p.run("loadDay('2026-10-01')");
   assert.match(p.element('status').textContent,/1차 전송 완료.*미확인/,'reopening shows the submitted version and review state');
@@ -68,8 +70,11 @@ function page() {
   assert.equal(p.element('student').value,'아직 입력 중');assert.equal(p.requests.length,before);
   p.element('student').value='';
   p.element('board').buttons.find(b=>b.dataset.edit).onclick();
+  assert.equal(p.element('schoolGrade').value,'검증중2','editing restores school and grade');
+  p.element('schoolGrade').value='검증중3';
   assert(p.timers.size, 'entering edit schedules persistence');p.element('student').value='합성 학생';p.element('note').value='수정 중';
   await p.run('flush()');await p.run("loadDay('2026-10-01')");
+  assert.equal(p.element('schoolGrade').value,'검증중3','unfinished school edit reopens');
   assert.equal(p.run('editing'),11);assert.equal(p.element('note').value,'수정 중');
   await p.run('send()');assert.match(p.element('feedback').textContent,/수정을 마쳐/);
   p.element('entry').onsubmit({preventDefault(){}});
