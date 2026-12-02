@@ -88,14 +88,19 @@ function exportScheduleSnapshots_(requestedSheet) {
   });
 }
 
-function publicRoomLabel_(value, index) {
-  var match = String(value || '').trim().match(/^(?:(본관|[1-9]관)\s*(?:-\s*)?)?(\d+)\s*강의실$/);
-  return match ? (match[1] ? match[1] + ' ' : '') + match[2] + '강의실' : (index + 1) + '강의실';
+function publicRoomLabels_(headers) {
+  var guideRooms = [];
+  var rooms = headers.map(function(value, index) {
+    var match = String(value || '').trim().match(/^(?:(본관|[1-9]관)\s*(?:-\s*)?)?(\d+)\s*강의실$/);
+    guideRooms.push(!!match);
+    return match ? (match[1] ? match[1] + ' ' : '') + match[2] + '강의실' : (index + 1) + '강의실';
+  });
+  return {rooms: rooms, guideRooms: guideRooms};
 }
 
 function buildScheduleSnapshot_(base,sheet,date,capturedAt) {
     var owners={}, grid={}, rows=[];
-    var rooms=base.headers.map(publicRoomLabel_);
+    var rooms=publicRoomLabels_(base.headers).rooms;
     for (var h=8;h<=23;h++) {
       owners[h]=[];
       grid[h]=base.headers.map(function(_,i){return (base.grid[h] || [])[i] || [];});
@@ -910,11 +915,11 @@ function getAuthenticatedRoomOccupancy(sheetName, forceRefresh, idToken, lookupR
   if (!sheetName) throw new Error("SHEET_REQUIRED");
   var base = getFixedGridData(sheetName, forceRefresh);
   if (!base || base.error) throw new Error("강의실 시간표를 불러오지 못했습니다.");
-  var rooms = (base.headers || []).map(publicRoomLabel_);
+  var labels = publicRoomLabels_(base.headers || []);
   var rows = [];
   for (var hour = SCHEDULE_START_HOUR; hour <= SCHEDULE_END_HOUR; hour++) {
     var row = (base.grid || {})[hour] || [];
-    rows.push({ hour: hour, cells: rooms.map(function(room, index) {
+    rows.push({ hour: hour, cells: labels.rooms.map(function(room, index) {
       var items = Array.isArray(row[index]) ? row[index] : [];
       var headers = items.filter(function(item) { return isTeacherHeader_(item); });
       var lessons = headers.map(function(header) {
@@ -925,7 +930,7 @@ function getAuthenticatedRoomOccupancy(sheetName, forceRefresh, idToken, lookupR
       return { occupied: items.some(function(item) { return String(item || "").trim() !== ""; }), lessons: lessons };
     }) });
   }
-  return { rooms: rooms, rows: rows };
+  return { rooms: labels.rooms, guideRooms: labels.guideRooms, rows: rows };
 }
 
 function getTeacherGridData(sheetName, teacherName, forceRefresh) {

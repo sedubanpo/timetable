@@ -5,7 +5,7 @@ const raw={headers:['1강의실','2관 1강의실','학생비밀'],grid:{13:[['�
 let authorized=false, reads=0;
 const c={SCHEDULE_START_HOUR:8,SCHEDULE_END_HOUR:23,authenticateFirebaseTeacher_(token){if(token!=='valid')throw Error('UNAUTHORIZED');authorized=true;return {teacherName:'가상'};},getFixedGridData(){assert(authorized);reads++;return raw;}};
 vm.createContext(c);
-for(const name of ['sheetLessonFields_','getSubjectName_','isTeacherHeader_','extractTeacherName_','normalizeTeacherName_','publicRoomLabel_','getAuthenticatedRoomOccupancy'])vm.runInContext(serverFunction(name),c);
+for(const name of ['sheetLessonFields_','getSubjectName_','isTeacherHeader_','extractTeacherName_','normalizeTeacherName_','publicRoomLabels_','getAuthenticatedRoomOccupancy'])vm.runInContext(serverFunction(name),c);
 assert.throws(()=>c.getAuthenticatedRoomOccupancy('9/26',false,''),/UNAUTHORIZED/);assert.equal(reads,0);
 const result=c.getAuthenticatedRoomOccupancy('9/26',false,'valid');const json=JSON.stringify(result);
 const tokens=new Map();
@@ -34,6 +34,51 @@ assert(html.includes('.visitor-lookup-mode .toolbar-first-row > #roomOverviewBtn
 assert(extract('callServer').includes('lookupRoomToken:authState.isLookup ? authState.lookupRoomToken'));
 assert(extract('loadRoomOverview').includes('request !== roomOverviewRequest'));assert(extract('closeRoomOverview').includes('roomOverviewData = null'));
 console.log('PASS: authenticated projection, no student/notes/count leakage, real occupancy, own class, fixed placeholders, request isolation, mirror parity');
+function checkCombinedRooms() {
+  const lesson=(teacher,subject,own=false)=>({teacher,subject,own});
+  const data={rooms:['3관-1강의실','3관 1강의실','본관-4강의실','4강의실','1강의실','5강의실','5강의실','9관-1강의실','9관 1강의실'],
+    guideRooms:[true,true,true,true,false,false,true,true,true],
+    rows:[{hour:16,cells:[
+      {occupied:true,lessons:[lesson('가','수학'),lesson('가','국어')]},
+      {occupied:true,lessons:[lesson('가','수학',true),lesson('나','수학')]},
+      {occupied:false},{occupied:true,lessons:[]},{occupied:true},{occupied:false},
+      {occupied:false},{occupied:false},{occupied:true,lessons:[lesson('다','영어')]}
+    ]}]};
+  const input=JSON.stringify(data), elements={};
+  const el=id=>elements[id]??={innerHTML:'',style:{setProperty(k,v){this[k]=v;}},buttons:[],
+    replaceChildren(){this.buttons=[];},appendChild(button){this.buttons.push(button);}};
+  const ui={roomOverviewData:data,roomOverviewBuilding:'전체',roomOverviewSheet:'12/2(수)',classroomGuideStartDate:'2026-12-02',
+    TimetableAlimtalk:require('../assets/alimtalk-contract'), attendanceDateKey:()=> '2026-12-02',escapeHtml:v=>String(v),
+    classroomGuideButton:target=>'<button>'+target.hall+' '+target.room+'</button>',
+    document:{getElementById:el,createElement:()=>({setAttribute(k,v){this[k]=v;}}),querySelector:()=>null}};
+  vm.createContext(ui);
+  for(const name of ['roomOverviewRoomBuilding','roomOverviewColumns','roomOverviewCell','classroomGuideTarget','selectRoomOverviewBuilding','renderRoomOverview']) {
+    assert(mirror.includes(extract(name)),name+' mirror parity');vm.runInContext(extract(name),ui);
+  }
+  ui.renderRoomOverview();
+  assert.equal(el('roomOverviewTable').style['--room-count'],6);
+  assert.equal((el('roomOverviewTable').innerHTML.match(/>3관 1강의실<\/button>/g)||[]).length,1);
+  ui.selectRoomOverviewBuilding('3관');
+  let markup=el('roomOverviewTable').innerHTML;
+  assert.equal(el('roomOverviewTable').style['--room-count'],1);
+  assert.equal((markup.match(/class="room-lesson/g)||[]).length,3);
+  assert.equal((markup.match(/is-own/g)||[]).length,1);
+  for (const content of ['가T','나T','수학','국어','16:00']) assert(markup.includes(content));
+  ui.selectRoomOverviewBuilding('기타 공간');
+  markup=el('roomOverviewTable').innerHTML;
+  assert.equal(el('roomOverviewTable').style['--room-count'],2);
+  assert(!markup.includes('<button>')&&!markup.includes('강의실</th>'));
+  assert(markup.includes('사용 중')&&markup.includes('기타 공간 1')&&markup.includes('기타 공간 2'));
+  ui.selectRoomOverviewBuilding('9관');assert(el('roomOverviewTable').innerHTML.includes('다T'));
+  assert.equal(JSON.stringify(data),input,'the saved/source occupancy is not mutated');
+  ui.roomOverviewData={rooms:['3관-1강의실','3관 1강의실'],rows:data.rows};ui.selectRoomOverviewBuilding('전체');
+  assert.equal(el('roomOverviewTable').style['--room-count'],1,'legacy projection accepts alternate spellings');
+  assert(el('roomOverviewTable').innerHTML.includes('<button>3관 1강의실</button>'));
+  ui.roomOverviewData={rooms:['본관-1강의실','1강의실'],rows:data.rows};ui.renderRoomOverview();
+  assert.equal(el('roomOverviewTable').style['--room-count'],2,'a bare legacy label with unknown provenance stays independent');
+  console.log('PASS: combined physical rooms, distinct lessons and ownership, guide links, anonymous spaces, legacy rooms and filters');
+}
+checkCombinedRooms();
 async function lifecycle(){
   const elements={};
   for(const id of ['roomOverviewPage','roomOverviewStatus','roomOverviewRefresh','roomOverviewTable','roomOverviewBuildings','mainPage','roomOverviewBtn']) elements[id]={hidden:false,textContent:'',innerHTML:'',focus(){},disabled:false};

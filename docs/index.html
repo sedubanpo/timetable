@@ -6580,6 +6580,47 @@ root.TimetableNoticeContactsUI={mount};
         var match = String(room).match(/^([1-9]관)/);
         return match ? match[1] : '본관';
       }
+      function roomOverviewColumns(data) {
+        const columns = [], physical = new Map();
+        let otherCount = 0;
+        data.rooms.forEach(function(label, index) {
+          if (data.guideRooms && data.guideRooms[index] === false) {
+            columns.push({label:'기타 공간 ' + (++otherCount), building:'기타 공간', guide:false, indices:[index]});
+            return;
+          }
+          const match = String(label).trim().match(/^(?:(본관|[1-9]관)\s*(?:-\s*)?)?(\d+)\s*강의실$/);
+          const building = match ? (match[1] || '본관') : roomOverviewRoomBuilding(label);
+          const room = match && match[2] + '강의실';
+          // Older responses used bare room numbers for both real rooms and private header placeholders.
+          const verifiedRoom = match && (match[1] || (data.guideRooms && data.guideRooms[index] === true));
+          const key = verifiedRoom && building + ' ' + room;
+          if (key && physical.has(key)) {
+            physical.get(key).indices.push(index);
+            return;
+          }
+          const column = {label:match ? (match[1] ? key : room) : label, building, guide:true, indices:[index]};
+          columns.push(column);
+          if (key) physical.set(key, column);
+        });
+        return columns;
+      }
+      function roomOverviewCell(row, column) {
+        if (column.indices.length === 1) return row.cells[column.indices[0]] || {occupied:false};
+        const lessons = new Map();
+        let occupied = false;
+        for (const index of column.indices) {
+          const cell = row.cells[index];
+          if (!cell || !cell.occupied) continue;
+          occupied = true;
+          for (const lesson of cell.lessons || []) {
+            const key = JSON.stringify([lesson.teacher || '', lesson.subject || '']);
+            const existing = lessons.get(key);
+            if (!existing) lessons.set(key, {...lesson});
+            else if (lesson.own) existing.own = true;
+          }
+        }
+        return {occupied, lessons:Array.from(lessons.values())};
+      }
       function selectRoomOverviewBuilding(building) {
         roomOverviewBuilding = building;
         renderRoomOverview();
@@ -6590,8 +6631,8 @@ root.TimetableNoticeContactsUI={mount};
       function renderRoomOverview() {
         var data = roomOverviewData;
         if (!data) return;
-        var groups = ['전체'];
-        data.rooms.forEach(function(room) { var group = roomOverviewRoomBuilding(room); if (groups.indexOf(group) < 0) groups.push(group); });
+        var columns = roomOverviewColumns(data);
+        var groups = ['전체', ...new Set(columns.map(function(column) { return column.building; }))];
         if (groups.indexOf(roomOverviewBuilding) < 0) roomOverviewBuilding = '전체';
         var host = document.getElementById('roomOverviewBuildings');
         host.replaceChildren();
@@ -6601,22 +6642,22 @@ root.TimetableNoticeContactsUI={mount};
           button.onclick = function() { selectRoomOverviewBuilding(group); };
           host.appendChild(button);
         });
-        var indices = data.rooms.map(function(_, i) { return i; }).filter(function(i) { return roomOverviewBuilding === '전체' || roomOverviewRoomBuilding(data.rooms[i]) === roomOverviewBuilding; });
+        var visibleColumns = columns.filter(function(column) { return roomOverviewBuilding === '전체' || column.building === roomOverviewBuilding; });
         var active = data.rows.filter(function(row) { return row.cells.some(function(cell) { return cell.occupied; }); });
         var min = active.length ? Math.max(8, active[0].hour - 1) : 8;
         var max = active.length ? Math.min(23, active[active.length - 1].hour + 1) : 23;
         var rows = data.rows.filter(function(row) { return row.hour >= min && row.hour <= max; });
         var html = '<caption class="sr-only">강의실별 수업 유무. 블러는 실제 학생 수와 무관한 고정 예시입니다.</caption><thead><tr><th scope="col">시간</th>';
         const guideDate = attendanceDateKey(roomOverviewSheet);
-        indices.forEach(function(i) {
-          const target = classroomGuideTarget(data.rooms[i], guideDate);
-          html += '<th scope="col">' + (target ? classroomGuideButton(target) : escapeHtml(data.rooms[i])) + '</th>';
+        visibleColumns.forEach(function(column) {
+          const target = column.guide && classroomGuideTarget(column.label, guideDate);
+          html += '<th scope="col">' + (target ? classroomGuideButton(target) : escapeHtml(column.label)) + '</th>';
         });
         html += '</tr></thead><tbody>';
         rows.forEach(function(row) {
           html += '<tr><th scope="row">' + row.hour + ':00<small>~' + (row.hour + 1) + ':00</small></th>';
-          indices.forEach(function(i) {
-            var cell = row.cells[i] || {occupied:false,lessons:[]};
+          visibleColumns.forEach(function(column) {
+            var cell = roomOverviewCell(row, column);
             if (!cell.occupied) { html += '<td class="room-unused" aria-label="수업 없음"></td>'; return; }
             var lessons = cell.lessons && cell.lessons.length ? cell.lessons : [{teacher:'',subject:'',own:false}];
             html += '<td>';
@@ -6631,7 +6672,7 @@ root.TimetableNoticeContactsUI={mount};
           html += '</tr>';
         });
         var table = document.getElementById('roomOverviewTable');
-        table.style.setProperty('--room-count', indices.length || 1);
+        table.style.setProperty('--room-count', visibleColumns.length || 1);
         table.innerHTML = html + '</tbody>';
       }
       function callServer(method, args, verifiedToken) {
