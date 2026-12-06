@@ -11,9 +11,14 @@ const {createService}=require('./alimtalk-service');
 const {createHandler}=require('./alimtalk-http');
 const fail=code=>{throw Object.assign(Error(code),{code});};
 const templateProvider=options=>require('./alimtalk-provider').createProvider(options);
+const confirmedNoticeSheets=new Map([
+ ['2026-11-19','11/19(목) 수능'],
+ ['2026-12-07','12/07(월)_직보']
+]);
 function selectSourceSheet(names,date,now){
+ const confirmedSheet=confirmedNoticeSheets.get(date);
  const matches=names.filter(name=>{
-  if(date==='2026-11-19'&&name!=='11/19(목) 수능')return false;
+  if(confirmedSheet&&name!==confirmedSheet)return false;
   try{return core.dateForSheet(name,now)===date;}catch{return false;}
  });
  if(matches.length!==1)fail('SOURCE_SHEET_UNCONFIRMED');

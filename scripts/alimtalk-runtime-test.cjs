@@ -48,3 +48,9 @@ test('November 19 notices use the confirmed exam timetable only',()=>{
  for(const names of [[draft],['11/19(목)'],[]])assert.throws(()=>selectSourceSheet(names,date,now),{code:'SOURCE_SHEET_UNCONFIRMED'});
  assert.throws(()=>selectSourceSheet(['11/20(금)','11/20(금) 가안'],'2026-11-20',now),{code:'SOURCE_SHEET_UNCONFIRMED'});
 });
+
+test('December 7 notices require the selected exam-prep sheet',()=>{
+ const now=Date.UTC(2026,11,6),date='2026-12-07',sheet='12/07(월)_직보',original='12/07(월)_원본';
+ for(const names of [[original,sheet],[sheet,original],[sheet]])assert.equal(selectSourceSheet(names,date,now),sheet);
+ for(const names of [[original],[sheet+'_가안'],[]])assert.throws(()=>selectSourceSheet(names,date,now),{code:'SOURCE_SHEET_UNCONFIRMED'});
+});
