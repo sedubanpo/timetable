@@ -128,8 +128,44 @@
     });
     return kept.join(' ').trim();
   }
+  // Match complete, confirmed change records. Compare their intended lessons
+  // only after contiguous cells and ordinary minute-level notes are resolved.
+  function confirmedChange(scoped,date){
+    const text=scoped.replace(/[,，]?\s*담당자\s*[:：]\s*[가-힣]{1,8}\s*$/,'').trim();
+    if(!/^확정[\s,，]/.test(text)||!validDate(date))return null;
+    const body=text.replace(/^확정[\s,，]+/,'').replace(/\s+/g,'').replace(/，/g,',');
+    const reason='(?:(?:시험|내신)기간(?:으로인해|이라서?|때문에))?';
+    const range='(\\d{1,2})시?[-~～–](\\d{1,2})시?';
+    const subject='([가-힣A-Za-zⅠⅡ0-9]+?)';
+    const move=new RegExp('^(?:오늘만,?)?'+reason+'([월화수목금토일])요일'+range+subject+'(?:수업)?[을를]([월화수목금토일])요일'+range+'(?:으)?로(?:변경|진행)[.]?$').exec(body);
+    if(move){
+      const [,from,oldStart,oldEnd,name,to,start,end]=move;
+      const weekday='일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()];
+      return {applicable:to===weekday&&from!==to&&Number(oldStart)<=23&&Number(oldEnd)<=24,
+        blocks:[{name,start,end}]};
+    }
+    const replace=new RegExp('^(?:(?:1회성|일회성)추가수업,?)?'+reason+range+subject+'(?:\\[[가-힣A-Za-z]+\\])?(?:수업)?대신'+subject+'(\\d+)시간추가,?기존'+subject+'(?:수업)?시간은'+range+'(\\d+)시간만진행[.]?$').exec(body);
+    if(!replace)return null;
+    const [,start,end,,replacement,hours,regular,lastStart,lastEnd,lastHours]=replace;
+    return {applicable:true,blocks:[
+      {name:replacement,start,end,hours:Number(hours),status:'오늘만'},
+      {name:regular,start:lastStart,end:lastEnd,hours:Number(lastHours),status:'정규'}
+    ]};
+  }
+  function changeMatches(change,blocks,sourceId){
+    function hourMatches(minutes,hour){
+      const h=Number(hour);
+      return minutes%60===0&&(minutes===h*60||(h>=1&&h<=12&&minutes===((h%12)+12)*60));
+    }
+    if(!change.applicable)return false;
+    const matched=change.blocks.map(spec=>blocks.filter(block=>block.subject===spec.name&&
+      (!spec.status||block.status===spec.status)&&hourMatches(block.start,spec.start)&&hourMatches(block.end,spec.end)&&
+      (spec.hours===undefined||block.end-block.start===spec.hours*60)));
+    return matched.every(list=>list.length===1)&&matched.some(list=>list[0].sourceIds.includes(sourceId));
+  }
   function readTimeNote(note,status,date,minuteStep=30){
     note=timeNoteForDate(note,date);
+    if(confirmedChange(note,date))return {ranges:[],held:true,todayOnly:false};
     // Only 오늘만 introduces this shorthand. Dates and durations are not clock ranges.
     const todayRange=/(오늘만\s*)(\d{1,2})\s*[-~～–—]\s*(\d{1,2})\s*시(?![간\d]|\s*\d)/g;
     let todayOnly=false;
@@ -191,16 +227,19 @@
     return {start:block.start/60,end:block.end/60,todayOnly:parsed.todayOnly};
   }
   function normalize(rows,studentId,date){
-    const reasons=[],excluded=[],lessons=[];
+    const reasons=[],excluded=[],lessons=[],memoChecks=[],timeReviewDetails=new Set();
     if(!studentId)reasons.push('학생 ID 연결 필요');
     if(!validDate(date))reasons.push('한국 기준 대상일 확인 필요');
     for(const r of rows){
       if(r.studentId!==studentId||r.date!==date){reasons.push('학생 ID 또는 대상일 불일치');continue;}
       const why=exclusion(r);if(why){excluded.push({sourceId:r.sourceId||'',reason:why});continue;}
       const review=Array.isArray(r.reviewReasons)?r.reviewReasons:[];
-      const timeHeld=review.includes('시간 메모 확인 필요');
+      const memoHeld=review.includes('시간 메모 확인 필요');
+      const change=memoHeld&&r.timeNoteText&&confirmedChange(timeNoteForDate(r.timeNoteText,date),date);
+      const timeHeld=memoHeld&&!change;
+      if(memoHeld)memoChecks.push({sourceId:r.sourceId,change});
       if(review.length){
-        reasons.push(...review.map(reason=>['시간 메모 확인 필요','강의실 표기 확인 필요','강사 메모 확인 필요'].includes(reason)?reason:'원본 수업 확인 필요'));
+        reasons.push(...review.filter(reason=>!change||reason!=='시간 메모 확인 필요').map(reason=>['시간 메모 확인 필요','강의실 표기 확인 필요','강사 메모 확인 필요'].includes(reason)?reason:'원본 수업 확인 필요'));
         // Show the complete grid interval in a held preview; never treat an ambiguous note as a new start.
         if(review.some(reason=>!['시간 메모 확인 필요','강사 메모 확인 필요'].includes(reason)))continue;
       }
@@ -220,13 +259,26 @@
       if(same&&last.end===l.start){last.end=l.end;last.timeHeld=last.timeHeld||l.timeHeld;last.todayOnly=last.todayOnly||l.todayOnly;last.timeRanges.push(...l.timeRanges);last.sourceIds.push(...l.sourceIds);}else merged.push(l);
     }
     for(const block of merged){
-      if(!block.timeHeld&&!applyTimeNotes(block))reasons.push('시간 메모 확인 필요');
+      if(!block.timeHeld&&!applyTimeNotes(block)){
+        reasons.push('시간 메모 확인 필요');
+        timeReviewDetails.add(block.subject+' '+clock(block.start)+'–'+clock(block.end)+' 시간표 칸과 메모의 시간 범위를 대조해 주세요.');
+      }
       delete block.timeHeld;delete block.timeRanges;
+    }
+    for(const {sourceId,change} of memoChecks){
+      if(change&&changeMatches(change,merged,sourceId))continue;
+      reasons.push('시간 메모 확인 필요');
+      const block=merged.find(l=>l.sourceIds.includes(sourceId));
+      if(!block)continue;
+      const slot=block.subject+' '+clock(block.start)+'–'+clock(block.end);
+      const expected=change&&change.blocks.map(s=>s.name+' '+s.start+'–'+s.end+'시').join(', ');
+      timeReviewDetails.add(expected?'메모에 적힌 변경 일정('+expected+')과 수업일·과목·시간을 대조해 주세요. 해당 시간표 칸은 '+slot+'입니다.':
+        slot+' 수업의 메모에서 안내할 시각을 확정할 수 없습니다. 원본 비고와 수업 시각을 대조해 주세요.');
     }
     merged.sort((a,b)=>a.start-b.start||a.end-b.end);
     if(merged.some((l,i)=>i>0&&l.start<merged[i-1].end))reasons.push('수업 시간 충돌');
     if(!merged.length)reasons.push('발송할 유효 수업 없음');
-    return {lessons:merged,excluded,reasons:[...new Set(reasons)]};
+    return {lessons:merged,excluded,...(timeReviewDetails.size?{timeReviewDetails:[...timeReviewDetails]}:{}),reasons:[...new Set(reasons)]};
   }
   function formatLesson(l, index, date){
     // Older sheets use 2관 for the Shopping Town site.

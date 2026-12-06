@@ -337,3 +337,37 @@ test('new room headers and English Zoom classes survive raw sheet import through
   assert.equal(body.variables['#{수업목록}'], '① 영어 오늘만 19:00–20:00\n가상T · '+label+' 1시간\n'+(type==='개별'?location.join(' '):location[0]));
  }
 });
+
+test('confirmed move and substitution memos are checked against the final lessons for the selected day',()=>{
+ const rules=require('../snapshot-functions/alimtalk-contract');
+ const move='12/7(월) 확정 , 오늘만 시험기간으로 인해 화요일 5-7시 수학을 월요일 6-8로 진행, 담당자: 부원장';
+ const swap='12/7(월) 확정 , 1회성 추가 수업, 내신기간이라 5-7시 사탐[가상쌤] 수업대신 수학 2시간 추가, 기존수학시간은 7-9시 2시간만 진행 담당자: 부원장';
+ function preview(note,slots){
+  const s=fixture();
+  s.date='2026-12-07';s.sheet='12/07(월)_직보';s.data.grid[16]=[[]];
+  for(const [hour,status,includeNote] of slots){
+   s.data.grid[hour][0]=['개별 수학 가상T','가학생 가상중2 '+status+(includeNote?' '+note:'')];
+  }
+  const parsed=parseSnapshot(s,now);
+  const lessons=parsed.entries.map(e=>({...e.lesson,studentId:'s'}));
+  return rules.compose({id:'s',name:'가학생',mappingVerified:true},s.date,lessons);
+ }
+ const moved=[[18,'오늘만',true],[19,'오늘만',true]];
+ const substitution=[[17,'오늘만',true],[18,'오늘만'],[19,'정규'],[20,'정규']];
+ for(const [note,slots] of [[move,moved],[swap,substitution]]){
+  const result=preview(note,slots);
+  assert.deepEqual(result.reasons,[]);
+  assert.equal(result.text,preview('',slots).text);
+ }
+ for(const [note,slots] of [
+  [move,moved.slice(1)],[move.replace('월요일 6','수요일 6'),moved],
+  [move.replace('수학','영어'),moved],[move.replace('확정','미확정'),moved],
+  [move.replace(', 담당자',' 단 18:30 등원, 담당자'),moved],
+  [swap,substitution.slice(0,-1)],[swap.replace('수학 2시간 추가','수학 3시간 추가'),substitution],
+  [swap.replace('7-9시','8-10시'),substitution]
+ ]){
+  const result=preview(note,slots);
+  assert.ok(result.reasons.includes('시간 메모 확인 필요'),note);
+  assert.match(result.timeReviewDetails.join(' '),/수학.*–/);
+ }
+});

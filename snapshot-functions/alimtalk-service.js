@@ -89,7 +89,7 @@ function createService({authorize,loadDay,store,provider,now=Date.now,deadline=8
           if(confirmed)c.reasons=c.reasons.filter(r=>r!=='시간 메모 확인 필요');
         }
       }
-      rows.push({studentId:s.id,name:s.name,date:input.date,version,reviewRevision,memoSchedule,...(memoReview?{memoReview}:{}),text:c.text,variables:c.variables,reasons:[...new Set(c.reasons)],excluded:c.excluded,recipients,
+      rows.push({studentId:s.id,name:s.name,date:input.date,version,reviewRevision,memoSchedule,...(c.timeReviewDetails&&c.reasons.includes('시간 메모 확인 필요')?{timeReviewDetails:c.timeReviewDetails}:{}),...(memoReview?{memoReview}:{}),text:c.text,variables:c.variables,reasons:[...new Set(c.reasons)],excluded:c.excluded,recipients,
         ...(recipients.some(r=>r.channel==='LMS')&&c.variables?.['#{수업목록}']?{messageText:require('./alimtalk-fallback').fallbackText(c.variables)}:{}),
         choices:(s.recipients||[]).map(r=>({id:r.id,relation:r.relation||'관계 확인 필요',...(r.channel==='LMS'?{channel:'LMS'}:{}),masked:rules.mask(r.phone||'')}))});
     }

@@ -43,6 +43,7 @@
         for(const r of row.reasons||[]){
           if(!row.choices?.length&&!row.memoReview&&r==='시간 메모 확인 필요')continue;
           section.append(el('p','보류 · '+r));
+          if(r==='시간 메모 확인 필요')for(const detail of row.timeReviewDetails||[])section.append(el('p',detail));
         }
         if(row.memoReview){
           const memo=el('fieldset');memo.append(el('legend','시간표 원본 비고'));
