@@ -331,3 +331,17 @@ test('missing-receipt history repair records successful lookups even when a sibl
  assert.equal(history.results.find(r=>r.id===ids[1]).state,'DELIVERED');
  assert.equal(x.f.sent.length,0);
 });
+
+test('roster draft and bulk preview show the same lesson and optional arrival',async()=>{
+ const x=setup(1);
+ Object.assign(x.src.entries[0].lesson,{
+  subject:'영어',start:'16:00',end:'18:00',timeNoteText:'4:30-6:30, 5시 도착',
+  timeRanges:[[[270,990],[390,1110]]],arrivals:[[300,1020]]
+ });
+ const roster=await x.b.batchRoster('',x.base),preview=await x.preview();
+ assert.equal(roster.rows[0].state,'unsent');
+ assert.equal(roster.rows[0].policyPreview,preview.items[0].text);
+ assert.match(roster.rows[0].policyPreview,/16:30–18:30/);
+ assert.match(roster.rows[0].policyPreview,/17:00 도착 가능/);
+ assert.equal(x.f.sent.length,0);
+});
