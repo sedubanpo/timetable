@@ -87,7 +87,7 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   if(docs.length&&!candidates.length)fail('STUDENT_IDENTITY_REVIEW_REQUIRED');
   return candidates;
  };
- const readGrid=createSourceReader({sourceUrl,secret:sourceSecret,now,request:async(url,options)=>{
+ const readGrid=createSourceReader({sourceUrl,secret:sourceSecret,deadline:20000,now,request:async(url,options)=>{
   const response=await request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:options.body,signal:options.signal});
   if(!response.ok)fail('SOURCE_UNAVAILABLE');return response.json();
  }});
@@ -128,7 +128,7 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   const loadDay=withStudentDirectory({
    loadMappedDay:(actor,date,ids,signal)=>mapped(actor,date,ids,signal,audience),resolveStudent,readClearance:(actor,id,date)=>rs.clearance(actor.academyId,date,id),readNoticeContacts:(actor,id,date)=>rs.noticeContacts(actor.academyId,date,id),now,audience
   });
-  return createService({authorize,loadDay,loadDayDeadline:20000,store,provider:templateProvider({apiKey,apiSecret,request,verifiedRecipientSend:true,fallbackFrom}),webhookSecret,now,kind});
+  return createService({authorize,loadDay,loadDayDeadline:35000,store,provider:templateProvider({apiKey,apiSecret,request,verifiedRecipientSend:true,fallbackFrom}),webhookSecret,now,kind});
  }
  const delivery=deliveryFor('guardian','daily-lessons');
  const studentDelivery=deliveryFor('student','student-daily-lessons');

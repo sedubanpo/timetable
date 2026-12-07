@@ -9914,7 +9914,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
           }
           return result;
         })();
-        try{return await Promise.race([work,new Promise(function(_,reject){timer=setTimeout(function(){expired=true;controller.abort();reject(failure('TIMEOUT'));},action==='batchSend'?110000:['preview','studentPreview','send','studentSend'].includes(action)?60000:(action.startsWith('batch')||['noticeContactOptions','saveNoticeContacts','saveNoticeChannel','saveMemoReview','studentSaveMemoReview'].includes(action))?28000:10000);})]);}
+        try{return await Promise.race([work,new Promise(function(_,reject){timer=setTimeout(function(){expired=true;controller.abort();reject(failure('TIMEOUT'));},action==='batchSend'?110000:['preview','studentPreview','send','studentSend','batchRoster','batchPreview'].includes(action)?60000:(action.startsWith('batch')||['noticeContactOptions','saveNoticeContacts','saveNoticeChannel','saveMemoReview','studentSaveMemoReview'].includes(action))?28000:10000);})]);}
         catch(e){if(expired)throw failure('TIMEOUT');if(e&&typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code))throw e;throw failure(stage==='auth'?'AUTH_CONNECTION_FAILED':stage==='token'?'TOKEN_UNAVAILABLE':stage==='network'?'NETWORK_UNAVAILABLE':'INVALID_RESPONSE');}
         finally{clearTimeout(timer);}
       }
