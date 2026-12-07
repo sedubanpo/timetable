@@ -17,12 +17,53 @@ const confirmedNoticeSheets=new Map([
 ]);
 function selectSourceSheet(names,date,now){
  const confirmedSheet=confirmedNoticeSheets.get(date);
- const matches=names.filter(name=>{
-  if(confirmedSheet&&name!==confirmedSheet)return false;
+ const matches=core.sheetNames(names).filter(name=>{
   try{return core.dateForSheet(name,now)===date;}catch{return false;}
  });
- if(matches.length!==1)fail('SOURCE_SHEET_UNCONFIRMED');
- return matches[0];
+ if(confirmedSheet&&matches.includes(confirmedSheet))return confirmedSheet;
+ if(!confirmedSheet){
+  const weekday='일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()];
+  const suffix=name=>name.replace(/^\d{1,2}\/\d{1,2}/,'');
+  const exam=matches.filter(name=>suffix(name)==='('+weekday+')_직보');
+  const copies=['('+weekday+')_원본','('+weekday+')의 원본'];
+  if(exam.length===1&&matches.every(name=>name===exam[0]||copies.includes(suffix(name))))return exam[0];
+  if(matches.length===1&&!/(?:원본|가안|초안|사본|직보)/.test(matches[0]))return matches[0];
+ }
+ fail('SOURCE_SHEET_UNCONFIRMED');
+}
+
+// Keep only sheet names as a hint between requests. Each signed export must
+// independently confirm the choice against the catalog returned with its grid.
+let noticeCatalog={};
+function createNoticeReader(sourceUrl,request,now,readGrid){
+ return async(date,signal)=>{
+  let names=noticeCatalog.url===sourceUrl?noticeCatalog.names:[];
+  async function liveNames(){
+   const timeout=AbortSignal.timeout(8000);
+   const response=await request(sourceUrl+'?mode=api&action=sheets',{method:'GET',signal:signal?AbortSignal.any([signal,timeout]):timeout});
+   if(!response.ok)fail('SOURCE_UNAVAILABLE');
+   const payload=await response.json();
+   if(payload?.ok!==true||!Array.isArray(payload.sheets))fail('SOURCE_UNAVAILABLE');
+   return payload.sheets;
+  }
+  let sheet;
+  try{sheet=selectSourceSheet(names,date,now());}catch{sheet=selectSourceSheet(await liveNames(),date,now());}
+  for(let attempt=0;attempt<2;attempt++){
+   let snapshot;
+   try{snapshot=await readGrid({sheet,date,signal});}
+   catch(error){
+    if(error.code!=='SOURCE_SHEET_REMOVED'||attempt)throw error;
+    sheet=selectSourceSheet(await liveNames(),date,now());
+    continue;
+   }
+   names=snapshot.sourceSheets;
+   noticeCatalog={url:sourceUrl,names};
+   const current=selectSourceSheet(names,date,now());
+   if(current===sheet)return snapshot;
+   sheet=current;
+  }
+  fail('SOURCE_SHEET_UNCONFIRMED');
+ };
 }
 function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,fallbackFrom='',testPhone='',webhookSecret='',enableTestSend=false,now=Date.now}){
  if(typeof request!=='function')fail('TRANSPORT_REQUIRED');
@@ -45,10 +86,11 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   if(docs.length&&!candidates.length)fail('STUDENT_IDENTITY_REVIEW_REQUIRED');
   return candidates;
  };
- const reader=createSourceReader({sourceUrl,secret:sourceSecret,now,request:async(url,options)=>{
+ const readGrid=createSourceReader({sourceUrl,secret:sourceSecret,now,request:async(url,options)=>{
   const response=await request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:options.body,signal:options.signal});
   if(!response.ok)fail('SOURCE_UNAVAILABLE');return response.json();
  }});
+ const readNotice=createNoticeReader(sourceUrl,request,now,readGrid);
  const linkSource=require('./alimtalk-links').createLinkResolver({store:rs,resolveStudent,now,findCandidates:async(name,source,audience)=>{
   const candidates=await searchStudents({academyId:'banpo'},name);
   const usable=candidates.filter(s=>['ACTIVE','RETURNED','INACTIVE','STOPPED','PAUSED','SUSPENDED','중지','휴원','퇴원'].includes(s.status));
@@ -66,9 +108,7 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
  }});
  const loadSource=async(actor,date,signal,audience)=>{
   if(actor.academyId!=='banpo'||!rules.validDate(date))fail('FORBIDDEN');
-  const catalog=(await db.collection('liveTimetableSnapshotJobs').doc('catalog').get()).data();
-  const sheet=selectSourceSheet(catalog?.sheets||[],date,now());
-  const [snapshot,assignments]=await Promise.all([reader({sheet,date,signal}),rs.dayAssignments(actor.academyId,date)]);
+  const [snapshot,assignments]=await Promise.all([readNotice(date,signal),rs.dayAssignments(actor.academyId,date)]);
   return linkSource(actor,parseSnapshot(snapshot,now(),assignments),audience);
  };
  const review=createReviewService({authorize,loadSource,resolveStudent,store:rs,now,searchStudents:async(actor,query)=>{
@@ -100,4 +140,4 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
  const realTestDelivery=require('./alimtalk-real-admin-test').createRealAdminTest({authorize,store,provider:templateProvider({apiKey,apiSecret,request,testPhone,enableTestSend}),testPhone,loadSource,resolveStudent,reviewStore:rs,now});
  return createHandler({review,delivery,studentDelivery,batch,testDelivery,realTestDelivery,allowTestSend:enableTestSend&&require('./alimtalk-test-recipients').testRecipients(testPhone).length>0,allowedOrigins:['https://sedubanpo.github.io'],allowSend:true});
 }
-module.exports={createRuntime,templateProvider,selectSourceSheet};
+module.exports={createRuntime,templateProvider,selectSourceSheet,createNoticeReader};

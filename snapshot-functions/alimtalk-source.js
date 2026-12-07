@@ -20,10 +20,11 @@ function createSourceReader({request,sourceUrl,secret,now=Date.now,deadline=8000
         new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Object.assign(Error('SOURCE_TIMEOUT'),{code:'SOURCE_TIMEOUT'}));},deadline);})
       ]);
       if(signal?.aborted)fail('ABORTED');
+      if(payload?.ok===false&&payload.error==='INVALID_SHEET')fail('SOURCE_SHEET_REMOVED');
       if(!payload?.ok||!Array.isArray(payload.snapshots)||payload.snapshots.length!==1)fail('SOURCE_INCOMPLETE');
       const snapshot=payload.snapshots[0];core.validate(snapshot,now());
       if(snapshot.date!==date||snapshot.sheet!==sheet||snapshot.capturedAt<started||snapshot.capturedAt>now())fail('SOURCE_NOT_FRESH');
-      return snapshot;
+      return {...snapshot,sourceSheets:core.sheetNames(payload.sheets)};
     }finally{clearTimeout(timer);signal?.removeEventListener('abort',rejectAbort);}
   };
 }

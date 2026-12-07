@@ -7,7 +7,7 @@ function memoryDb(seed){const data=new Map(Object.entries(seed));let chain=Promi
 for(const runtimeRole of ['ADMIN','STAFF','DESK'])test(runtimeRole+' assembled HTTP runtime: source → mapping → recorded contact → preview; verified recipient with provider-managed SMS fallback',async()=>{
  const now=Date.parse('2026-10-28T03:00:00Z'),date='2026-10-28',grid={},owners={};for(let h=8;h<=23;h++){grid[h]=[[]];owners[h]=[[]];}grid[16]=[['1:1 수학 가상T','가학생 가상중2 정규','다른학생 가상중1 정규']];const snapshot={schema:1,date,sheet:'10/28(수)',capturedAt:now,data:{headers:['1강의실'],version:'v1',grid},owners,rooms:{rooms:['1강의실'],rows:[]}};
  const db=memoryDb({'users/admin':{status:'ACTIVE',role:runtimeRole},'userAppAccess/admin':{apps:{deskPortal:true,liveTimetable:true}},'intranetStaffScopes/admin':{enabled:true,campusId:'banpo'},'liveTimetableSnapshotJobs/catalog':{sheets:['10/28(수)']},'students/s1':{name:'가학생',school:'가상중',grade:'2',fatherContact:'01000000002',studentContact:'01000000003',status:'ACTIVE',motherContact:'01000000001'}}),calls=[];
- const request=async(url,options)=>{calls.push([url,options.method]);if(url==='https://script.google.com/macros/s/mock/exec'&&options.method==='POST')return {ok:true,json:async()=>({ok:true,snapshots:[snapshot]})};if(url==='https://api.solapi.com/kakao/v2/templates/'+R.templateId&&options.method==='GET')return {ok:true,json:async()=>({templateId:R.templateId,channelId:R.pfId,name:R.templateName,status:'APPROVED',content:R.content})};if(url==='https://api.solapi.com/messages/v4/send-many/detail'&&options.method==='POST'){
+ const request=async(url,options)=>{calls.push([url,options.method]);if(url.endsWith('?mode=api&action=sheets')&&options.method==='GET')return {ok:true,json:async()=>({ok:true,sheets:[snapshot.sheet]})};if(url==='https://script.google.com/macros/s/mock/exec'&&options.method==='POST')return {ok:true,json:async()=>({ok:true,sheets:[snapshot.sheet],snapshots:[snapshot]})};if(url==='https://api.solapi.com/kakao/v2/templates/'+R.templateId&&options.method==='GET')return {ok:true,json:async()=>({templateId:R.templateId,channelId:R.pfId,name:R.templateName,status:'APPROVED',content:R.content})};if(url==='https://api.solapi.com/messages/v4/send-many/detail'&&options.method==='POST'){
    const {messages}=JSON.parse(options.body);assert.equal(messages.length,1);assert(['01000000001','01000000003'].includes(messages[0].to));assert.equal(messages[0].type,'ATA');assert.equal(messages[0].kakaoOptions.disableSms,false);assert.equal(messages[0].from,'0212345678');
    const replacements=messages[0].replacements;assert.equal(replacements.length,1);assert.equal(replacements[0].to,messages[0].to);assert.equal(replacements[0].type,'LMS');assert(replacements[0].text.includes('16:00 ~ 17:00'));assert(replacements[0].text.includes('https://pf.kakao.com/_KIZxin/chat'));assert(!replacements[0].text.includes('버튼'));assert(messages[0].kakaoOptions.variables['#{수업목록}'].includes('16:00–17:00'));
    return {ok:true,json:async()=>({groupInfo:{groupId:'g'},messageList:[{messageId:'m',customFields:messages[0].customFields,statusCode:'2000'}]})};
@@ -53,4 +53,36 @@ test('December 7 notices require the selected exam-prep sheet',()=>{
  const now=Date.UTC(2026,11,6),date='2026-12-07',sheet='12/07(월)_직보',original='12/07(월)_원본';
  for(const names of [[original,sheet],[sheet,original],[sheet]])assert.equal(selectSourceSheet(names,date,now),sheet);
  for(const names of [[original],[sheet+'_가안'],[]])assert.throws(()=>selectSourceSheet(names,date,now),{code:'SOURCE_SHEET_UNCONFIRMED'});
+});
+
+test('exam-prep notices use the unique weekday-matched sheet beside its source copies on any date',()=>{
+ const now=Date.UTC(2026,11,7),date='2026-12-08',sheet='12/8(화)_직보',copy='12/8(화)의 원본';
+ for(const names of [[sheet],[copy,sheet],[sheet,copy],['12/08(화)_원본','13/99(월)',sheet]])
+  assert.equal(selectSourceSheet(names,date,now),sheet);
+ for(const names of [[copy],[sheet,copy,sheet+'_가안'],[sheet,'12/08(화)_직보'],['12/8(월)_직보'],[]])
+  assert.throws(()=>selectSourceSheet(names,date,now),{code:'SOURCE_SHEET_UNCONFIRMED'});
+ assert.equal(selectSourceSheet(['12/09(수)_원본','12/09(수)_직보'],'2026-12-09',now),'12/09(수)_직보');
+ assert.equal(selectSourceSheet(['12/9(수)'],'2026-12-09',now),'12/9(수)');
+});
+
+test('live catalog discovers new days and revalidates cached choices with each fresh export',async()=>{
+ const {createNoticeReader}=require('../snapshot-functions/alimtalk-runtime');
+ const date='2026-12-08',ordinary='12/8(화)',sheet=ordinary+'_직보',copy=ordinary+'의 원본';
+ let names=[ordinary],gets=0,reads=[],removed=false;
+ const reader=createNoticeReader('https://source.test/fixture',async()=>{
+  gets++;return {ok:true,json:async()=>({ok:true,sheets:names})};
+ },()=>Date.UTC(2026,11,7),async({sheet})=>{
+  reads.push(sheet);
+  if(removed){removed=false;throw Object.assign(Error(),{code:'SOURCE_SHEET_REMOVED'});}
+  return {sheet,sourceSheets:names};
+ });
+ assert.equal((await reader(date)).sheet,ordinary);
+ names=[sheet,copy];
+ assert.equal((await reader(date)).sheet,sheet);
+ assert.deepEqual(reads,[ordinary,ordinary,sheet]);
+ names=[ordinary];removed=true;
+ assert.equal((await reader(date)).sheet,ordinary);
+ assert.equal(gets,2);
+ names=[ordinary,ordinary+'_가안'];
+ await assert.rejects(reader(date),{code:'SOURCE_SHEET_UNCONFIRMED'});
 });

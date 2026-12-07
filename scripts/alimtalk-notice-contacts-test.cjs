@@ -19,7 +19,7 @@ function fixture({guest=false,missing=false}={}){
  if(!guest)seed['students/s1']={name,school:'가상고',grade:'3',status:'INACTIVE',...(!missing?{studentContact:'01000000001',motherContact:'01000000002'}:{})};
  const db=memoryDb(seed),sent=[];
  const request=async(url,options)=>{
-  if(url.includes('/macros/'))return {ok:true,json:async()=>({ok:true,snapshots:[snapshot]})};
+  if(url.includes('/macros/'))return {ok:true,json:async()=>({ok:true,sheets:[snapshot.sheet],snapshots:[snapshot]})};
   if(options.method==='GET')return {ok:true,json:async()=>({templateId:R.templateId,channelId:R.pfId,name:R.templateName,status:'APPROVED',content:R.content})};
   assert.equal(url,'https://api.solapi.com/messages/v4/send-many/detail');const messages=JSON.parse(options.body).messages;sent.push(...messages);
   return {ok:true,json:async()=>({groupInfo:{groupId:'g'},messageList:messages.map((m,i)=>({messageId:'m'+i,customFields:m.customFields,statusCode:'2000'}))})};
