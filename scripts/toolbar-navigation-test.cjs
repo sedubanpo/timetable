@@ -6,6 +6,7 @@ const { openTimetablePage } = require('./timetable-page-fixture.cjs');
 for (const file of ['Index.html', 'docs/index.html']) {
   test(file + ' toolbar clock, date navigation, HOME and logout placement', t => {
     const { window, document, evaluate, html } = openTimetablePage(file, t);
+    window.TimetableAlimtalk = require('../assets/alimtalk-contract');
     let now = new Date(2026, 8, 17, 14, 5, 9);
     window.Date = class extends Date {
       constructor(...args) { super(...(args.length ? args : [now.getTime()])); }
@@ -22,7 +23,7 @@ for (const file of ['Index.html', 'docs/index.html']) {
     const select = document.getElementById('mainSheetSelector');
     select.add(new window.Option('today', 'today'));
     const loads = [];
-    window.getNavigableSheetNames = () => ['tomorrow', 'today', 'yesterday'];
+    window.getNavigableSheetNames = () => ['tomorrow', '12/8(화)의 원본', 'today', '12/6(일)_직보의 원본', 'yesterday'];
     window.getCalendarSheetMap = () => ({ '9-17': ['today'] });
     window.loadData = (...args) => loads.push(args);
     for (const offset of [1, -1, 0]) window.navigateDay(offset);

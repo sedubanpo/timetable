@@ -371,3 +371,22 @@ test('confirmed move and substitution memos are checked against the final lesson
   assert.match(result.timeReviewDetails.join(' '),/수학.*–/);
  }
 });
+
+test('a lesson range and possible arrival remain distinct; staff timing prose is advisory',()=>{
+ const rules=require('../snapshot-functions/alimtalk-contract');
+ function preview(note){
+  const s=fixture();
+  for(const hour of [16,17])s.data.grid[hour]=[['개별 영어 검증T','가학생 가상중2 정규 '+note]];
+  const rows=parseSnapshot(s,now).entries.map(e=>({...e.lesson,studentId:'s'}));
+  return rules.compose({id:'s',name:'가학생',mappingVerified:true},s.date,rows);
+ }
+ for(const note of ['4:30-6:30, 5시 도착','16:30–18:30, 오후 5시 도착할 수도 있음']){
+  const c=preview(note);
+  assert.deepEqual(c.reasons,[]);assert.equal(c.variables['#{등원시각}'],'16:30');
+  assert.match(c.text,/영어 정규 16:30–18:30/);assert.match(c.text,/17:00 도착 가능/);
+ }
+ const freeform=preview('4시쯤 학부모님과 통화한 내용 기록');
+ assert.deepEqual(freeform.reasons,[]);assert.match(freeform.memoWarnings[0],/메모 참고/);
+ assert.match(freeform.text,/영어 정규 16:00–18:00/);assert.doesNotMatch(freeform.text,/통화/);
+ assert.ok(preview('4:30-6:30, 7:00-8:00').reasons.includes('시간 메모 확인 필요'));
+});

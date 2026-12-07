@@ -119,7 +119,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
    }
    const absentSubjects=state==='changed'?[...new Set(entries.filter(e=>['결석','결석예고','당일취소','당취'].includes(rules.exclusion(e.lesson))).map(e=>e.lesson.subject).filter(Boolean))]:[];
    const repair=src.rowRepairs?.[name];
-   return {id,name,state,issue,...(issue.includes('시간 메모 확인 필요')&&c.timeReviewDetails?{timeReviewDetails:c.timeReviewDetails}:{}),...(repair?.studentId===id?{repair:{token:repair.token,rows:repair.rows.map(({slot,previous,current})=>({slot,previous,current}))}}:{}),excludedOnly,absentSubjects,stoppedWithoutLessons:student?.registrationInactive===true&&!entries.length,text:c.text,policyPreview:student?.timetableSaturdayArrivalChoice===true&&!src.linkIssues?.[name],comparisons,items,failed:items.some(t=>t.lastState==='FAILED'),past};
+   return {id,name,state,issue,...(c.memoWarnings?{memoWarnings:c.memoWarnings}:{}),...(issue.includes('시간 메모 확인 필요')&&c.timeReviewDetails?{timeReviewDetails:c.timeReviewDetails}:{}),...(repair?.studentId===id?{repair:{token:repair.token,rows:repair.rows.map(({slot,previous,current})=>({slot,previous,current}))}}:{}),excludedOnly,absentSubjects,stoppedWithoutLessons:student?.registrationInactive===true&&!entries.length,text:c.text,policyPreview:student?.timetableSaturdayArrivalChoice===true&&!src.linkIssues?.[name],comparisons,items,failed:items.some(t=>t.lastState==='FAILED'),past};
   });
   if(!only){
    const seen=new Set(rows.map(r=>r.name));
@@ -140,7 +140,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   if(row.items.some(item=>item.state==='sent'))return '일부 수신자만 수신 완료';
   return '현재 수신 번호로 수신 완료된 기록 없음';
  }
- const summary=r=>({studentId:r.id,name:r.name,state:r.state,issue:r.issue,...(r.timeReviewDetails?{timeReviewDetails:r.timeReviewDetails}:{}),...(r.repair?{repair:r.repair}:{}),
+ const summary=r=>({studentId:r.id,name:r.name,state:r.state,issue:r.issue,...(r.memoWarnings?{memoWarnings:r.memoWarnings}:{}),...(r.timeReviewDetails?{timeReviewDetails:r.timeReviewDetails}:{}),...(r.repair?{repair:r.repair}:{}),
   ...(r.state==='unsent'&&!r.issue?{waitReason:waitReason(r)}:{}),
   ...(r.policyPreview?{policyPreview:r.text}:{}),
   ...(r.state==='changed'?{current:r.text,comparisons:r.comparisons,...(r.absentSubjects?.length?{absentSubjects:r.absentSubjects}:{}),...(r.stoppedWithoutLessons?{stoppedWithoutLessons:true}:{})}:{}),failed:!!r.failed,trackingMissing:(r.past||[]).some(x=>outstanding.has(x.state)&&(!x.messageId||!x.groupId))});

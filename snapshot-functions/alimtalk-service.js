@@ -43,14 +43,14 @@ function memoScheduleKey(academyId,date,student,c){
   excluded.sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
   return hash(['memo-schedule-v1',academyId,date,student.id,c.text,lessons,excluded]);
 }
-function createService({authorize,loadDay,store,provider,now=Date.now,deadline=8000,webhookSecret,kind='daily-lessons'}){
+function createService({authorize,loadDay,store,provider,now=Date.now,deadline=8000,loadDayDeadline=deadline,webhookSecret,kind='daily-lessons'}){
   async function auth(session){const a=await bounded(()=>authorize(session),deadline);if(!a?.uid||!['ADMIN','STAFF','DESK'].includes(a.role)||a.active!==true||a.academyId!=='banpo'||a.canSendTimetable!==true)fail('FORBIDDEN');return a;}
   async function plan(actor,input){
     if(!rules.validDate(input.date)||!Array.isArray(input.targets)||!input.targets.length||input.targets.length>20)fail('INVALID_REQUEST');
     if(input.targets.some(t=>typeof t.studentId!=='string'||!t.studentId||t.studentId.length>128))fail('STUDENT_ID_REQUIRED');
     if(input.targets.some(t=>t.recipientIds!==undefined&&(!Array.isArray(t.recipientIds)||t.recipientIds.length>10||t.recipientIds.some(id=>typeof id!=='string'||id.length>128))))fail('INVALID_RECIPIENTS');
     if(new Set(input.targets.map(t=>t.studentId)).size!==input.targets.length)fail('DUPLICATE_STUDENT');
-    const day=await bounded(signal=>loadDay(actor,input.date,input.targets.map(t=>t.studentId),signal),deadline);
+    const day=await bounded(signal=>loadDay(actor,input.date,input.targets.map(t=>t.studentId),signal),loadDayDeadline);
     if(day.academyId!==actor.academyId||day.date!==input.date||day.complete!==true||!day.revision||!day.mappingRevision)fail('SOURCE_NOT_VERIFIED');
     const selectedFor=(s,t)=>(s.recipients||[]).filter(r=>!t.recipientIds?.length||t.recipientIds.includes(r.id));
     const needsKakao=input.targets.some(t=>!selectedFor(day.students.find(s=>s.id===t.studentId)||{},t).every(r=>r.channel==='LMS'));
@@ -89,7 +89,7 @@ function createService({authorize,loadDay,store,provider,now=Date.now,deadline=8
           if(confirmed)c.reasons=c.reasons.filter(r=>r!=='시간 메모 확인 필요');
         }
       }
-      rows.push({studentId:s.id,name:s.name,date:input.date,version,reviewRevision,memoSchedule,...(c.timeReviewDetails&&c.reasons.includes('시간 메모 확인 필요')?{timeReviewDetails:c.timeReviewDetails}:{}),...(memoReview?{memoReview}:{}),text:c.text,variables:c.variables,reasons:[...new Set(c.reasons)],excluded:c.excluded,recipients,
+      rows.push({studentId:s.id,name:s.name,date:input.date,version,reviewRevision,memoSchedule,...(c.memoWarnings?{memoWarnings:c.memoWarnings}:{}),...(c.timeReviewDetails&&c.reasons.includes('시간 메모 확인 필요')?{timeReviewDetails:c.timeReviewDetails}:{}),...(memoReview?{memoReview}:{}),text:c.text,variables:c.variables,reasons:[...new Set(c.reasons)],excluded:c.excluded,recipients,
         ...(recipients.some(r=>r.channel==='LMS')&&c.variables?.['#{수업목록}']?{messageText:require('./alimtalk-fallback').fallbackText(c.variables)}:{}),
         choices:(s.recipients||[]).map(r=>({id:r.id,relation:r.relation||'관계 확인 필요',...(r.channel==='LMS'?{channel:'LMS'}:{}),masked:rules.mask(r.phone||'')}))});
     }

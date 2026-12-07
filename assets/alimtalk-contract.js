@@ -163,6 +163,9 @@
       (spec.hours===undefined||block.end-block.start===spec.hours*60)));
     return matched.every(list=>list.length===1)&&matched.some(list=>list[0].sourceIds.includes(sourceId));
   }
+  function isBackupSheet(name){
+    return /^\s*\d{1,2}\/\d{1,2}.*원본/.test(String(name||''));
+  }
   function readTimeNote(note,status,date,minuteStep=30){
     note=timeNoteForDate(note,date);
     if(confirmedChange(note,date))return {ranges:[],held:true,todayOnly:false};
@@ -175,18 +178,11 @@
     });
     // A recorded arrival is about attendance, not the start of a lesson. Match
     // complete clauses so a range endpoint or a separate timing instruction survives.
-    const late=status==='지각'||/지각/.test(note);
-    note=note.replace(/(^|[,，;\n])\s*(?:(?:확정|지각)\s+)*(?:오전|오후)?\s*(?:[01]?\d|2[0-3]):([0-5]\d)\s*(도착|등원)\s*(완료|예정)?[.!]?\s*(?=$|[,，;\n])/g,
-      (clause,separator,minute,verb,qualifier)=>{
-        // A bare grid-aligned "16:30 등원" can still be a scheduled start.
-        const recorded=verb==='도착'||late||qualifier==='완료'||(!!separator&&!qualifier&&Number(minute)%30!==0);
-        return recorded?separator:clause;
-      });
     const token='(오전|오후)?\\s*(\\d+)(?::(\\d+)|\\s*시(?:\\s*(\\d+)\\s*분?)?)';
     const pattern=new RegExp('(?:^|[^\\d:])'+token+'\\s*[-~～–—]\\s*'+token+'(?![\\d:])','g');
-    function candidates(hour,minute,period){
+    function candidates(hour,minute,period,step=minuteStep){
       hour=Number(hour);minute=Number(minute);
-      if(hour>24||minute>=60||minute%minuteStep||hour===24&&minute)return [];
+      if(hour>24||minute>=60||minute%step||hour===24&&minute)return [];
       const hours=period?(hour>=1&&hour<=12?[hour%12+(period==='오후'?12:0)]:[]):hour>=1&&hour<=12?[hour%12,hour%12+12]:[hour];
       return hours.map(h=>h*60+minute);
     }
@@ -194,6 +190,24 @@
     let rest=note.replace(pattern,(_,p1,h1,m1,k1,p2,h2,m2,k2)=>{
       ranges.push([candidates(h1,m1||k1||0,p1),candidates(h2,m2||k2||0,p2)]);return ' ';
     });
+    const arrivals=[];
+    // A separate arrival clause qualifies attendance within a stated lesson range.
+    if(ranges.length){
+      rest=rest.replace(/([,，;\n])\s*(오전|오후)?\s*(\d{1,2})(?::(\d{2})|시(?:\s*(\d{1,2})분)?)\s*도착(?:\s*(?:가능|할\s*수도(?:\s*있음)?|예정))?\s*(?=$|[,，;\n])/g,
+        (clause,separator,period,hour,minutes,koreanMinutes)=>{
+          const times=candidates(hour,minutes||koreanMinutes||0,period,1);
+          if(!times.length)return clause;
+          arrivals.push(times);
+          return separator;
+        });
+    }
+    const late=status==='지각'||/지각/.test(note);
+    rest=rest.replace(/(^|[,，;\n])\s*(?:(?:확정|지각)\s+)*(?:오전|오후)?\s*(?:[01]?\d|2[0-3]):([0-5]\d)\s*(도착|등원)\s*(완료|예정)?[.!]?\s*(?=$|[,，;\n])/g,
+      (clause,separator,minute,verb,qualifier)=>{
+        // A bare grid-aligned "16:30 등원" can still be a scheduled start.
+        const recorded=verb==='도착'||late||qualifier==='완료'||(!!separator&&!qualifier&&Number(minute)%30!==0);
+        return recorded?separator:clause;
+      });
     // The makeup ends at the stated time. Its start comes from its own grid block.
     if(status==='보강'||status==='결석보강')rest=rest.replace(/(?:^|[,，]\s*|\s+)(오전|오후)?\s*(\d{1,2}):(\d{2})\s*까지\s*(?:결석)?보강(?=$|[\s.,，])/g,(_,period,hour,minute)=>{
       ranges.push([null,candidates(hour,minute,period)]);
@@ -201,7 +215,10 @@
     });
     const held=/\d+\s*분\s*\d+\s*초|\d+:\d+:\d+/.test(note)||/\d{1,2}\s*:\s*\d{2}|\d+\s*시(?!간)|시간\s*변경/.test(rest)
       ||ranges.some(([a,b])=>(a!==null&&!a.length)||!b.length);
-    return {ranges,held,todayOnly};
+    // Staff prose is advisory unless it describes an unresolved schedule instruction.
+    const scheduleInstruction=/미정|미확정|보류|여부|조퇴|또는|시작|종료|(?:\d|시|분)\s*(?:등원|부터|까지)|(?:\d{1,2}:\d{2}|\d{1,2}시)\s*(?:수업|진행)|\d+\s*분\s*\d+\s*초|\d+:\d+:\d+/;
+    const advisory=held&&!ranges.some(([a,b])=>(a!==null&&!a.length)||!b.length)&&!scheduleInstruction.test(rest);
+    return {ranges,held,todayOnly,...(advisory?{advisory:true}:{}),...(arrivals.length?{arrivals}:{})};
   }
   function applyTimeNotes(block){
     let selected=null;
@@ -227,12 +244,13 @@
     return {start:block.start/60,end:block.end/60,todayOnly:parsed.todayOnly};
   }
   function normalize(rows,studentId,date){
-    const reasons=[],excluded=[],lessons=[],memoChecks=[],timeReviewDetails=new Set();
+    const reasons=[],excluded=[],lessons=[],memoChecks=[],timeReviewDetails=new Set(),memoWarnings=new Set();
     if(!studentId)reasons.push('학생 ID 연결 필요');
     if(!validDate(date))reasons.push('한국 기준 대상일 확인 필요');
     for(const r of rows){
       if(r.studentId!==studentId||r.date!==date){reasons.push('학생 ID 또는 대상일 불일치');continue;}
       const why=exclusion(r);if(why){excluded.push({sourceId:r.sourceId||'',reason:why});continue;}
+      if(r.timeMemoAdvisory)memoWarnings.add(r.subject+' 시간 메모 참고 · '+timeNoteForDate(r.timeNoteText,date));
       const review=Array.isArray(r.reviewReasons)?r.reviewReasons:[];
       const memoHeld=review.includes('시간 메모 확인 필요');
       const change=memoHeld&&r.timeNoteText&&confirmedChange(timeNoteForDate(r.timeNoteText,date),date);
@@ -247,7 +265,7 @@
       if(fields.some(k=>typeof r[k]!=='string'||!r[k].trim())){reasons.push('필수 수업 정보 누락');continue;}
       const start=time(r.start),end=r.end==='24:00'?1440:time(r.end);
       if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){reasons.push('수업 시각 확인 필요');continue;}
-      lessons.push({subject:r.subject.trim(),teacher:r.teacher.trim(),building:r.building.trim(),room:r.room.trim(),type:r.type.trim(),status:scheduleStatus(r.status),timeHeld,timeRanges:[...(r.timeRanges||[])],todayOnly:r.todayOnly===true,start,end,sourceIds:[r.sourceId]});
+      lessons.push({subject:r.subject.trim(),teacher:r.teacher.trim(),building:r.building.trim(),room:r.room.trim(),type:r.type.trim(),status:scheduleStatus(r.status),timeHeld,arrivals:[...(r.arrivals||[])],timeRanges:[...(r.timeRanges||[])],todayOnly:r.todayOnly===true,start,end,sourceIds:[r.sourceId]});
     }
     lessons.sort((a,b)=>a.start-b.start||a.end-b.end||JSON.stringify(a).localeCompare(JSON.stringify(b)));
     const merged=[];
@@ -256,14 +274,19 @@
       const same=last&&['subject','teacher','building','room','type','status'].every(k=>last[k]===l[k]);
       // Only adjacent repeated cells merge. Overlapping entries always require human review.
       if(last&&l.start<last.end)reasons.push('수업 시간 충돌');
-      if(same&&last.end===l.start){last.end=l.end;last.timeHeld=last.timeHeld||l.timeHeld;last.todayOnly=last.todayOnly||l.todayOnly;last.timeRanges.push(...l.timeRanges);last.sourceIds.push(...l.sourceIds);}else merged.push(l);
+      if(same&&last.end===l.start){last.end=l.end;last.timeHeld=last.timeHeld||l.timeHeld;last.todayOnly=last.todayOnly||l.todayOnly;last.arrivals.push(...l.arrivals);last.timeRanges.push(...l.timeRanges);last.sourceIds.push(...l.sourceIds);}else merged.push(l);
     }
     for(const block of merged){
       if(!block.timeHeld&&!applyTimeNotes(block)){
         reasons.push('시간 메모 확인 필요');
         timeReviewDetails.add(block.subject+' '+clock(block.start)+'–'+clock(block.end)+' 시간표 칸과 메모의 시간 범위를 대조해 주세요.');
       }
-      delete block.timeHeld;delete block.timeRanges;
+      else if(!block.timeHeld&&block.arrivals.length){
+        const times=block.arrivals.map(options=>options.filter(t=>t>=block.start&&t<block.end));
+        if(times.every(options=>options.length===1&&options[0]===times[0][0]))block.possibleArrival=times[0][0];
+        else memoWarnings.add(block.subject+' 도착 메모 참고 · 도착 가능 시각은 안내 본문에서 생략했습니다.');
+      }
+      delete block.arrivals;delete block.timeHeld;delete block.timeRanges;
     }
     for(const {sourceId,change} of memoChecks){
       if(change&&changeMatches(change,merged,sourceId))continue;
@@ -278,7 +301,7 @@
     merged.sort((a,b)=>a.start-b.start||a.end-b.end);
     if(merged.some((l,i)=>i>0&&l.start<merged[i-1].end))reasons.push('수업 시간 충돌');
     if(!merged.length)reasons.push('발송할 유효 수업 없음');
-    return {lessons:merged,excluded,...(timeReviewDetails.size?{timeReviewDetails:[...timeReviewDetails]}:{}),reasons:[...new Set(reasons)]};
+    return {lessons:merged,excluded,...(memoWarnings.size?{memoWarnings:[...memoWarnings]}:{}),...(timeReviewDetails.size?{timeReviewDetails:[...timeReviewDetails]}:{}),reasons:[...new Set(reasons)]};
   }
   function formatLesson(l, index, date){
     // Older sheets use 2관 for the Shopping Town site.
@@ -292,8 +315,9 @@
     return [
       number+' '+[l.subject,lessonStatusLabel(l.status,l.todayOnly)].filter(Boolean).join(' ')+' '+clock(l.start)+'–'+clock(l.end)+(l.end===1440?'(자정)':''),
       teacher+' · '+l.type+' '+duration,
-      isRemoteType(l.type) && /^\d+강의실$/.test(l.room)?building:building+' '+l.room
-    ].join('\n');
+      isRemoteType(l.type) && /^\d+강의실$/.test(l.room)?building:building+' '+l.room,
+      Number.isFinite(l.possibleArrival)?clock(l.possibleArrival)+' 도착 가능':''
+    ].filter(Boolean).join('\n');
   }
   function compose(student,date,rows){
     let result=normalize(rows,student.id,date);
@@ -327,5 +351,5 @@
     return label;
   }
   function mask(phone){return /^010\d{8}$/.test(phone)?phone.slice(0,3)+'-****-'+phone.slice(-4):'번호 확인 필요';}
-  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,isRemoteType,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
+  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,isRemoteType,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,isBackupSheet,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
 });

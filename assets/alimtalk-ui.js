@@ -40,6 +40,7 @@
           label.append(check,document.createTextNode(' '+r.relation+' · '+r.masked+(r.channel==='LMS'?' · 문자 전용':'')));receivers.append(label);}
         if(!row.choices?.length)receivers.append(el('p','이 대상에게 보낼 수 있는 번호가 없습니다. 학생 원장의 연락처와 이 수업일의 수신자 설정을 확인해 주세요.'));
         section.append(receivers);
+        for(const warning of row.memoWarnings||[])section.append(el('p',warning));
         for(const r of row.reasons||[]){
           if(!row.choices?.length&&!row.memoReview&&r==='시간 메모 확인 필요')continue;
           section.append(el('p','보류 · '+r));

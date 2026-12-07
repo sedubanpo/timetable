@@ -12,22 +12,23 @@ const {createHandler}=require('./alimtalk-http');
 const fail=code=>{throw Object.assign(Error(code),{code});};
 const templateProvider=options=>require('./alimtalk-provider').createProvider(options);
 const confirmedNoticeSheets=new Map([
- ['2026-11-19','11/19(목) 수능'],
- ['2026-12-07','12/07(월)_직보']
+ ['2026-11-19','11/19(목) 수능']
 ]);
 function selectSourceSheet(names,date,now){
  const confirmedSheet=confirmedNoticeSheets.get(date);
  const matches=core.sheetNames(names).filter(name=>{
+  if(rules.isBackupSheet(name))return false;
   try{return core.dateForSheet(name,now)===date;}catch{return false;}
  });
  if(confirmedSheet&&matches.includes(confirmedSheet))return confirmedSheet;
- if(!confirmedSheet){
+ if(!confirmedSheet&&matches.length===1){
+  const [name]=matches;
+  const suffix=name.replace(/^\d{1,2}\/\d{1,2}/,'').trim();
   const weekday='일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()];
-  const suffix=name=>name.replace(/^\d{1,2}\/\d{1,2}/,'');
-  const exam=matches.filter(name=>suffix(name)==='('+weekday+')_직보');
-  const copies=['('+weekday+')_원본','('+weekday+')의 원본'];
-  if(exam.length===1&&matches.every(name=>name===exam[0]||copies.includes(suffix(name))))return exam[0];
-  if(matches.length===1&&!/(?:원본|가안|초안|사본|직보)/.test(matches[0]))return matches[0];
+  const dayLabel=suffix.match(/^\(([월화수목금토일])(?:요일)?\)/);
+  const label=(dayLabel?suffix.slice(dayLabel[0].length):suffix).trim();
+  if((!dayLabel||dayLabel[1]===weekday)&&
+     (!/(?:가안|초안|사본|직보)/.test(label)||dayLabel&&/^_?\s*직보$/.test(label)))return name;
  }
  fail('SOURCE_SHEET_UNCONFIRMED');
 }
@@ -127,7 +128,7 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   const loadDay=withStudentDirectory({
    loadMappedDay:(actor,date,ids,signal)=>mapped(actor,date,ids,signal,audience),resolveStudent,readClearance:(actor,id,date)=>rs.clearance(actor.academyId,date,id),readNoticeContacts:(actor,id,date)=>rs.noticeContacts(actor.academyId,date,id),now,audience
   });
-  return createService({authorize,loadDay,store,provider:templateProvider({apiKey,apiSecret,request,verifiedRecipientSend:true,fallbackFrom}),webhookSecret,now,kind});
+  return createService({authorize,loadDay,loadDayDeadline:20000,store,provider:templateProvider({apiKey,apiSecret,request,verifiedRecipientSend:true,fallbackFrom}),webhookSecret,now,kind});
  }
  const delivery=deliveryFor('guardian','daily-lessons');
  const studentDelivery=deliveryFor('student','student-daily-lessons');

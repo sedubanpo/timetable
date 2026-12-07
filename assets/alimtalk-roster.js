@@ -253,7 +253,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
   const b=make('button');b.type='button';b.className='recipient-student';b.dataset.studentName=name;b.setAttribute('aria-pressed',String(name===selectedStudentForImage));
   b.append(make('strong',name));
   const sub=row?.localStatus||row?.issue||(row?.trackingMissing?'접수 기록 연결 확인 필요':'')||(!studentImageScheduleMap[name]?'현재 수업 없음':row?.failed?'이전 발송 실패 · 결과 확인':!ready?groups.held[0]:!row?'시간표 대조 필요':state==='changed'?'시간표 변경 · 새 안내 필요':state==='unsent'?(row.waitReason||'현재 수신 번호로 수신 완료된 기록 없음'):state==='sent'?'수신 완료':'');
-  const caption=[sub||groups[group][0],...(row?.timeReviewDetails||[])].join(' · '),controls=[];
+  const caption=[sub||groups[group][0],...(row?.timeReviewDetails||[]),...(row?.memoWarnings||[])].join(' · '),controls=[];
   b.title=caption;
   if(row?.repair){
    b.append(make('small',' · 학생 순서 변경'));

@@ -86,3 +86,15 @@ test('live catalog discovers new days and revalidates cached choices with each f
  names=[ordinary,ordinary+'_가안'];
  await assert.rejects(reader(date),{code:'SOURCE_SHEET_UNCONFIRMED'});
 });
+
+test('reference originals never participate in notice selection throughout the week',()=>{
+ const now=Date.UTC(2026,11,7);
+ for(const [i,weekday] of [...'월화수목금토일'].entries()){
+  const day=7+i,date='2026-12-'+String(day).padStart(2,'0'),base='12/'+day+'('+weekday+')';
+  const backups=[base+' 원본',base+'_직보의 원본',base+'(원본 보관)',base+'_원본_2'];
+  for(const active of [base,base+'_직보',base+' 직보'])
+   assert.equal(selectSourceSheet([...backups,active],date,now),active);
+  for(const list of [backups,[...backups,base,base+'_직보']])
+   assert.throws(()=>selectSourceSheet(list,date,now),{code:'SOURCE_SHEET_UNCONFIRMED'});
+ }
+});

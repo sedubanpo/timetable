@@ -78,14 +78,14 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={}){
      const memo=readTimeNote(header.note,status,snapshot.date);
      if(memo.held||memo.ranges.length)reviewReasons.push('강사 메모 확인 필요');
     }
-    if(timeNote.held)reviewReasons.push('시간 메모 확인 필요');
+    if(timeNote.held&&!timeNote.advisory)reviewReasons.push('시간 메모 확인 필요');
    }
    const id=positionId(index);
    // Reuse a verified legacy fingerprint even if this spelling or its row position changed.
    const fingerprints=studentNameSpellings(name).map(spelling=>hash(['source-parser-v2',spelling+raw.slice(parts[0].length),headers,roomText]));
    const prior=assignments[hash(id)]?.fingerprint;
    const fingerprint=fingerprints.includes(prior)?prior:fingerprints.find(fp=>knownFingerprints.has(fp))||fingerprints[0];
-   const lesson={sourceId:id,date:snapshot.date,start:String(hour).padStart(2,'0')+':00',end:String(hour+1).padStart(2,'0')+':00',subject:header?.subject||'',type:header?.type||'',teacher:header?.teacher||'',...(header?.note?{headerNote:header.note}:{}),building:room?room.building:'',room:room?room.room:'',status,...(timeNote.held||timeNote.ranges.length?{timeNoteText:note}:{}),todayOnly:timeNote.todayOnly,timeRanges:timeNote.ranges,...(timeNote.held&&isSaturdayChoiceNote(note,snapshot.date)?{saturdayChoiceNote:true}:{}),reviewReasons};
+   const lesson={sourceId:id,date:snapshot.date,start:String(hour).padStart(2,'0')+':00',end:String(hour+1).padStart(2,'0')+':00',subject:header?.subject||'',type:header?.type||'',teacher:header?.teacher||'',...(header?.note?{headerNote:header.note}:{}),building:room?room.building:'',room:room?room.room:'',status,...(timeNote.held||timeNote.ranges.length?{timeNoteText:note}:{}),...(timeNote.advisory?{timeMemoAdvisory:true}:{}),...(timeNote.arrivals?{arrivals:timeNote.arrivals}:{}),todayOnly:timeNote.todayOnly,timeRanges:timeNote.ranges,...(timeNote.held&&isSaturdayChoiceNote(note,snapshot.date)?{saturdayChoiceNote:true}:{}),reviewReasons};
    // Missing teacher/subject/type remains a student's hold reason in compose.
    cellEntries.push({id,fingerprint,sourceName:name,sourceSchool:school||'',...(schoolNeedsReview&&!school?{schoolText:parts[1]}:{}),label:name+' · '+(school||'학교·학년 미기재'),summary:lesson.subject+' '+lesson.start+'–'+lesson.end+' · '+lesson.building+' '+lesson.room+' · '+lesson.teacher+(reviewReasons.length?' · [발송 보류: '+reviewReasons.join(' / ')+']':'' )+(exclusion({status})?' · [제외: '+status+']':''),lesson});
   }
