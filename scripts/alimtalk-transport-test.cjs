@@ -66,9 +66,11 @@ for(const file of ['Index.html','docs/index.html']){
  });
  test(file+': login/date changes invalidate cache; rejected reads can retry; reasons have separate groups',async()=>{
   const f=rosterFixture(),s=f.scope;let p=s.reloadCardRoster({reuse:true});f.calls[0].resolve({rows:[]});await p;
-  f.ctx.session='new';p=s.reloadCardRoster({reuse:true});assert.equal(f.calls.length,2);f.calls[1].reject({code:'NETWORK_UNAVAILABLE'});await p;assert.equal(s.cardRosterError,'NETWORK_UNAVAILABLE');
-  p=s.reloadCardRoster({reuse:true});f.calls[2].resolve({rows:[]});await p;
-  f.ctx.date='2026-11-13';p=s.reloadCardRoster({reuse:true});assert.equal(f.calls.length,4);f.calls[3].resolve({rows:[]});await p;
+  f.ctx.session='new';p=s.reloadCardRoster({reuse:true});assert.equal(f.calls.length,2);f.calls[1].reject({code:'NETWORK_UNAVAILABLE'});
+  await new Promise(r=>setImmediate(r));assert.equal(f.calls.length,3);assert.equal(f.calls[2].action,'batchRoster');
+  f.calls[2].reject({code:'NETWORK_UNAVAILABLE'});await p;assert.equal(s.cardRosterError,'NETWORK_UNAVAILABLE');
+  p=s.reloadCardRoster({reuse:true});f.calls[3].resolve({rows:[]});await p;
+  f.ctx.date='2026-11-13';p=s.reloadCardRoster({reuse:true});assert.equal(f.calls.length,5);f.calls[4].resolve({rows:[]});await p;
   assert.equal(s.cardRosterGroup({state:'unsent',issue:'본인 번호 없음 · 학부모만 안내'}),'guardianOnly');
   assert.equal(s.cardRosterGroup({state:'unsent',issue:'학생 연결 확인'}),'held');
   assert.equal(s.cardRosterGroup({state:'unsent',failed:true}),'failed');

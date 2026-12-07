@@ -52,7 +52,13 @@ async function reloadCardRoster(options={}){
  if(entry?.rows&&Date.now()-entry.at>=60000){cardRosterCache.delete(key);entry=null;}
  if(!entry){
   entry={};cardRosterCache.set(key,entry);
-  entry.promise=cardAlimtalkApi('batchRoster',{date:ctx.date,audience:ctx.audience},true).then(r=>{
+  const read=()=>cardAlimtalkApi('batchRoster',{date:ctx.date,audience:ctx.audience},true);
+  entry.promise=read().catch(error=>{
+   if(!['SOURCE_TIMEOUT','SOURCE_UNAVAILABLE','NETWORK_UNAVAILABLE','TIMEOUT'].includes(error.code)||
+      key!==rosterKey()||cardRosterCache.get(key)!==entry||!isStudentImageModalOpen()||studentCardMode!=='message')throw error;
+   entry.retrying=true;filterStudentImageList({background:true});
+   return read();
+  }).then(r=>{
    if(!Array.isArray(r.rows))throw Object.assign(Error(),{code:'INVALID_RESPONSE'});
    if(cardRosterCache.get(key)===entry){entry.rows=r.rows;entry.sourceProblem=r.sourceProblem;entry.at=Date.now();delete entry.promise;}
    return r.rows;
@@ -65,7 +71,7 @@ async function reloadCardRoster(options={}){
   const rows=await entry.promise;
   if(seq!==cardRosterRead||key!==rosterKey()||!isStudentImageModalOpen()||studentCardMode!=='message')return;
   cardRosterRows=rows;
- }catch(e){if(seq!==cardRosterRead||key!==rosterKey())return;if(e.code==='SOURCE_INCOMPLETE'){cardRosterRows=null;cardRosterSourceBlocked=!!e.sourceProblem;}cardRosterError=TimetableBatchUI.errorText(e);}
+ }catch(e){if(seq!==cardRosterRead||key!==rosterKey())return;cardRosterRows=null;if(e.code==='SOURCE_INCOMPLETE'){cardRosterSourceBlocked=!!e.sourceProblem;}cardRosterError=TimetableBatchUI.errorText(e);}
  if(isStudentImageModalOpen()&&studentCardMode==='message')filterStudentImageList({background:true});
 }
 function cardRosterGroup(row){
@@ -142,6 +148,7 @@ function rosterComparisonType(previous,current,excluded){
   if(old.subject!==next.subject||old.type!==next.type||old.status!==next.status)changes.add('lessons');
   if(old.room!==next.room)changes.add('room');
   if(old.teacher!==next.teacher)changes.add('teacher');
+  if(old.arrival!==next.arrival)changes.add('time');
   if(old.time!==next.time&&(!reordered||slotsChanged))changes.add('time');
  }
  if(!changes.size&&previous.match(/^▶ 등원 시각: .+$/m)?.[0]!==current.match(/^▶ 등원 시각: .+$/m)?.[0])changes.add('time');
@@ -192,7 +199,12 @@ function renderRosterComparison(row){
    });
    pane.append(el('h3',heading),pre);grid.append(pane);
   }
-  host.append(grid);
+  const summary=el('div','');summary.className='notice-changes';
+  summary.append(el('strong',[...relations].join(' · ')+' 수신본과 달라진 내용'));
+  TimetableBatchUI.appendLessonChanges(summary,before,current);
+  const versions=el('details','');versions.className='notice-versions';
+  versions.append(el('summary','변경 전후 자세히 보기'),grid);
+  host.append(summary,versions);
  }
 }
 function drawAlimtalkRoster(list,keyword,options={}){
@@ -221,8 +233,15 @@ function drawAlimtalkRoster(list,keyword,options={}){
   renderRosterComparison(entry?.row);
   detail.replaceChildren();
   if(entry){
-   const caption=make('span',entry.row?.repair?'학생 연결 정정':entry.caption);
-   detail.append(caption,...entry.controls);
+   const caption=make('span',entry.row?.repair?'학생 연결 정정':entry.summary);
+   caption.className='notice-status';caption.dataset.tone=entry.row?.issue?'hold':entry.row?.state||'';
+   const notes=[...(entry.row?.timeReviewDetails||[]),...(entry.row?.memoWarnings||[])];
+   if(notes.length){
+    const block=make('details');block.className='notice-staff-notes';block.open=!!entry.row.issue;
+    block.append(make('summary',entry.row.issue?'확인할 메모':'참고 메모'));
+    notes.forEach(note=>block.append(make('p',note)));detail.append(block);
+   }
+   detail.prepend(caption,...entry.controls);
    if(entry.row?.issue==='시간 메모 확인 필요'&&entry.row.studentId&&document.getElementById('cardAlimtalkPanel')?.hidden){
     openCardAlimtalk(false);
    }
@@ -237,7 +256,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
  if(loading){const spinner=make('span');spinner.className='batch-orbit';spinner.setAttribute('aria-hidden','true');msg.append(spinner);}
 
  if(!ready){
-  const notice=make('span',cardRosterError||((cardAudience==='student'?'학생':'학부모')+' 발송 기록 확인 중…'));notice.style.whiteSpace='pre-line';msg.append(notice);
+  const notice=make('span',cardRosterError||(cardRosterCache.get(rosterKey())?.retrying?'시간표 서버 응답이 늦어 한 번 더 확인하고 있습니다.':'')||((cardAudience==='student'?'학생':'학부모')+' 발송 기록 확인 중…'));notice.style.whiteSpace='pre-line';msg.append(notice);
   if(cardRosterError){const retry=make('button','다시 확인');retry.type='button';retry.onclick=()=>reloadCardRoster();msg.append(retry);}
  }else{
   const eligible=cardRosterRows.filter(r=>!r.issue&&r.state==='unsent').length;
@@ -284,7 +303,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
    };
    panel.append(confirm,status);controls.push(panel);
   }
-  details.set(name,{caption,controls,row});
+  details.set(name,{summary:sub||groups[group][0],controls,row});
   b.onclick=()=>{if(!studentImageScheduleMap[name]&&row?.state!=='changed'){openCardBulk('history');return;}
    selectStudentImageItem(name,{skipListRender:true});refreshStudentImageListSelectionState();showDetail(name);};
   const tile=make('div');tile.className='roster-student-card';tile.append(b);

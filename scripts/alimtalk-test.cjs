@@ -112,3 +112,15 @@ test('webhook bulk storage reads distinct deliveries in chunks and skips unknown
  await firestoreStore(db).updateWebhookRecords(ids,(id,old)=>id==='done'?old:{state:'DELIVERED'});
  assert.deepEqual(reads,[100,35]);assert.equal(writes.length,133);
 });
+
+test('one eligible recipient can be prepared on the first read, and a later changed number needs a new preview',async()=>{
+ const f=setup(),target=f.input.targets[0];
+ f.student.recipients[0].id='mother';target.recipientIds=[];f.input.selectOnlyRecipient=true;
+ const p=await f.service.preview('',f.input);
+ assert.equal(p.counts.messages,1);assert.equal(p.rows[0].recipients[0].id,'mother');
+ f.student.recipients[0].phone='01000000003';
+ const changed=await f.service.send('',{previewId:p.previewId});
+ assert.equal(changed.requiresNewPreview,true);
+ f.student.recipients.push({...f.student.recipients[0],id:'father',phone:'01000000004'});
+ assert.equal((await f.service.preview('',f.input)).counts.messages,0);assert.equal(f.sent.length,0);
+});

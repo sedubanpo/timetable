@@ -1,6 +1,26 @@
 (function(root){
   'use strict';
   const R=root.TimetableAlimtalk;
+  // Display the exact server text, including whitespace, as selectable text.
+  function messagePreview(text,channel='ATA'){
+    const node=(tag,cls,label)=>{
+      const el=document.createElement(tag);el.className=cls;
+      if(label!==undefined)el.textContent=label;
+      return el;
+    };
+    const sms=channel==='LMS',scene=node('div','notice-scene'+(sms?' notice-sms':''));
+    const sender=node('div','notice-sender','에스학원');
+    const avatar=node('span','notice-avatar','S');avatar.setAttribute('aria-hidden','true');
+    sender.prepend(avatar);
+    const bubble=node('div','notice-bubble'),strip=node('div','notice-strip',sms?'문자 메시지':'알림톡');
+    const body=node('pre','notice-message');body.setAttribute('aria-label',sms?'문자 전용 본문':'실제 치환 본문');
+    for(const piece of text.split(/(\d{2}:\d{2}\s*[–~]\s*\d{2}:\d{2}|\d{2}:\d{2} 도착 가능)/g)){
+      body.append(/^\d{2}:\d{2}/.test(piece)?node('b','notice-time',piece):document.createTextNode(piece));
+    }
+    bubble.append(strip,body);
+    if(!sms&&text.includes('수업 문의'))bubble.append(node('span','notice-inquiry','수업 문의'));
+    scene.append(sender,bubble);return scene;
+  }
   function mount({host,api,context,onMemoSaved,deadline=10000,previewDeadline=deadline}){
     let preview=null,selection=[],generation=0,busy=false,requestContext='';
     function current(g){if(g!==generation)return false;if(requestContext!==JSON.stringify(context())){reset();shell();host.append(el('p','학생·날짜·로그인 상태가 변경됐습니다. 다시 미리보기해 주세요.'));return false;}return true;}
@@ -40,10 +60,10 @@
           label.append(check,document.createTextNode(' '+r.relation+' · '+r.masked+(r.channel==='LMS'?' · 문자 전용':'')));receivers.append(label);}
         if(!row.choices?.length)receivers.append(el('p','이 대상에게 보낼 수 있는 번호가 없습니다. 학생 원장의 연락처와 이 수업일의 수신자 설정을 확인해 주세요.'));
         section.append(receivers);
-        for(const warning of row.memoWarnings||[])section.append(el('p',warning));
+        for(const warning of row.memoWarnings||[]){const p=el('p',warning);p.className='notice-staff-note';section.append(p);}
         for(const r of row.reasons||[]){
           if(!row.choices?.length&&!row.memoReview&&r==='시간 메모 확인 필요')continue;
-          section.append(el('p','보류 · '+r));
+          const reason=el('p','보류 · '+r);reason.className='notice-hold';section.append(reason);
           if(r==='시간 메모 확인 필요')for(const detail of row.timeReviewDetails||[])section.append(el('p',detail));
         }
         if(row.memoReview){
@@ -77,8 +97,8 @@
           section.append(memo);
         }
         for(const r of row.excluded||[])section.append(el('p','제외 · '+r.reason));
-        if(row.messageText){section.append(el('strong','문자 전용 본문'),el('pre',row.messageText));}
-        if(row.text&&(!row.messageText||row.recipients.some(r=>r.channel!=='LMS'))){const pre=el('pre',row.text);pre.setAttribute('aria-label','실제 치환 본문');section.append(pre);}
+        if(row.messageText){section.append(messagePreview(row.messageText,'LMS'));}
+        if(row.text&&(!row.messageText||row.recipients.some(r=>r.channel!=='LMS'))){section.append(messagePreview(row.text));}
         host.append(section);
       }
       const c=p.counts||{students:0,messages:0,numbers:0};host.append(el('p','학생 '+c.students+'명 · 메시지 '+c.messages+'건 · 수신번호 '+c.numbers+'개'));
@@ -90,7 +110,7 @@
     async function load(){return run(async(g,renewDeadline)=>{const ctx=context();preview=null;shell();host.append(el('p','받는 번호와 수업 일정을 확인하고 있습니다…'));if(!ctx.studentId){selection=[];draw({date:ctx.date,rows:[{name:ctx.name,date:ctx.date,reasons:['현재 시간표는 이름 기반입니다. 원본 셀과 학생 ID를 확인한 매핑이 필요합니다.','서버·연락처 연결 전에는 발송할 수 없습니다.'],excluded:[],choices:[],recipients:[]} ]});return;}
       const initial=!selection.length||selection[0].studentId!==ctx.studentId;
       if(initial)selection=[{studentId:ctx.studentId,recipientIds:[]}];
-      const read=()=>api('preview',{date:ctx.date,targets:selection.map(t=>({...t,recipientIds:[...t.recipientIds]}))});
+      const read=()=>api('preview',{date:ctx.date,...(initial&&!selection[0].recipientIds.length?{selectOnlyRecipient:true}:{}),targets:selection.map(t=>({...t,recipientIds:[...t.recipientIds]}))});
       let p=await read();
       if(!current(g))return;
       const row=p.rows?.length===1?p.rows[0]:null;
@@ -98,7 +118,7 @@
         const target=selection[0],only=row.choices?.length===1?row.choices[0]:null;
         let again=false;
         if(initial&&only&&(ctx.audience==='student'?only.id==='student':['mother','father'].includes(only.id))){
-          target.recipientIds=[only.id];again=true;
+          target.recipientIds=[only.id];again=!row.recipients?.some(r=>r.id===only.id);
         }
         if(again){renewDeadline();p=await read();if(!current(g))return;}
       }
@@ -150,5 +170,5 @@
     }
     return {load,showResults,reset};
   }
-  root.TimetableAlimtalkUI={mount};
+  root.TimetableAlimtalkUI={mount,messagePreview};
 })(globalThis);

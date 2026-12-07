@@ -11,9 +11,11 @@ for (const file of ['Index.html', 'docs/index.html']) {
     const reference = document.getElementById('cardMessageReferenceBody');
     const panel = document.getElementById('cardAlimtalkPanel');
     const calls = [];
+    const serverText = '가상학생 수업 안내\n① 수학 정규 16:00–17:00\n<수업 문의>';
+    evaluate(require('node:fs').readFileSync(require.resolve('../assets/alimtalk-ui.js'),'utf8'));
     window.cardAlimtalkApi = async (action, input) => {
       calls.push([action, input.date, input.audience]);
-      return { rows: [{ name: '가상학생' }] };
+      return { rows: [{ name: '가상학생', policyPreview: serverText }] };
     };
     window.TimetableAlimtalk = require('../assets/alimtalk-contract');
     window.buildStudentCardViewModel = () => ({ timelineRows: [
@@ -39,6 +41,9 @@ for (const file of ['Index.html', 'docs/index.html']) {
     await pendingRoster;
     assert.deepEqual(imageReads, []);
     assert.match(reference.textContent, /① 수학 정규 16:00–17:00/);
+    assert.equal(reference.querySelector('.notice-message').textContent,serverText);
+    assert.equal(reference.querySelector('.notice-time').textContent,'16:00–17:00');
+    assert.equal(reference.querySelectorAll('a,button').length,0);
     assert.doesNotMatch(reference.textContent, /자기주도/);
 
     panel.hidden = false;

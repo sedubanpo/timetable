@@ -2,7 +2,7 @@
 'use strict';
 const el=(tag,s,cls)=>{const n=document.createElement(tag);if(s!==undefined)n.textContent=s;if(cls)n.className=cls;return n;};
 const button=(s,fn)=>{const b=el('button',s);b.type='button';b.onclick=fn;return b;};
-const body=(title,text)=>{const d=el('details');d.append(el('summary',title),el('pre',text));return d;};
+const body=(title,text,channel)=>{const d=el('details');d.append(el('summary',title),channel&&root.TimetableAlimtalkUI?root.TimetableAlimtalkUI.messagePreview(text,channel):el('pre',text));return d;};
 const audienceName=a=>a==='student'?'학생 본인':'학부모';
 function sourceProblemText(problem){
  if(!problem?.locations?.length)return '';
@@ -15,7 +15,7 @@ function sourceProblemText(problem){
 }
 const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
  PREVIEW_EXPIRED:'검토 시간이 지났거나 대상이 바뀌었습니다. 다시 검토하세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 허브 로그인과 시간표·데스크 접근 권한을 확인해 주세요.',
- RESULT_UNCERTAIN:'서버에서 이번 묶음의 결과를 확정하지 못했습니다.',TIMEOUT:'서버 응답이 늦어 이번 묶음의 결과를 확인하지 못했습니다.',NETWORK_UNAVAILABLE:'네트워크 연결이 끊겼습니다.',SOURCE_SHEET_UNCONFIRMED:'이 수업일의 발송용 시간표를 특정할 수 없습니다. 원본 시트 목록에서 날짜와 시트 이름을 확인해 주세요.',SOURCE_INCOMPLETE:'원본 시간표에 해석할 수 없는 수업이 있습니다.',RATE_LIMIT:'잠시 후 이력을 확인하고 다시 검토하세요.',
+ RESULT_UNCERTAIN:'서버에서 이번 묶음의 결과를 확정하지 못했습니다.',TIMEOUT:'서버 응답이 늦어 이번 묶음의 결과를 확인하지 못했습니다.',NETWORK_UNAVAILABLE:'네트워크 연결이 끊겼습니다.',SOURCE_TIMEOUT:'시간표를 읽는 데 평소보다 오래 걸립니다. 잠시 후 다시 확인해 주세요.',SOURCE_UNAVAILABLE:'시간표 서버에 연결할 수 없습니다. 잠시 후 다시 확인해 주세요.',SOURCE_SHEET_UNCONFIRMED:'이 수업일의 발송용 시간표를 특정할 수 없습니다. 원본 시트 목록에서 날짜와 시트 이름을 확인해 주세요.',SOURCE_INCOMPLETE:'원본 시간표에 해석할 수 없는 수업이 있습니다.',RATE_LIMIT:'잠시 후 이력을 확인하고 다시 검토하세요.',
  RECEIPT_FOUND:'기존 접수 기록이 확인되거나 상태가 바뀌었습니다. 발송 이력을 갱신해 주세요.',RECEIPT_REVIEW_REQUIRED:'접수 미확정 기록만 미접수 확인 처리할 수 있습니다.',RECEIPT_REVIEW_TOO_EARLY:'최초 요청 후 10분 동안은 접수 기록을 다시 확인해 주세요.',
  TEMPLATE_MISMATCH:'승인된 알림톡 양식을 확인할 수 없습니다.'}[e?.code]||'서버에서 확인하지 못했습니다. '+(e?.code||''));
 function readLessons(text){
@@ -27,14 +27,14 @@ function readLessons(text){
  for(const block of list.split(/\n\s*\n/)){
   const [heading,teacher,room,...extra]=block.trim().split('\n');
   const parts=/^(?:[①-⑳]|\d+\.)\s+(\S+)(.*?)\s+(\d\d:\d\d\s*[–~-]\s*\d\d:\d\d(?:\(자정\))?|10:00 또는 11:00 시작 · \d\d:\d\d 종료)$/.exec(heading);
-  if(!parts||!teacher||!room||extra.length)return null;
+  if(!parts||!teacher||!room||extra.length>1||extra.length&&!/^\d{2}:\d{2} 도착 가능$/.test(extra[0]))return null;
   const [instructor,...format]=teacher.split(' · ');
   lessons.push({subject:parts[1],status:parts[2].trim(),time:parts[3].replace(/(\d)\s*[~-]\s*(?=\d)/,'$1–'),
-   teacher:instructor,room,type:format.join(' · ').replace(/\s+\d+(?:시간|분).*$/,'')});
+   teacher:instructor,room,...(extra.length?{arrival:extra[0]}:{}),type:format.join(' · ').replace(/\s+\d+(?:시간|분).*$/,'')});
  }
  return lessons;
 }
-const lessonFields={subject:'과목',status:'수업 구분',time:'시간',teacher:'강사',room:'장소',type:'수업 방식'};
+const lessonFields={subject:'과목',status:'수업 구분',time:'시간',teacher:'강사',room:'장소',type:'수업 방식',arrival:'도착 메모'};
 function lessonChanges(previous,current){
  const old=readLessons(previous),next=readLessons(current);
  if(!old||!next)return null;
@@ -54,6 +54,28 @@ function lessonChanges(previous,current){
   }
  }
  return [...changes,...old.map(before=>({before})),...next.map(after=>({after}))];
+}
+function appendLessonChanges(group,previous,current){
+ const diff=lessonChanges(previous,current);
+ for(const {before,after} of diff||[]){
+  const lesson=after||before, row=el('div',undefined,'change-lesson');
+  const kind=before&&after?'edit':after?'add':'remove';
+  const label={edit:'변경',add:'추가',remove:'제외'}[kind];
+  const title=el('div',undefined,'change-title');
+  title.append(el('span',label,'change-tag '+kind),el('strong',lesson.subject+' '+lesson.status));
+  row.append(title);
+  if(kind==='edit'){
+   for(const [key,caption] of Object.entries(lessonFields)){
+    if(before[key]===after[key])continue;
+    const line=el('div',undefined,'change-field');
+    line.append(el('span',caption),el('del',before[key]||'미표기'),el('span','→'),el('strong',after[key]||'미표기'));
+    row.append(line);
+   }
+   if(before.time===after.time)row.append(el('small',lesson.time));
+  }else row.append(el('p',[lesson.time,lesson.teacher,lesson.room,lesson.type].filter(Boolean).join(' · ')));
+  group.append(row);
+ }
+ if(!diff?.length)group.append(el('p','수업 목록 외 문구 또는 이전 양식의 변경입니다. 두 본문을 확인하세요.'));
 }
 function renderChanges(host,p,who){
  const changes=p.changes||[];
@@ -77,27 +99,8 @@ function renderChanges(host,p,who){
    histories.get(r.previous).add(r.relation||who);
   }
   for(const [previous,relations] of histories){
-   const diff=lessonChanges(previous,student.current);
    group.append(el('div',[...relations].join(' · ')+' 수신본 기준','change-caption'));
-   for(const {before,after} of diff||[]){
-    const lesson=after||before, row=el('div',undefined,'change-lesson');
-    const kind=before&&after?'edit':after?'add':'remove';
-    const label={edit:'변경',add:'추가',remove:'제외'}[kind];
-    const title=el('div',undefined,'change-title');
-    title.append(el('span',label,'change-tag '+kind),el('strong',lesson.subject+' '+lesson.status));
-    row.append(title);
-    if(kind==='edit'){
-     for(const [key,caption] of Object.entries(lessonFields)){
-      if(before[key]===after[key])continue;
-      const line=el('div',undefined,'change-field');
-      line.append(el('span',caption),el('del',before[key]||'미표기'),el('span','→'),el('strong',after[key]||'미표기'));
-      row.append(line);
-     }
-     if(before.time===after.time)row.append(el('small',lesson.time));
-    }else row.append(el('p',[lesson.time,lesson.teacher,lesson.room,lesson.type].filter(Boolean).join(' · ')));
-    group.append(row);
-   }
-   if(!diff?.length)group.append(el('p','수업 목록 외 문구 또는 이전 양식의 변경입니다. 두 본문을 확인하세요.'));
+   appendLessonChanges(group,previous,student.current);
    group.append(body('이전에 받은 본문',previous||'이전 본문 기록 없음'));
   }
   group.append(body('현재 안내 본문',student.current));host.append(group);
@@ -152,7 +155,7 @@ function mount({host,api,context,refresh,onBack}){
     status.replaceChildren(note(row?.issue||'현재 발송 가능한 번호가 없습니다. 기존 발송 결과를 확인해 주세요.'));
     return;
    }
-   host.append(note(items.map(r=>r.relation+' · '+r.masked+(r.channel==='LMS'?' · 문자 전용':'')).join(' / ')),...[...new Set(items.map(item=>item.text))].map(text=>body('발송 본문',text)));
+   host.append(note(items.map(r=>r.relation+' · '+r.masked+(r.channel==='LMS'?' · 문자 전용':'')).join(' / ')),...[...new Set(items.map(item=>item.text))].map(text=>body('발송 본문',text,items.find(r=>r.text===text).channel||'ATA')));
    status.querySelector('p').textContent=who+' '+items.length+'건 발송 중…';
    attempted=true;
    const response=await api('batchSend',{date,audience,mode,previewId:p.previewId,confirmed:true,tickets:items.map(r=>r.ticket)});
@@ -266,7 +269,7 @@ function mount({host,api,context,refresh,onBack}){
     for(const item of items){const l=el('label'),i=el('input');i.type='checkbox';checks.push([i,item.ticket]);i.onchange=()=>{setChosen(item.ticket,i.checked);sync();};
      l.append(i,document.createTextNode(' '+item.relation+' · '+item.masked+(item.channel==='LMS'?' · 문자 전용':'')+(item.retry?' · 실패 건 재시도':'')));group.append(l);
     }
-    for(const text of new Set(items.map(item=>item.text))){const content=body('보낼 본문 보기',text);if(target)content.open=true;group.append(content);}
+    for(const text of new Set(items.map(item=>item.text))){const content=body('보낼 본문 보기',text,items.find(r=>r.text===text).channel||'ATA');if(target)content.open=true;group.append(content);}
     if(mode==='changed'&&target)group.append(body('이전에 받은 본문',items[0].previous||'이전 본문 기록 없음'));list.append(group);
    }
    const foot=el('div',undefined,'bulk-confirm-footer bulk-send-footer');
@@ -474,5 +477,5 @@ function mount({host,api,context,refresh,onBack}){
  }
  return {review,compare:target=>review('changed',target,true),quickSend,history,reset,errorText,isSending:()=>sending};
 }
-root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLessons};
+root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLessons,appendLessonChanges};
 })(globalThis);

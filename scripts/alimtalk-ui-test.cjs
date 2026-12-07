@@ -272,3 +272,16 @@ test('held seat shows both names and refreshes the selected student before enabl
  assert.match(detail.textContent,/정정했습니다/);
  dom.window.close();
 });
+
+test('a sole verified number is ready in a single preview request and both channels display the exact text',async()=>{
+ const {dom,w,host}=setup(),calls=[],recipient={id:'mother',relation:'모',masked:'010-****-0000'};
+ const text='수학 16:30–18:30\n17:00 도착 가능\n수업 문의';
+ const ui=w.TimetableAlimtalkUI.mount({host,context:()=>({studentId:'s1',date:sample.date,audience:'guardian'}),
+  api:async(action,input)=>{calls.push({action,input});return {...sample,rows:[{...sample.rows[0],choices:[recipient],recipients:[recipient],text}]};}});
+ await ui.load();
+ assert.deepEqual(calls.map(c=>c.action),['preview']);assert.equal(calls[0].input.selectOnlyRecipient,true);
+ assert.equal(host.querySelector('.notice-message').textContent,text);assert(host.querySelector('input:checked'));
+ const sms=w.TimetableAlimtalkUI.messagePreview(text,'LMS');
+ assert.equal(sms.querySelector('.notice-strip').textContent,'문자 메시지');assert.equal(sms.querySelector('.notice-inquiry'),null);
+ dom.window.close();
+});

@@ -224,7 +224,7 @@
 #studentImageModal .roster-versions h3{margin:0;padding:9px 12px;background:#eaf0f4;color:#33485b;font-size:14px}
 #studentImageModal .roster-versions section+section h3{background:#e2f1eb;color:#225342}
 #studentImageModal .roster-versions pre{padding:12px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.65}
-#studentImageModal[data-card-mode=image] #rosterComparison,#studentImageModal #rosterComparison[hidden],#studentImageModal #cardEditorSidebar:has(#cardAlimtalkPanel:not([hidden])) #rosterComparison,#studentImageModal #cardEditorSidebar:has(#rosterComparison:not([hidden])) #cardMessageReference{display:none}
+#studentImageModal[data-card-mode=image] #rosterComparison,#studentImageModal #rosterComparison[hidden],#studentImageModal #cardEditorSidebar:has(#cardAlimtalkPanel:not([hidden])) #rosterComparison{display:none}
 @media(max-width:560px){
  #studentImageModal[data-card-mode=message]:has(#cardAlimtalkPanel[data-bulk=true]:not([hidden])) #cardDeliveryWorkspace{grid-template-rows:minmax(0,1fr)}
 }
@@ -233,4 +233,32 @@
  #studentImageModal[data-card-mode=message] .student-list-panel{max-height:none;border-right:0;border-bottom:1px solid #d3dee7}
  #studentImageModal .roster-versions{gap:4px}
  #studentImageModal .roster-versions :is(h3,pre){padding:7px}
+}
+
+#studentImageModal .card-reference-body:has(.notice-scene){padding:0;border:0;background:none;white-space:normal}
+#studentImageModal .notice-scene{box-sizing:border-box;min-width:0;max-width:100%;padding:18px clamp(12px,2.3vw,26px) 22px;background:#e0ecf1;border:1px solid #d0e0e7;border-radius:15px;text-align:left;color:#203549}
+#studentImageModal .notice-scene+.notice-scene{margin-top:12px}
+#studentImageModal .notice-sender{display:flex;align-items:center;gap:9px;margin:0 0 8px;font-size:13px;font-weight:700;color:#314e61}
+#studentImageModal .notice-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:10px;background:#225778;color:white;font:700 16px/1 system-ui}
+#studentImageModal .notice-bubble{box-sizing:border-box;width:min(100%,43ch);margin-left:min(3%,18px);max-width:97%;border-radius:4px 15px 15px 15px;overflow:hidden;background:white;box-shadow:0 2px 6px #23475c14}
+#studentImageModal .notice-strip{display:flex;align-items:center;gap:7px;padding:9px 16px;background:#ffe466;color:#493900;font-size:13px;line-height:1.4;font-weight:750}
+#studentImageModal .notice-strip::before{content:'';width:10px;height:9px;background:currentColor;border-radius:5px 5px 5px 1px}
+#studentImageModal .notice-sms .notice-strip{background:#d5e6f2;color:#264c64}
+#studentImageModal .notice-scene pre.notice-message{box-sizing:border-box;margin:0;padding:16px 17px;width:100%;max-height:none;border:0;background:white;color:#203345;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.65;text-align:left}
+#studentImageModal .notice-time{font-weight:720;color:#174762;font-variant-numeric:tabular-nums}
+#studentImageModal .notice-inquiry{display:block;margin:0 15px 15px;padding:7px;border-radius:6px;background:#f1f4f6;color:#374c59;text-align:center;font-size:13px;font-weight:600}
+#studentImageModal .notice-status{padding:4px 10px;border-radius:12px;background:#eaf2f6;color:#31566c;font-size:13px;font-weight:650}
+#studentImageModal .notice-status[data-tone=sent]{background:#e1f3e9;color:#245b44}
+#studentImageModal .notice-status[data-tone=hold],#studentImageModal .notice-hold{background:#fff0d8;color:#75410d}
+#studentImageModal .notice-staff-notes{flex:1 1 100%;font-size:13px}
+#studentImageModal .notice-staff-notes summary,#studentImageModal .notice-versions summary{width:fit-content;padding:4px 0;cursor:pointer;font-weight:650;color:#365d61}
+#studentImageModal .notice-staff-note,#studentImageModal .notice-hold,#studentImageModal .notice-staff-notes p{margin:5px 0;border-radius:7px;padding:7px 10px;line-height:1.55;overflow-wrap:anywhere}
+#studentImageModal .notice-staff-note,#studentImageModal .notice-staff-notes p{background:#eaf4ef;color:#2b5749}
+#studentImageModal .notice-changes{display:grid;gap:6px;color:#294b61}
+#studentImageModal .notice-versions{margin:7px 0 12px}
+#studentImageModal .notice-versions summary{margin-bottom:6px}
+@media(max-width:560px){
+ #studentImageModal .notice-scene{padding:10px}
+ #studentImageModal .notice-bubble{width:100%;margin:0;max-width:100%}
+ #studentImageModal .notice-scene pre.notice-message{padding:12px 13px}
 }

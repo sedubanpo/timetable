@@ -2585,7 +2585,7 @@
 #studentImageModal .roster-versions h3{margin:0;padding:9px 12px;background:#eaf0f4;color:#33485b;font-size:14px}
 #studentImageModal .roster-versions section+section h3{background:#e2f1eb;color:#225342}
 #studentImageModal .roster-versions pre{padding:12px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.65}
-#studentImageModal[data-card-mode=image] #rosterComparison,#studentImageModal #rosterComparison[hidden],#studentImageModal #cardEditorSidebar:has(#cardAlimtalkPanel:not([hidden])) #rosterComparison,#studentImageModal #cardEditorSidebar:has(#rosterComparison:not([hidden])) #cardMessageReference{display:none}
+#studentImageModal[data-card-mode=image] #rosterComparison,#studentImageModal #rosterComparison[hidden],#studentImageModal #cardEditorSidebar:has(#cardAlimtalkPanel:not([hidden])) #rosterComparison{display:none}
 @media(max-width:560px){
  #studentImageModal[data-card-mode=message]:has(#cardAlimtalkPanel[data-bulk=true]:not([hidden])) #cardDeliveryWorkspace{grid-template-rows:minmax(0,1fr)}
 }
@@ -2595,13 +2595,41 @@
  #studentImageModal .roster-versions{gap:4px}
  #studentImageModal .roster-versions :is(h3,pre){padding:7px}
 }
+
+#studentImageModal .card-reference-body:has(.notice-scene){padding:0;border:0;background:none;white-space:normal}
+#studentImageModal .notice-scene{box-sizing:border-box;min-width:0;max-width:100%;padding:18px clamp(12px,2.3vw,26px) 22px;background:#e0ecf1;border:1px solid #d0e0e7;border-radius:15px;text-align:left;color:#203549}
+#studentImageModal .notice-scene+.notice-scene{margin-top:12px}
+#studentImageModal .notice-sender{display:flex;align-items:center;gap:9px;margin:0 0 8px;font-size:13px;font-weight:700;color:#314e61}
+#studentImageModal .notice-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:10px;background:#225778;color:white;font:700 16px/1 system-ui}
+#studentImageModal .notice-bubble{box-sizing:border-box;width:min(100%,43ch);margin-left:min(3%,18px);max-width:97%;border-radius:4px 15px 15px 15px;overflow:hidden;background:white;box-shadow:0 2px 6px #23475c14}
+#studentImageModal .notice-strip{display:flex;align-items:center;gap:7px;padding:9px 16px;background:#ffe466;color:#493900;font-size:13px;line-height:1.4;font-weight:750}
+#studentImageModal .notice-strip::before{content:'';width:10px;height:9px;background:currentColor;border-radius:5px 5px 5px 1px}
+#studentImageModal .notice-sms .notice-strip{background:#d5e6f2;color:#264c64}
+#studentImageModal .notice-scene pre.notice-message{box-sizing:border-box;margin:0;padding:16px 17px;width:100%;max-height:none;border:0;background:white;color:#203345;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.65;text-align:left}
+#studentImageModal .notice-time{font-weight:720;color:#174762;font-variant-numeric:tabular-nums}
+#studentImageModal .notice-inquiry{display:block;margin:0 15px 15px;padding:7px;border-radius:6px;background:#f1f4f6;color:#374c59;text-align:center;font-size:13px;font-weight:600}
+#studentImageModal .notice-status{padding:4px 10px;border-radius:12px;background:#eaf2f6;color:#31566c;font-size:13px;font-weight:650}
+#studentImageModal .notice-status[data-tone=sent]{background:#e1f3e9;color:#245b44}
+#studentImageModal .notice-status[data-tone=hold],#studentImageModal .notice-hold{background:#fff0d8;color:#75410d}
+#studentImageModal .notice-staff-notes{flex:1 1 100%;font-size:13px}
+#studentImageModal .notice-staff-notes summary,#studentImageModal .notice-versions summary{width:fit-content;padding:4px 0;cursor:pointer;font-weight:650;color:#365d61}
+#studentImageModal .notice-staff-note,#studentImageModal .notice-hold,#studentImageModal .notice-staff-notes p{margin:5px 0;border-radius:7px;padding:7px 10px;line-height:1.55;overflow-wrap:anywhere}
+#studentImageModal .notice-staff-note,#studentImageModal .notice-staff-notes p{background:#eaf4ef;color:#2b5749}
+#studentImageModal .notice-changes{display:grid;gap:6px;color:#294b61}
+#studentImageModal .notice-versions{margin:7px 0 12px}
+#studentImageModal .notice-versions summary{margin-bottom:6px}
+@media(max-width:560px){
+ #studentImageModal .notice-scene{padding:10px}
+ #studentImageModal .notice-bubble{width:100%;margin:0;max-width:100%}
+ #studentImageModal .notice-scene pre.notice-message{padding:12px 13px}
+}
 </style>
 <script>
 (function(root){
 'use strict';
 const el=(tag,s,cls)=>{const n=document.createElement(tag);if(s!==undefined)n.textContent=s;if(cls)n.className=cls;return n;};
 const button=(s,fn)=>{const b=el('button',s);b.type='button';b.onclick=fn;return b;};
-const body=(title,text)=>{const d=el('details');d.append(el('summary',title),el('pre',text));return d;};
+const body=(title,text,channel)=>{const d=el('details');d.append(el('summary',title),channel&&root.TimetableAlimtalkUI?root.TimetableAlimtalkUI.messagePreview(text,channel):el('pre',text));return d;};
 const audienceName=a=>a==='student'?'학생 본인':'학부모';
 function sourceProblemText(problem){
  if(!problem?.locations?.length)return '';
@@ -2614,7 +2642,7 @@ function sourceProblemText(problem){
 }
 const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
  PREVIEW_EXPIRED:'검토 시간이 지났거나 대상이 바뀌었습니다. 다시 검토하세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 허브 로그인과 시간표·데스크 접근 권한을 확인해 주세요.',
- RESULT_UNCERTAIN:'서버에서 이번 묶음의 결과를 확정하지 못했습니다.',TIMEOUT:'서버 응답이 늦어 이번 묶음의 결과를 확인하지 못했습니다.',NETWORK_UNAVAILABLE:'네트워크 연결이 끊겼습니다.',SOURCE_SHEET_UNCONFIRMED:'이 수업일의 발송용 시간표를 특정할 수 없습니다. 원본 시트 목록에서 날짜와 시트 이름을 확인해 주세요.',SOURCE_INCOMPLETE:'원본 시간표에 해석할 수 없는 수업이 있습니다.',RATE_LIMIT:'잠시 후 이력을 확인하고 다시 검토하세요.',
+ RESULT_UNCERTAIN:'서버에서 이번 묶음의 결과를 확정하지 못했습니다.',TIMEOUT:'서버 응답이 늦어 이번 묶음의 결과를 확인하지 못했습니다.',NETWORK_UNAVAILABLE:'네트워크 연결이 끊겼습니다.',SOURCE_TIMEOUT:'시간표를 읽는 데 평소보다 오래 걸립니다. 잠시 후 다시 확인해 주세요.',SOURCE_UNAVAILABLE:'시간표 서버에 연결할 수 없습니다. 잠시 후 다시 확인해 주세요.',SOURCE_SHEET_UNCONFIRMED:'이 수업일의 발송용 시간표를 특정할 수 없습니다. 원본 시트 목록에서 날짜와 시트 이름을 확인해 주세요.',SOURCE_INCOMPLETE:'원본 시간표에 해석할 수 없는 수업이 있습니다.',RATE_LIMIT:'잠시 후 이력을 확인하고 다시 검토하세요.',
  RECEIPT_FOUND:'기존 접수 기록이 확인되거나 상태가 바뀌었습니다. 발송 이력을 갱신해 주세요.',RECEIPT_REVIEW_REQUIRED:'접수 미확정 기록만 미접수 확인 처리할 수 있습니다.',RECEIPT_REVIEW_TOO_EARLY:'최초 요청 후 10분 동안은 접수 기록을 다시 확인해 주세요.',
  TEMPLATE_MISMATCH:'승인된 알림톡 양식을 확인할 수 없습니다.'}[e?.code]||'서버에서 확인하지 못했습니다. '+(e?.code||''));
 function readLessons(text){
@@ -2626,14 +2654,14 @@ function readLessons(text){
  for(const block of list.split(/\n\s*\n/)){
   const [heading,teacher,room,...extra]=block.trim().split('\n');
   const parts=/^(?:[①-⑳]|\d+\.)\s+(\S+)(.*?)\s+(\d\d:\d\d\s*[–~-]\s*\d\d:\d\d(?:\(자정\))?|10:00 또는 11:00 시작 · \d\d:\d\d 종료)$/.exec(heading);
-  if(!parts||!teacher||!room||extra.length)return null;
+  if(!parts||!teacher||!room||extra.length>1||extra.length&&!/^\d{2}:\d{2} 도착 가능$/.test(extra[0]))return null;
   const [instructor,...format]=teacher.split(' · ');
   lessons.push({subject:parts[1],status:parts[2].trim(),time:parts[3].replace(/(\d)\s*[~-]\s*(?=\d)/,'$1–'),
-   teacher:instructor,room,type:format.join(' · ').replace(/\s+\d+(?:시간|분).*$/,'')});
+   teacher:instructor,room,...(extra.length?{arrival:extra[0]}:{}),type:format.join(' · ').replace(/\s+\d+(?:시간|분).*$/,'')});
  }
  return lessons;
 }
-const lessonFields={subject:'과목',status:'수업 구분',time:'시간',teacher:'강사',room:'장소',type:'수업 방식'};
+const lessonFields={subject:'과목',status:'수업 구분',time:'시간',teacher:'강사',room:'장소',type:'수업 방식',arrival:'도착 메모'};
 function lessonChanges(previous,current){
  const old=readLessons(previous),next=readLessons(current);
  if(!old||!next)return null;
@@ -2653,6 +2681,28 @@ function lessonChanges(previous,current){
   }
  }
  return [...changes,...old.map(before=>({before})),...next.map(after=>({after}))];
+}
+function appendLessonChanges(group,previous,current){
+ const diff=lessonChanges(previous,current);
+ for(const {before,after} of diff||[]){
+  const lesson=after||before, row=el('div',undefined,'change-lesson');
+  const kind=before&&after?'edit':after?'add':'remove';
+  const label={edit:'변경',add:'추가',remove:'제외'}[kind];
+  const title=el('div',undefined,'change-title');
+  title.append(el('span',label,'change-tag '+kind),el('strong',lesson.subject+' '+lesson.status));
+  row.append(title);
+  if(kind==='edit'){
+   for(const [key,caption] of Object.entries(lessonFields)){
+    if(before[key]===after[key])continue;
+    const line=el('div',undefined,'change-field');
+    line.append(el('span',caption),el('del',before[key]||'미표기'),el('span','→'),el('strong',after[key]||'미표기'));
+    row.append(line);
+   }
+   if(before.time===after.time)row.append(el('small',lesson.time));
+  }else row.append(el('p',[lesson.time,lesson.teacher,lesson.room,lesson.type].filter(Boolean).join(' · ')));
+  group.append(row);
+ }
+ if(!diff?.length)group.append(el('p','수업 목록 외 문구 또는 이전 양식의 변경입니다. 두 본문을 확인하세요.'));
 }
 function renderChanges(host,p,who){
  const changes=p.changes||[];
@@ -2676,27 +2726,8 @@ function renderChanges(host,p,who){
    histories.get(r.previous).add(r.relation||who);
   }
   for(const [previous,relations] of histories){
-   const diff=lessonChanges(previous,student.current);
    group.append(el('div',[...relations].join(' · ')+' 수신본 기준','change-caption'));
-   for(const {before,after} of diff||[]){
-    const lesson=after||before, row=el('div',undefined,'change-lesson');
-    const kind=before&&after?'edit':after?'add':'remove';
-    const label={edit:'변경',add:'추가',remove:'제외'}[kind];
-    const title=el('div',undefined,'change-title');
-    title.append(el('span',label,'change-tag '+kind),el('strong',lesson.subject+' '+lesson.status));
-    row.append(title);
-    if(kind==='edit'){
-     for(const [key,caption] of Object.entries(lessonFields)){
-      if(before[key]===after[key])continue;
-      const line=el('div',undefined,'change-field');
-      line.append(el('span',caption),el('del',before[key]||'미표기'),el('span','→'),el('strong',after[key]||'미표기'));
-      row.append(line);
-     }
-     if(before.time===after.time)row.append(el('small',lesson.time));
-    }else row.append(el('p',[lesson.time,lesson.teacher,lesson.room,lesson.type].filter(Boolean).join(' · ')));
-    group.append(row);
-   }
-   if(!diff?.length)group.append(el('p','수업 목록 외 문구 또는 이전 양식의 변경입니다. 두 본문을 확인하세요.'));
+   appendLessonChanges(group,previous,student.current);
    group.append(body('이전에 받은 본문',previous||'이전 본문 기록 없음'));
   }
   group.append(body('현재 안내 본문',student.current));host.append(group);
@@ -2751,7 +2782,7 @@ function mount({host,api,context,refresh,onBack}){
     status.replaceChildren(note(row?.issue||'현재 발송 가능한 번호가 없습니다. 기존 발송 결과를 확인해 주세요.'));
     return;
    }
-   host.append(note(items.map(r=>r.relation+' · '+r.masked+(r.channel==='LMS'?' · 문자 전용':'')).join(' / ')),...[...new Set(items.map(item=>item.text))].map(text=>body('발송 본문',text)));
+   host.append(note(items.map(r=>r.relation+' · '+r.masked+(r.channel==='LMS'?' · 문자 전용':'')).join(' / ')),...[...new Set(items.map(item=>item.text))].map(text=>body('발송 본문',text,items.find(r=>r.text===text).channel||'ATA')));
    status.querySelector('p').textContent=who+' '+items.length+'건 발송 중…';
    attempted=true;
    const response=await api('batchSend',{date,audience,mode,previewId:p.previewId,confirmed:true,tickets:items.map(r=>r.ticket)});
@@ -2865,7 +2896,7 @@ function mount({host,api,context,refresh,onBack}){
     for(const item of items){const l=el('label'),i=el('input');i.type='checkbox';checks.push([i,item.ticket]);i.onchange=()=>{setChosen(item.ticket,i.checked);sync();};
      l.append(i,document.createTextNode(' '+item.relation+' · '+item.masked+(item.channel==='LMS'?' · 문자 전용':'')+(item.retry?' · 실패 건 재시도':'')));group.append(l);
     }
-    for(const text of new Set(items.map(item=>item.text))){const content=body('보낼 본문 보기',text);if(target)content.open=true;group.append(content);}
+    for(const text of new Set(items.map(item=>item.text))){const content=body('보낼 본문 보기',text,items.find(r=>r.text===text).channel||'ATA');if(target)content.open=true;group.append(content);}
     if(mode==='changed'&&target)group.append(body('이전에 받은 본문',items[0].previous||'이전 본문 기록 없음'));list.append(group);
    }
    const foot=el('div',undefined,'bulk-confirm-footer bulk-send-footer');
@@ -3073,7 +3104,7 @@ function mount({host,api,context,refresh,onBack}){
  }
  return {review,compare:target=>review('changed',target,true),quickSend,history,reset,errorText,isSending:()=>sending};
 }
-root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLessons};
+root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLessons,appendLessonChanges};
 })(globalThis);
 </script>
   <!-- ALIMTALK shared contract and UI: generated from assets, parity-tested -->
@@ -3465,6 +3496,26 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
 <script>(function(root){
   'use strict';
   const R=root.TimetableAlimtalk;
+  // Display the exact server text, including whitespace, as selectable text.
+  function messagePreview(text,channel='ATA'){
+    const node=(tag,cls,label)=>{
+      const el=document.createElement(tag);el.className=cls;
+      if(label!==undefined)el.textContent=label;
+      return el;
+    };
+    const sms=channel==='LMS',scene=node('div','notice-scene'+(sms?' notice-sms':''));
+    const sender=node('div','notice-sender','에스학원');
+    const avatar=node('span','notice-avatar','S');avatar.setAttribute('aria-hidden','true');
+    sender.prepend(avatar);
+    const bubble=node('div','notice-bubble'),strip=node('div','notice-strip',sms?'문자 메시지':'알림톡');
+    const body=node('pre','notice-message');body.setAttribute('aria-label',sms?'문자 전용 본문':'실제 치환 본문');
+    for(const piece of text.split(/(\d{2}:\d{2}\s*[–~]\s*\d{2}:\d{2}|\d{2}:\d{2} 도착 가능)/g)){
+      body.append(/^\d{2}:\d{2}/.test(piece)?node('b','notice-time',piece):document.createTextNode(piece));
+    }
+    bubble.append(strip,body);
+    if(!sms&&text.includes('수업 문의'))bubble.append(node('span','notice-inquiry','수업 문의'));
+    scene.append(sender,bubble);return scene;
+  }
   function mount({host,api,context,onMemoSaved,deadline=10000,previewDeadline=deadline}){
     let preview=null,selection=[],generation=0,busy=false,requestContext='';
     function current(g){if(g!==generation)return false;if(requestContext!==JSON.stringify(context())){reset();shell();host.append(el('p','학생·날짜·로그인 상태가 변경됐습니다. 다시 미리보기해 주세요.'));return false;}return true;}
@@ -3504,10 +3555,10 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
           label.append(check,document.createTextNode(' '+r.relation+' · '+r.masked+(r.channel==='LMS'?' · 문자 전용':'')));receivers.append(label);}
         if(!row.choices?.length)receivers.append(el('p','이 대상에게 보낼 수 있는 번호가 없습니다. 학생 원장의 연락처와 이 수업일의 수신자 설정을 확인해 주세요.'));
         section.append(receivers);
-        for(const warning of row.memoWarnings||[])section.append(el('p',warning));
+        for(const warning of row.memoWarnings||[]){const p=el('p',warning);p.className='notice-staff-note';section.append(p);}
         for(const r of row.reasons||[]){
           if(!row.choices?.length&&!row.memoReview&&r==='시간 메모 확인 필요')continue;
-          section.append(el('p','보류 · '+r));
+          const reason=el('p','보류 · '+r);reason.className='notice-hold';section.append(reason);
           if(r==='시간 메모 확인 필요')for(const detail of row.timeReviewDetails||[])section.append(el('p',detail));
         }
         if(row.memoReview){
@@ -3541,8 +3592,8 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
           section.append(memo);
         }
         for(const r of row.excluded||[])section.append(el('p','제외 · '+r.reason));
-        if(row.messageText){section.append(el('strong','문자 전용 본문'),el('pre',row.messageText));}
-        if(row.text&&(!row.messageText||row.recipients.some(r=>r.channel!=='LMS'))){const pre=el('pre',row.text);pre.setAttribute('aria-label','실제 치환 본문');section.append(pre);}
+        if(row.messageText){section.append(messagePreview(row.messageText,'LMS'));}
+        if(row.text&&(!row.messageText||row.recipients.some(r=>r.channel!=='LMS'))){section.append(messagePreview(row.text));}
         host.append(section);
       }
       const c=p.counts||{students:0,messages:0,numbers:0};host.append(el('p','학생 '+c.students+'명 · 메시지 '+c.messages+'건 · 수신번호 '+c.numbers+'개'));
@@ -3554,7 +3605,7 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
     async function load(){return run(async(g,renewDeadline)=>{const ctx=context();preview=null;shell();host.append(el('p','받는 번호와 수업 일정을 확인하고 있습니다…'));if(!ctx.studentId){selection=[];draw({date:ctx.date,rows:[{name:ctx.name,date:ctx.date,reasons:['현재 시간표는 이름 기반입니다. 원본 셀과 학생 ID를 확인한 매핑이 필요합니다.','서버·연락처 연결 전에는 발송할 수 없습니다.'],excluded:[],choices:[],recipients:[]} ]});return;}
       const initial=!selection.length||selection[0].studentId!==ctx.studentId;
       if(initial)selection=[{studentId:ctx.studentId,recipientIds:[]}];
-      const read=()=>api('preview',{date:ctx.date,targets:selection.map(t=>({...t,recipientIds:[...t.recipientIds]}))});
+      const read=()=>api('preview',{date:ctx.date,...(initial&&!selection[0].recipientIds.length?{selectOnlyRecipient:true}:{}),targets:selection.map(t=>({...t,recipientIds:[...t.recipientIds]}))});
       let p=await read();
       if(!current(g))return;
       const row=p.rows?.length===1?p.rows[0]:null;
@@ -3562,7 +3613,7 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
         const target=selection[0],only=row.choices?.length===1?row.choices[0]:null;
         let again=false;
         if(initial&&only&&(ctx.audience==='student'?only.id==='student':['mother','father'].includes(only.id))){
-          target.recipientIds=[only.id];again=true;
+          target.recipientIds=[only.id];again=!row.recipients?.some(r=>r.id===only.id);
         }
         if(again){renewDeadline();p=await read();if(!current(g))return;}
       }
@@ -3614,7 +3665,7 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
     }
     return {load,showResults,reset};
   }
-  root.TimetableAlimtalkUI={mount};
+  root.TimetableAlimtalkUI={mount,messagePreview};
 })(globalThis);
 </script>
 <script>
@@ -3838,7 +3889,7 @@ root.TimetableNoticeContactsUI={mount};
         <input id="studentImageSearch" type="search" placeholder="학생 이름 검색" aria-label="학생 이름 검색" oninput="filterStudentImageList()">
         <div id="batchRosterStatus" data-card-channel="message" role="status"></div><div class="card-state-filter"><button data-card-filter="all" onclick="setStudentCardFilter('all')">전체</button><button data-card-filter="wait" onclick="setStudentCardFilter('wait')">미발송</button><button data-card-filter="done" onclick="setStudentCardFilter('done')">완료</button></div><div id="studentImageList" class="student-list"></div></div>
         <div class="student-preview-panel"><div class="student-preview-panel-head"><div><div class="student-preview-panel-title">시간표 카드 미리보기</div><div class="student-preview-panel-sub">학부모님께 전달될 이미지입니다.</div><div id="rosterDetail" data-card-channel="message"></div></div></div>
-        <div class="card-workarea"><div id="studentImagePreview"></div><aside id="cardEditorSidebar"><section id="rosterComparison" aria-label="시간표 변경 전후" hidden></section><section data-card-channel="message" class="recipient-setup"><div class="recipient-actions"><button type="button" onclick="openCardAlimtalkReview()">학생·받는 번호 확인</button><button class="primary" type="button" onclick="openCardAlimtalk(false)">수신자 선택 · 본문 확인</button><button type="button" onclick="openCardAlimtalk(true)">발송 결과</button></div></section><section id="cardMessageReference" hidden><h3 class="card-reference-title">예상 발송 문구</h3><p class="card-reference-note">현재 시간표 기준입니다. 발송 전 최신 본문을 다시 확인합니다.</p><pre id="cardMessageReferenceBody" class="card-reference-body"></pre></section><label class="card-hide-note"><input id="studentImageHideNoteToggle" type="checkbox" checked onchange="toggleStudentCardHideNote()"> 비고 숨김</label><div id="cardNoteEditorSlot"></div><div id="studentCardDeliveryEditor"></div><div id="annexGuidePanel"></div><div id="cardAlimtalkPanel" class="alimtalk-panel" hidden></div></aside></div></div></div>
+        <div class="card-workarea"><div id="studentImagePreview"></div><aside id="cardEditorSidebar"><section id="rosterComparison" aria-label="시간표 변경 전후" hidden></section><section data-card-channel="message" class="recipient-setup"><div class="recipient-actions"><button type="button" onclick="openCardAlimtalkReview()">학생·받는 번호 확인</button><button class="primary" type="button" onclick="openCardAlimtalk(false)">수신자 선택 · 본문 확인</button><button type="button" onclick="openCardAlimtalk(true)">발송 결과</button></div></section><section id="cardMessageReference" hidden><h3 class="card-reference-title">발송 미리보기</h3><div id="cardMessageReferenceBody" class="card-reference-body"></div></section><label class="card-hide-note"><input id="studentImageHideNoteToggle" type="checkbox" checked onchange="toggleStudentCardHideNote()"> 비고 숨김</label><div id="cardNoteEditorSlot"></div><div id="studentCardDeliveryEditor"></div><div id="annexGuidePanel"></div><div id="cardAlimtalkPanel" class="alimtalk-panel" hidden></div></aside></div></div></div>
         <div class="card-actions"><button class="primary" data-card-channel="image" onclick="copyLiveStudentCard()">이미지 복사</button><button data-card-channel="image" onclick="downloadLiveStudentCard()">PNG 저장</button><button id="studentCardSentToggleBtn" data-card-channel="image" onclick="toggleSelectedStudentCardSent()">발송 상태 변경</button><button data-card-channel="image" onclick="nextUnsentStudentCard()">다음 미발송</button><details class="card-test-tools" data-card-channel="message"><summary>관리자 테스트</summary><button onclick="openCardAlimtalkTest()">가상 일정 테스트</button><button onclick="openCardAlimtalkRealTest()">실제 일정 관리자 테스트</button></details><button class="close-card" onclick="closeStudentImageModal()">닫기</button></div>
       </div></div>
     <div id="absenceNoticeModal">
@@ -9437,15 +9488,17 @@ root.TimetableNoticeContactsUI={mount};
         const names=[...new Set([...getNavigableSheetNames(),currentSheetName].filter(name=>name&&!TimetableAlimtalk.isBackupSheet(name)))];
         select.replaceChildren(...names.map(name=>new Option(name,name,false,name===currentSheetName)));
       }
+      var cardSheetChangeSequence=0;
       async function changeCardSheet(name){
         if(cardBulkUI?.isSending()||TimetableAlimtalk.isBackupSheet(name)||!getNavigableSheetNames().includes(name)){syncCardSheet();return;}
+        const request=++cardSheetChangeSequence;
         resetCardAlimtalk();rosterFilter='all';selectedStudentForImage='';studentImageRefreshPendingSelection='';
         document.getElementById('studentImageSearch').value='';
         const modal=document.getElementById('studentImageModal');
         const controls=modal.querySelectorAll('.batch-bar,.card-mode-tabs,#cardDeliveryWorkspace,.card-actions,#studentImageRefreshBtn');
         controls.forEach(node=>node.inert=true);
         try{await loadData(name,true,{preferServerCache:true});}
-        finally{if(currentSheetName===name){controls.forEach(node=>node.inert=false);syncCardSheet();}}
+        finally{if(request===cardSheetChangeSequence){controls.forEach(node=>node.inert=false);syncCardSheet();}}
       }
       function openStudentImageModal() {
         if(TimetableAlimtalk.isBackupSheet(currentSheetName)){
@@ -9473,6 +9526,7 @@ root.TimetableNoticeContactsUI={mount};
       var studentCardMode='image';
       var cardAudience='guardian';
       function setCardAudience(audience){
+        if(cardAudience===audience)return;
         var panel=document.getElementById('cardAlimtalkPanel');
         var reviewMode=!panel.hidden && panel.dataset.bulk==='true' && panel.dataset.bulkMode;
         resetCardAlimtalk();
@@ -9521,19 +9575,11 @@ root.TimetableNoticeContactsUI={mount};
           return;
         }
         var matching=cardRosterScope===rosterKey()?(cardRosterRows||[]).filter(r=>r.name===selectedStudentForImage):[];
-        if(matching.length===1&&matching[0].policyPreview){out.textContent=matching[0].policyPreview;return;}
-        var rows=buildStudentCardViewModel(selectedStudentForImage).timelineRows.filter(function(r){return !r.isBreak;}),clock=function(h){return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');};
-        if(!rows.length){out.textContent='안내할 수업이 없습니다. 선택 날짜와 취소·결석 상태를 확인하세요.';return;}
-        var list=rows.map(function(row,index){
-          var title=row.title.match(/^(.*)\((.*)T\)$/), room=getStudentCardRoomMeta(row.room);
-          return TimetableAlimtalk.formatLesson({
-            subject:title?title[1]:row.title, teacher:title?title[2]:'',
-            start:Math.round(row.start*60), end:Math.round(row.end*60),
-            status:row.status, todayOnly:row.todayOnly, type:row.classType||'유형 확인 필요', building:room.building||'관 확인 필요', room:room.room||'강의실 확인 필요'
-          },index,attendanceDateKey(currentSheetName));
-        }).join('\n\n');
-        var vars={'학생명':selectedStudentForImage,'수업일':attendanceDateKey(currentSheetName),'등원시각':clock(rows[0].start),'수업목록':list};
-        out.textContent=TimetableAlimtalk.content.replace(/#\{([^}]+)\}/g,function(_,k){return vars[k]||'확인 필요';});
+        const row=matching.length===1?matching[0]:null;
+        if(!row?.policyPreview){out.textContent=row?.issue||'수신자 선택 · 본문 확인에서 최신 발송 문구를 확인해 주세요.';return;}
+        out.replaceChildren();
+        if(!row.smsOnly)out.append(TimetableAlimtalkUI.messagePreview(row.policyPreview));
+        if(row.smsPreview)out.append(TimetableAlimtalkUI.messagePreview(row.smsPreview,'LMS'));
       }
 // Page adapter for the date-wide list. A roster read is independent of the highlighted student.
 var cardBulkUI=null,cardRosterRows=null,cardRosterScope='',cardRosterError='',cardRosterRead=0;
@@ -9589,7 +9635,13 @@ async function reloadCardRoster(options={}){
  if(entry?.rows&&Date.now()-entry.at>=60000){cardRosterCache.delete(key);entry=null;}
  if(!entry){
   entry={};cardRosterCache.set(key,entry);
-  entry.promise=cardAlimtalkApi('batchRoster',{date:ctx.date,audience:ctx.audience},true).then(r=>{
+  const read=()=>cardAlimtalkApi('batchRoster',{date:ctx.date,audience:ctx.audience},true);
+  entry.promise=read().catch(error=>{
+   if(!['SOURCE_TIMEOUT','SOURCE_UNAVAILABLE','NETWORK_UNAVAILABLE','TIMEOUT'].includes(error.code)||
+      key!==rosterKey()||cardRosterCache.get(key)!==entry||!isStudentImageModalOpen()||studentCardMode!=='message')throw error;
+   entry.retrying=true;filterStudentImageList({background:true});
+   return read();
+  }).then(r=>{
    if(!Array.isArray(r.rows))throw Object.assign(Error(),{code:'INVALID_RESPONSE'});
    if(cardRosterCache.get(key)===entry){entry.rows=r.rows;entry.sourceProblem=r.sourceProblem;entry.at=Date.now();delete entry.promise;}
    return r.rows;
@@ -9602,7 +9654,7 @@ async function reloadCardRoster(options={}){
   const rows=await entry.promise;
   if(seq!==cardRosterRead||key!==rosterKey()||!isStudentImageModalOpen()||studentCardMode!=='message')return;
   cardRosterRows=rows;
- }catch(e){if(seq!==cardRosterRead||key!==rosterKey())return;if(e.code==='SOURCE_INCOMPLETE'){cardRosterRows=null;cardRosterSourceBlocked=!!e.sourceProblem;}cardRosterError=TimetableBatchUI.errorText(e);}
+ }catch(e){if(seq!==cardRosterRead||key!==rosterKey())return;cardRosterRows=null;if(e.code==='SOURCE_INCOMPLETE'){cardRosterSourceBlocked=!!e.sourceProblem;}cardRosterError=TimetableBatchUI.errorText(e);}
  if(isStudentImageModalOpen()&&studentCardMode==='message')filterStudentImageList({background:true});
 }
 function cardRosterGroup(row){
@@ -9679,6 +9731,7 @@ function rosterComparisonType(previous,current,excluded){
   if(old.subject!==next.subject||old.type!==next.type||old.status!==next.status)changes.add('lessons');
   if(old.room!==next.room)changes.add('room');
   if(old.teacher!==next.teacher)changes.add('teacher');
+  if(old.arrival!==next.arrival)changes.add('time');
   if(old.time!==next.time&&(!reordered||slotsChanged))changes.add('time');
  }
  if(!changes.size&&previous.match(/^▶ 등원 시각: .+$/m)?.[0]!==current.match(/^▶ 등원 시각: .+$/m)?.[0])changes.add('time');
@@ -9729,7 +9782,12 @@ function renderRosterComparison(row){
    });
    pane.append(el('h3',heading),pre);grid.append(pane);
   }
-  host.append(grid);
+  const summary=el('div','');summary.className='notice-changes';
+  summary.append(el('strong',[...relations].join(' · ')+' 수신본과 달라진 내용'));
+  TimetableBatchUI.appendLessonChanges(summary,before,current);
+  const versions=el('details','');versions.className='notice-versions';
+  versions.append(el('summary','변경 전후 자세히 보기'),grid);
+  host.append(summary,versions);
  }
 }
 function drawAlimtalkRoster(list,keyword,options={}){
@@ -9758,8 +9816,15 @@ function drawAlimtalkRoster(list,keyword,options={}){
   renderRosterComparison(entry?.row);
   detail.replaceChildren();
   if(entry){
-   const caption=make('span',entry.row?.repair?'학생 연결 정정':entry.caption);
-   detail.append(caption,...entry.controls);
+   const caption=make('span',entry.row?.repair?'학생 연결 정정':entry.summary);
+   caption.className='notice-status';caption.dataset.tone=entry.row?.issue?'hold':entry.row?.state||'';
+   const notes=[...(entry.row?.timeReviewDetails||[]),...(entry.row?.memoWarnings||[])];
+   if(notes.length){
+    const block=make('details');block.className='notice-staff-notes';block.open=!!entry.row.issue;
+    block.append(make('summary',entry.row.issue?'확인할 메모':'참고 메모'));
+    notes.forEach(note=>block.append(make('p',note)));detail.append(block);
+   }
+   detail.prepend(caption,...entry.controls);
    if(entry.row?.issue==='시간 메모 확인 필요'&&entry.row.studentId&&document.getElementById('cardAlimtalkPanel')?.hidden){
     openCardAlimtalk(false);
    }
@@ -9774,7 +9839,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
  if(loading){const spinner=make('span');spinner.className='batch-orbit';spinner.setAttribute('aria-hidden','true');msg.append(spinner);}
 
  if(!ready){
-  const notice=make('span',cardRosterError||((cardAudience==='student'?'학생':'학부모')+' 발송 기록 확인 중…'));notice.style.whiteSpace='pre-line';msg.append(notice);
+  const notice=make('span',cardRosterError||(cardRosterCache.get(rosterKey())?.retrying?'시간표 서버 응답이 늦어 한 번 더 확인하고 있습니다.':'')||((cardAudience==='student'?'학생':'학부모')+' 발송 기록 확인 중…'));notice.style.whiteSpace='pre-line';msg.append(notice);
   if(cardRosterError){const retry=make('button','다시 확인');retry.type='button';retry.onclick=()=>reloadCardRoster();msg.append(retry);}
  }else{
   const eligible=cardRosterRows.filter(r=>!r.issue&&r.state==='unsent').length;
@@ -9821,7 +9886,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
    };
    panel.append(confirm,status);controls.push(panel);
   }
-  details.set(name,{caption,controls,row});
+  details.set(name,{summary:sub||groups[group][0],controls,row});
   b.onclick=()=>{if(!studentImageScheduleMap[name]&&row?.state!=='changed'){openCardBulk('history');return;}
    selectStudentImageItem(name,{skipListRender:true});refreshStudentImageListSelectionState();showDetail(name);};
   const tile=make('div');tile.className='roster-student-card';tile.append(b);

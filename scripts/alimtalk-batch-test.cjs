@@ -345,3 +345,15 @@ test('roster draft and bulk preview show the same lesson and optional arrival',a
  assert.match(roster.rows[0].policyPreview,/17:00 도착 가능/);
  assert.equal(x.f.sent.length,0);
 });
+
+test('ordinary roster shows the exact dispatch body without a per-student memo lookup; empty batches skip provider verification',async()=>{
+ const x=setup(2);
+ let lookups=0;
+ x.f.deps.store.memoReview=async()=>{lookups++;};
+ const roster=await x.b.batchRoster('',x.base),preview=await x.preview();
+ for(const row of roster.rows)assert.equal(row.policyPreview,preview.items.find(i=>i.studentId===row.studentId).text);
+ assert.equal(lookups,0);
+ x.f.deps.provider.getTemplate=async()=>{throw Error('unexpected provider request');};
+ assert.equal((await x.preview({mode:'changed'})).items.length,0);
+ assert.equal(x.f.sent.length,0);
+});

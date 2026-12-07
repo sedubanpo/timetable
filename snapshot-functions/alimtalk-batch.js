@@ -69,8 +69,8 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
      const day=await withStudentDirectory({loadMappedDay:async()=>mapped,resolveStudent:getStudent,
       readClearance:(actor,sid,d)=>reviewStore.clearance(actor.academyId,d,sid),readNoticeContacts:reviewStore.noticeContacts?((actor,sid,d)=>reviewStore.noticeContacts(actor.academyId,d,sid)):undefined,now,audience})(a,date,[id]);
      verified=day.students[0];
-     const savedMemo=await store.memoReview?.(a.academyId,date,id);
-     if(savedMemo?.scheduleKey===memoScheduleKey(a.academyId,date,{id,lessons:entries.map(e=>e.lesson)},c)){
+     const savedMemo=c.reasons.includes('시간 메모 확인 필요')&&await store.memoReview?.(a.academyId,date,id);
+     if(savedMemo&&savedMemo.scheduleKey===memoScheduleKey(a.academyId,date,{id,lessons:entries.map(e=>e.lesson)},c)){
       c.reasons=c.reasons.filter(r=>r!=='시간 메모 확인 필요');
      }
      if(verified.holdReasons?.length)issue=reason(verified.holdReasons[0]);
@@ -119,7 +119,9 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
    }
    const absentSubjects=state==='changed'?[...new Set(entries.filter(e=>['결석','결석예고','당일취소','당취'].includes(rules.exclusion(e.lesson))).map(e=>e.lesson.subject).filter(Boolean))]:[];
    const repair=src.rowRepairs?.[name];
-   return {id,name,state,issue,...(c.memoWarnings?{memoWarnings:c.memoWarnings}:{}),...(issue.includes('시간 메모 확인 필요')&&c.timeReviewDetails?{timeReviewDetails:c.timeReviewDetails}:{}),...(repair?.studentId===id?{repair:{token:repair.token,rows:repair.rows.map(({slot,previous,current})=>({slot,previous,current}))}}:{}),excludedOnly,absentSubjects,stoppedWithoutLessons:student?.registrationInactive===true&&!entries.length,text:c.text,policyPreview:!src.linkIssues?.[name]&&(student?.timetableSaturdayArrivalChoice===true||entries.some(e=>e.lesson.timeNoteText)),comparisons,items,failed:items.some(t=>t.lastState==='FAILED'),past};
+   return {id,name,state,issue,...(c.memoWarnings?{memoWarnings:c.memoWarnings}:{}),...(issue.includes('시간 메모 확인 필요')&&c.timeReviewDetails?{timeReviewDetails:c.timeReviewDetails}:{}),...(repair?.studentId===id?{repair:{token:repair.token,rows:repair.rows.map(({slot,previous,current})=>({slot,previous,current}))}}:{}),excludedOnly,absentSubjects,stoppedWithoutLessons:student?.registrationInactive===true&&!entries.length,text:c.text,policyPreview:entries.length>0&&!src.linkIssues?.[name]&&c.lessons.length>0,
+    smsPreview:verified?.recipients.some(r=>r.channel==='LMS')&&c.lessons.length?require('./alimtalk-fallback').fallbackText(c.variables):null,
+    smsOnly:!!verified?.recipients.length&&verified.recipients.every(r=>r.channel==='LMS'),comparisons,items,failed:items.some(t=>t.lastState==='FAILED'),past};
   });
   if(!only){
    const seen=new Set(rows.map(r=>r.name));
@@ -142,7 +144,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
  }
  const summary=r=>({studentId:r.id,name:r.name,state:r.state,issue:r.issue,...(r.memoWarnings?{memoWarnings:r.memoWarnings}:{}),...(r.timeReviewDetails?{timeReviewDetails:r.timeReviewDetails}:{}),...(r.repair?{repair:r.repair}:{}),
   ...(r.state==='unsent'&&!r.issue?{waitReason:waitReason(r)}:{}),
-  ...(r.policyPreview?{policyPreview:r.text}:{}),
+  ...(r.policyPreview?{policyPreview:r.text,...(r.smsPreview?{smsPreview:r.smsPreview,smsOnly:r.smsOnly}:{})}:{}),
   ...(r.state==='changed'?{current:r.text,comparisons:r.comparisons,...(r.absentSubjects?.length?{absentSubjects:r.absentSubjects}:{}),...(r.stoppedWithoutLessons?{stoppedWithoutLessons:true}:{})}:{}),failed:!!r.failed,trackingMissing:(r.past||[]).some(x=>outstanding.has(x.state)&&(!x.messageId||!x.groupId))});
  async function roster(session,input){
   const a=await reviewer(session);validate(input);await store.rate(a.uid,'batchRoster',now(),30);
@@ -158,7 +160,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
    name:r.name,studentId:r.id,current:r.text,issue:r.issue,comparisons:r.comparisons
   })):[];
   const tickets=rows.flatMap(r=>r.items.filter(x=>x.state===mode));
-  if((!tickets.length||tickets.some(x=>x.recipient.channel!=='LMS'))&&(mode==='unsent'||a.canSendTimetable)&&!rules.verifyTemplate(await provider.getTemplate(rules.templateId)))fail('TEMPLATE_MISMATCH');
+  if(tickets.some(x=>x.recipient.channel!=='LMS')&&(mode==='unsent'||a.canSendTimetable)&&!rules.verifyTemplate(await provider.getTemplate(rules.templateId)))fail('TEMPLATE_MISMATCH');
   const access=await reviewer(session);
   if(!access.canSendTimetable||!a.canSendTimetable){
    const eligibleStudents=mode==='unsent'?rows.flatMap(r=>{

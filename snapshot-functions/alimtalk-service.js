@@ -60,13 +60,19 @@ function createService({authorize,loadDay,store,provider,now=Date.now,deadline=8
       const matches=day.students.filter(s=>s.id===target.studentId);
       if(matches.length!==1){rows.push({studentId:target.studentId,reasons:['학생 ID 연결 불명확'],excluded:[],recipients:[]});continue;}
       const s=matches[0],c=rules.compose(s,input.date,s.lessons),recipients=[];
+      const only=s.recipients?.length===1?s.recipients[0]:null;
+      let recipientIds=target.recipientIds||[];
+      if(input.selectOnlyRecipient===true&&input.targets.length===1&&!recipientIds.length&&only?.verified&&
+         (kind==='daily-lessons'&&['mother','father'].includes(only.id)||kind==='student-daily-lessons'&&only.id==='student')){
+        recipientIds=[only.id];
+      }
       for(const reason of s.holdReasons||[]){
         c.reasons.push(reason==='CONTACT_CLEARANCE_REQUIRED'?'받는 번호·연락 가능 여부 확인 필요':'학생 원장·대표 ID·연락처 연결 재확인 필요');
       }
       if(selectedFor(s,target).some(r=>r.channel!=='LMS')&&!templateVerified)c.reasons.push('템플릿 승인·본문·변수 재확인 필요');
       if(!(s.recipients||[]).length && !(s.holdReasons||[]).length)c.reasons.push(s.recipientIssue||'이 발송 대상의 확인된 번호 없음');
-      else if(!Array.isArray(target.recipientIds)||!target.recipientIds.length)c.reasons.push('수신자를 직접 선택해 주세요');
-      for(const id of new Set(target.recipientIds||[])){
+      else if(!recipientIds.length)c.reasons.push('수신자를 직접 선택해 주세요');
+      for(const id of new Set(recipientIds)){
         const candidates=(s.recipients||[]).filter(r=>r.id===id);
         const r=candidates[0];
         if(candidates.length!==1||!r.relation||r.verified!==true||!/^010\d{8}$/.test(r.phone||'')){c.reasons.push('수신자 관계·번호 연결 확인 필요');continue;}
