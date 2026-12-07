@@ -119,7 +119,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
    }
    const absentSubjects=state==='changed'?[...new Set(entries.filter(e=>['결석','결석예고','당일취소','당취'].includes(rules.exclusion(e.lesson))).map(e=>e.lesson.subject).filter(Boolean))]:[];
    const repair=src.rowRepairs?.[name];
-   return {id,name,state,issue,...(c.memoWarnings?{memoWarnings:c.memoWarnings}:{}),...(issue.includes('시간 메모 확인 필요')&&c.timeReviewDetails?{timeReviewDetails:c.timeReviewDetails}:{}),...(repair?.studentId===id?{repair:{token:repair.token,rows:repair.rows.map(({slot,previous,current})=>({slot,previous,current}))}}:{}),excludedOnly,absentSubjects,stoppedWithoutLessons:student?.registrationInactive===true&&!entries.length,text:c.text,policyPreview:student?.timetableSaturdayArrivalChoice===true&&!src.linkIssues?.[name],comparisons,items,failed:items.some(t=>t.lastState==='FAILED'),past};
+   return {id,name,state,issue,...(c.memoWarnings?{memoWarnings:c.memoWarnings}:{}),...(issue.includes('시간 메모 확인 필요')&&c.timeReviewDetails?{timeReviewDetails:c.timeReviewDetails}:{}),...(repair?.studentId===id?{repair:{token:repair.token,rows:repair.rows.map(({slot,previous,current})=>({slot,previous,current}))}}:{}),excludedOnly,absentSubjects,stoppedWithoutLessons:student?.registrationInactive===true&&!entries.length,text:c.text,policyPreview:!src.linkIssues?.[name]&&(student?.timetableSaturdayArrivalChoice===true||entries.some(e=>e.lesson.timeNoteText)),comparisons,items,failed:items.some(t=>t.lastState==='FAILED'),past};
   });
   if(!only){
    const seen=new Set(rows.map(r=>r.name));

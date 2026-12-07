@@ -115,7 +115,7 @@
         if(r.changed){preview=null;shell();host.append(el('p','미리보기 이후 일정 또는 수신자 정보가 변경됐습니다. 다시 미리보기해 주세요.'));changes(r.previous?.rows,r.current?.rows);host.append(button('최신 미리보기',()=>load()));return;}
         if(r.requiresChangeConfirmation){shell();host.append(el('p','이전에 안내한 일정과 다릅니다. 변경 내용을 확인하세요.'));changes(r.changes.map(x=>({text:x.previous})),r.changes.map(x=>({text:x.current})));host.append(button('변경 내용 확인 후 재안내',()=>confirmSend(true)));return;}
         preview=null;renderResults(r.results);
-      }));box.append(commit,button('취소',()=>box.remove()));host.querySelector('.alimtalk-confirm')?.remove();host.append(box);commit.focus();
+      },p.testMode?deadline:previewDeadline));box.append(commit,button('취소',()=>box.remove()));host.querySelector('.alimtalk-confirm')?.remove();host.append(box);commit.focus();
     }
     function changes(before=[],after=[]){host.append(el('h4','이전 안내'));before.forEach(x=>host.append(el('pre',x.text||'')));host.append(el('h4','현재 안내'));after.forEach(x=>host.append(el('pre',x.text||'')));}
     function renderResults(rows){shell();host.append(el('h4','발송 결과'));if(!rows.length)host.append(el('p','알림톡 이력이 없습니다. 수동 전달 기록과는 별도입니다.'));
