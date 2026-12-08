@@ -79,18 +79,21 @@ function createNoticeReader(sourceUrl,request,now,readGrid,db){
    noticeCatalog={url:sourceUrl,names:payload.sheets,at:now()};
    return payload.sheets;
   }
-  if(expectedSnapshot){
+  const live=expectedSnapshot ? expectedSnapshot.source==='live' : preparation?.source==='live';
+  if(expectedSnapshot && live)sheetHint=expectedSnapshot.sheet;
+  if(expectedSnapshot && !live){
    if(!expectedSnapshot.sheet || !expectedSnapshot.version)fail('PREVIEW_EXPIRED');
    const saved=await savedPreparationGrid(db,date,expectedSnapshot.sheet,expectedSnapshot.version,now(),sourceUrl);
    if(!saved || saved.snapshotDiffers)fail('SNAPSHOT_OUTDATED');
    return saved;
   }
-  if(preparation && db){
+  if(preparation && db && !live){
    let saved;
    try{
     saved=await savedPreparationGrid(db,date,sheetHint,preparation.version,now(),sourceUrl);
    }catch(error){console.warn('noticeSnapshotFallback',{code:String(error.code||'STORAGE').slice(0,40)});}
    if(saved)return saved;
+   if(preparation.source==='snapshot')fail('SNAPSHOT_REQUIRED');
   }
   let sheet;
   try{
@@ -112,6 +115,10 @@ function createNoticeReader(sourceUrl,request,now,readGrid,db){
    noticeCatalog={url:sourceUrl,names,at:now()};
    const current=selectSourceSheet(names,date,now());
    if(current===sheet){
+    if(live){
+     if(expectedSnapshot && (sheet!==expectedSnapshot.sheet || snapshot.data.version!==expectedSnapshot.version))fail('LIVE_CHANGED');
+     return {...snapshot,noticeLive:true};
+    }
     if(!preparation?.forDelivery)return snapshot;
     // First notice for a day with no usable saved grid. Only persist the server export.
     const {sourceSheets,...grid}=snapshot;
@@ -179,13 +186,14 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   if(actor.academyId!=='banpo'||!rules.validDate(date))fail('FORBIDDEN');
   const read=()=>readNotice(date,signal,options.sheetHint,options.preparation,options.expectedSnapshot);
   const [snapshot,assignments]=await Promise.all([options.roster
-   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version,!!options.preparation?.forDelivery]),read)
+   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version,options.preparation?.source,!!options.preparation?.forDelivery]),read)
    :read(),rs.dayAssignments(actor.academyId,date)]);
   const parsed=parseSnapshot(snapshot,now(),assignments);
   if(snapshot.noticeSnapshotAt){
    parsed.snapshotAt=snapshot.noticeSnapshotAt;
    parsed.snapshotRef={sheet:snapshot.sheet,version:snapshot.data.version};
   }
+  if(snapshot.noticeLive)parsed.snapshotRef={sheet:snapshot.sheet,version:snapshot.data.version,source:'live'};
   if(snapshot.snapshotDiffers)parsed.snapshotDiffers=true;
   return linkSource(actor,parsed,audience);
  };

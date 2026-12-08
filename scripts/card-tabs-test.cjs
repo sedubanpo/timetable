@@ -74,6 +74,9 @@ for(const file of ['Index.html','docs/index.html']){
   const task=window.changeCardSheet(next);
   assert.doesNotMatch(reference.textContent,/이전 날짜 본문/);assert.equal(reads,1);
   assert.equal(evaluate('Object.keys(studentImageScheduleMap).length'),0);
+  const progress=document.getElementById('noticeSheetProgress'),workspace=document.getElementById('cardDeliveryWorkspace');
+  assert(!progress.hidden);assert.match(progress.textContent,/12\/9.*스냅샷/);assert(workspace.inert);
+  await new Promise(r=>setImmediate(r));assert(progress.hidden);assert.equal(workspace.inert,false);
   finish();await task;assert.equal(evaluate('cardSheetLoading'),'');
  });
 }

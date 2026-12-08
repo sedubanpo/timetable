@@ -264,3 +264,72 @@
  #studentImageModal .notice-bubble{width:100%;margin:0;max-width:100%}
  #studentImageModal .notice-scene pre.notice-message{padding:12px 13px}
 }
+
+/* The dispatch workspace keeps roster navigation and message review in separate panes. */
+#studentImageModal .notice-source{display:inline-flex;align-items:center;gap:2px;margin-left:auto;padding:3px;background:#edf0f8;border-radius:9px}
+#studentImageModal .notice-source button{min-height:32px;border:0;background:transparent;border-radius:7px;padding:5px 11px;color:#59637d;font-size:13px;font-weight:650}
+#studentImageModal .notice-source button[aria-pressed=true]{background:#293f78;color:white}
+#studentImageModal[data-card-mode=message] #cardSheetDate{margin-left:0}
+#noticeSheetProgress{display:flex;align-items:center;gap:12px;padding:14px 18px;margin-bottom:8px;background:#edf1fb;border-radius:8px;color:#263e72;font-weight:650}
+#studentImageModal .batch-orbit{flex-shrink:0}
+#studentImageModal #cardBatchPicker:empty{display:none}
+#studentImageModal[data-card-mode=message] .student-list-panel,#studentImageModal[data-card-mode=message] #studentImageList{background:#f6f7fb}
+#studentImageModal[data-card-mode=message] .roster-unsent{--paper:#fff;--ink:#314264}
+#studentImageModal .roster-unsent .roster-tiles{flex-direction:column}
+#studentImageModal .roster-hall{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
+#studentImageModal .roster-hall h4{width:100%;font-size:12px;line-height:1.4;font-weight:700;color:#596782;margin:9px 0 2px}
+#studentImageModal .hall-students{display:flex;flex-wrap:wrap;gap:5px}
+#studentImageModal[data-card-mode=message] .roster-hall .recipient-student{border-color:#d9dfec;min-height:32px}
+#studentImageModal .roster-hall .recipient-student:hover{border-color:#9aabc9}
+#studentImageModal #batchRosterStatus:empty{display:none}
+#studentImageModal .student-list-panel:has(#cardBatchPicker:not(:empty)){display:flex;flex-direction:column;align-items:stretch;overflow:auto}
+#studentImageModal .student-list-panel:has(#cardBatchPicker:not(:empty))>:not(#cardBatchPicker):not(#batchRosterStatus){display:none}
+#studentImageModal #cardBatchPicker .batch-student-picker{padding:0;background:transparent;border:0;display:grid;gap:8px}
+#studentImageModal .batch-student-names{display:grid;grid-template-columns:1fr;gap:5px;max-height:none}
+#studentImageModal .batch-student-names .roster-hall:not(:has(label:not([hidden]))){display:none}
+#studentImageModal #cardBatchPicker h4,#studentImageModal .batch-preview-head h4{margin:0}
+#studentImageModal #cardBatchPicker .roster-hall h4{margin:6px 0 2px}
+#studentImageModal #cardBatchPicker .roster-hall h4 label{min-height:24px;padding:0;border:0;background:transparent;color:#475979;font:inherit}
+#studentImageModal #cardBatchPicker .batch-student-names label{min-height:32px;background:white}
+#studentImageModal #cardBatchPicker .batch-student-names label:has(input:checked){background:#e7edfb;border-color:#9cadcf;color:#233d73}
+#studentImageModal .batch-preview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+#studentImageModal .batch-preview-head select{min-height:34px;padding:3px 10px;font:inherit;border:1px solid #c5cfe0;border-radius:7px;color:#283d64;background:white}
+#studentImageModal .batch-notice-preview .bulk-review-row{border:0;padding:0}
+#studentImageModal .batch-notice-preview .bulk-review-row label{display:inline-flex;align-items:center;margin:0 8px 9px 0}
+#studentImageModal .batch-review-tools{font-size:13px;color:#506079;margin:10px 0}
+#studentImageModal .bulk-guidance:empty,#studentImageModal .student-preview-panel-sub:empty{display:none}
+@media(min-width:721px){#studentImageModal[data-card-mode=message] #cardDeliveryWorkspace{grid-template-columns:minmax(250px,.85fr) minmax(0,1.5fr)}}
+@media(max-width:720px){
+ #studentImageModal .notice-source{margin-left:0}
+ #studentImageModal[data-card-mode=message]:has(#cardBatchPicker:not(:empty)) #cardDeliveryWorkspace{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(110px,40%) minmax(0,1fr)}
+ #studentImageModal[data-card-mode=message] #cardDeliveryWorkspace .student-list-panel:has(#cardBatchPicker:not(:empty)){display:flex;min-height:0}
+ #studentImageModal[data-card-mode=message]:has(#cardBatchPicker:not(:empty)) .student-preview-panel{min-height:0}
+}
+@media(prefers-reduced-motion:reduce){#studentImageModal .batch-orbit{animation:none}}
+#studentImageModal .student-list-panel .roster-filters{grid-column:1/-1;grid-row:2;gap:4px}
+#studentImageModal[data-card-mode=message] #batchRosterStatus{grid-row:3}
+#studentImageModal[data-card-mode=message] #studentImageList{grid-row:4}
+#studentImageModal[data-card-mode=image] .student-list-panel .roster-filters{display:none}
+#studentImageModal[data-card-mode=message] .student-list-panel{grid-template-rows:auto auto auto minmax(0,1fr)}
+#studentImageModal .student-list-panel .roster-filters button,#studentImageModal .batch-student-picker .history-filters button{min-height:30px;padding:4px 9px;border:0;border-radius:6px;background:transparent;color:#5a667f;font-size:13px;cursor:pointer}
+#studentImageModal .student-list-panel .roster-filters button[aria-pressed=true],#studentImageModal .batch-student-picker .history-filters button[aria-pressed=true]{color:#263e73;background:#e1e7f4;box-shadow:none;font-weight:700}
+#studentImageModal .batch-bar .batch-actions{margin-left:auto}
+#studentImageModal .student-preview-panel-head{justify-content:space-between;align-items:center}
+#studentImageModal #noticeBackToRoster{font:inherit;font-size:13px;background:white;color:#334c79;border:1px solid #cbd4e3;border-radius:7px;padding:5px 10px;cursor:pointer}
+#studentImageModal:not(:has(#cardAlimtalkPanel[data-bulk=true]:not([hidden]))) #noticeBackToRoster{display:none}
+#studentImageModal .bulk-send-footer .bulk-selection{flex:auto;width:auto}
+#studentImageModal .bulk-send-footer .send-action{margin-left:auto}
+@media(max-width:720px){
+ #studentImageModal[data-card-mode=message]:has(#cardAlimtalkPanel[data-bulk=true]:not([hidden])) #cardDeliveryWorkspace:has(#cardBatchPicker:not(:empty)){
+  grid-template-rows:minmax(100px,42%) minmax(0,1fr);
+ }
+ #studentImageModal .student-img-box{box-sizing:border-box;min-width:0;max-width:100vw}
+ #studentImageModal .card-modal-head{row-gap:6px}
+ #studentImageModal .batch-bar .batch-actions{margin-left:0}
+}
+#studentImageModal #cardBatchPicker .history-filters{margin:0}
+#studentImageModal #cardBatchPicker input[type=search]{margin:0}
+#studentImageModal #cardBatchPicker .batch-student-picker{grid-template-columns:minmax(0,1fr) auto}
+#studentImageModal #cardBatchPicker .batch-student-picker>h4{align-self:center}
+#studentImageModal #cardBatchPicker .batch-student-picker>.bulk-pick{min-height:30px;font-size:13px}
+#studentImageModal #cardBatchPicker .batch-student-picker>:nth-child(n+3){grid-column:1/-1}

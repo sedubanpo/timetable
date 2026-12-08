@@ -373,3 +373,15 @@ test('an older snapshot cannot present an already delivered current notice as ch
  assert.equal(reviewed.snapshotAt,undefined);assert.equal(reviewed.items.length,0);
  assert.equal(reviewed.rows[0].state,'sent');assert.equal(x.f.sent.length,1);
 });
+
+test('both audiences group students by attended buildings and ignore cancelled lessons',async()=>{
+ const x=setup(),[first,second,third]=x.src.entries;
+ first.lesson.building='본관';second.lesson.building='2관';third.lesson.building='';
+ for(const [entry,hall,status] of [[first,'3관','당일취소'],[second,'1관','정규']]){
+  x.src.entries.push({...entry,id:entry.id+'2',lesson:{...entry.lesson,start:'20:00',end:'21:00',building:hall,status}});
+ }
+ for(const audience of ['guardian','student']){
+  const {rows}=await x.b.batchRoster('',{...x.base,audience});
+  assert.deepEqual(rows.map(r=>r.building),['1관','혼합','관 미확인']);
+ }
+});

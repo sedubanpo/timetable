@@ -14,10 +14,10 @@ test('roster shows a visible loader on the active audience and separates deliver
  Object.assign(w,{studentCardMode:'message',cardAudience:'student',currentSheetName:'11/12',attendanceDateKey:()=> '2026-11-12',getScheduleSessionKey:()=> 'operator',timetableLoginSequence:1,studentImageScheduleMap:{가학생:[],나학생:[],다학생:[],라학생:[]},selectedStudentForImage:'가학생',refreshStudentImageListSelectionState:()=>{}});
  w.eval(fs.readFileSync('assets/alimtalk-batch-ui.js','utf8'));w.eval(fs.readFileSync('assets/alimtalk-roster.js','utf8'));const list=w.document.getElementById('list');
  w.drawAlimtalkRoster(list,'');assert.equal(list.getAttribute('aria-busy'),'true');assert(w.document.querySelector('#batchRosterStatus .batch-orbit'));assert.equal(w.document.querySelector('[data-card-audience=student]').getAttribute('aria-busy'),'true');assert.match(list.textContent,/기록 확인 중/);
- w.cardRosterScope=w.rosterKey();w.cardRosterRows=[{name:'가학생',state:'unsent'},{name:'나학생',state:'unsent',issue:'본인 번호 없음 · 학부모만 안내'},{name:'다학생',state:'unsent',issue:'학생 연결 확인 필요'},{name:'라학생',state:'unsent',failed:true}];
+ w.cardRosterScope=w.rosterKey();w.cardRosterRows=[{name:'가학생',state:'unsent',building:'1관'},{name:'나학생',state:'unsent',issue:'본인 번호 없음 · 학부모만 안내'},{name:'다학생',state:'unsent',issue:'학생 연결 확인 필요'},{name:'라학생',state:'unsent',failed:true}];
  w.drawAlimtalkRoster(list,'');assert.equal(list.getAttribute('aria-busy'),'false');assert(!w.document.querySelector('#batchRosterStatus .batch-orbit'));
  for(const [group,name] of [['unsent','가학생'],['guardianOnly','나학생'],['held','다학생'],['failed','라학생']])assert.equal(list.querySelector('.roster-'+group+' button strong').textContent,name);
- assert.match(list.querySelector('.roster-unsent .roster-wait-reason').textContent,/수신 완료된 기록 없음/);dom.window.close();
+ assert.match(list.querySelector('.roster-hall button').title,/수신 완료된 기록 없음/);assert.equal(list.querySelector('.roster-hall h4').textContent,'1관');dom.window.close();
 });
 
 test('roster shortcuts are sibling controls, scoped to audience and status; ambiguous IDs and holds cannot send',()=>{

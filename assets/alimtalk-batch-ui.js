@@ -13,7 +13,7 @@ function sourceProblemText(problem){
  if(problem.count>lines.length)lines.push('외 '+(problem.count-lines.length)+'건');
  return [problem.sheet+' 원본 시간표에서 '+problem.count+'개 항목을 확인해 주세요.',...lines,'원본 시트를 수정한 뒤 다시 확인을 누르세요.'].join('\n');
 }
-const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({SNAPSHOT_OUTDATED:'원본 시간표가 바뀌었습니다. 최신 시간표를 조회해 스냅샷을 저장한 뒤 명단을 다시 확인하세요.',BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
+const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'이 수업일에 사용할 스냅샷이 없습니다. 실시간으로 전환하거나 시간표에서 스냅샷을 저장해 주세요.',SNAPSHOT_OUTDATED:'원본 시간표가 바뀌었습니다. 최신 시간표를 조회해 스냅샷을 저장한 뒤 명단을 다시 확인하세요.',BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
  PREVIEW_EXPIRED:'검토 시간이 지났거나 대상이 바뀌었습니다. 다시 검토하세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 허브 로그인과 시간표·데스크 접근 권한을 확인해 주세요.',
  RESULT_UNCERTAIN:'서버에서 이번 묶음의 결과를 확정하지 못했습니다.',TIMEOUT:'서버 응답이 늦어 이번 묶음의 결과를 확인하지 못했습니다.',NETWORK_UNAVAILABLE:'네트워크 연결이 끊겼습니다.',SOURCE_TIMEOUT:'시간표를 읽는 데 평소보다 오래 걸립니다. 잠시 후 다시 확인해 주세요.',SOURCE_UNAVAILABLE:'시간표 서버에 연결할 수 없습니다. 잠시 후 다시 확인해 주세요.',SOURCE_SHEET_UNCONFIRMED:'이 수업일의 발송용 시간표를 특정할 수 없습니다. 원본 시트 목록에서 날짜와 시트 이름을 확인해 주세요.',SOURCE_INCOMPLETE:'원본 시간표에 해석할 수 없는 수업이 있습니다.',RATE_LIMIT:'잠시 후 이력을 확인하고 다시 검토하세요.',
  RECEIPT_FOUND:'기존 접수 기록이 확인되거나 상태가 바뀌었습니다. 발송 이력을 갱신해 주세요.',RECEIPT_REVIEW_REQUIRED:'접수 미확정 기록만 미접수 확인 처리할 수 있습니다.',RECEIPT_REVIEW_TOO_EARLY:'최초 요청 후 10분 동안은 접수 기록을 다시 확인해 주세요.',
@@ -112,14 +112,15 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
  // Only lock this modal. Session and date changes still invalidate outstanding requests.
  function lock(){
   const modal=host.closest('#studentImageModal');
-  const controls=Array.from(modal?.querySelectorAll('.card-modal-head,.card-mode-tabs,.batch-bar,.student-list-panel,#rosterDetail,.card-actions')||[]).filter(n=>!n.inert);
+  const controls=Array.from(modal?.querySelectorAll('.card-modal-head,.card-mode-tabs,.batch-bar,.student-list-panel,#rosterDetail,#noticeBackToRoster,.card-actions')||[]).filter(n=>!n.inert);
   for(const n of controls)n.inert=true;
   const warn=e=>{e.preventDefault();e.returnValue='';};
   root.addEventListener('beforeunload',warn);
   return ()=>{for(const n of controls)n.inert=false;root.removeEventListener('beforeunload',warn);};
  }
- const reset=()=>{seq++;};
- function view(){const generation=++seq,key=JSON.stringify(context());host.hidden=false;host.replaceChildren();return ()=>generation===seq&&key===JSON.stringify(context());}
+ const sidebar=host.id==='cardAlimtalkPanel'?document.getElementById('cardBatchPicker'):null;
+ const reset=()=>{seq++;sidebar?.replaceChildren();};
+ function view(){sidebar?.replaceChildren();const generation=++seq,key=JSON.stringify(context());host.hidden=false;host.replaceChildren();return ()=>generation===seq&&key===JSON.stringify(context());}
  const note=(s)=>el('p',s,'bulk-note');
  function loading(message){
   const box=el('div',undefined,'roster-loading');box.setAttribute('role','status');
@@ -198,8 +199,8 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
    const response=await api('batchPreview',{date,audience,mode,compareOnly,...(target?{studentIds:[target.studentId]}:{})});if(!current())return;
    // Filter by stable student ID, never by display name; send only these server-issued tickets.
    const p=target?{...response,items:response.items.filter(r=>r.studentId===target.studentId),rows:response.rows.filter(r=>r.studentId===target.studentId),changes:(response.changes||[]).filter(r=>r.studentId===target.studentId),eligibleStudents:(response.eligibleStudents||[]).filter(r=>r.studentId===target.studentId)}:response;
-   host.replaceChildren(el('h3',(target?target.name+' · ':'')+who+' · '+(mode==='changed'?'변경 대상자 발송':target?'발송 확인':'발송 대기 명단')),note(date+' 수업 안내 · 받을 번호를 선택하고 본문을 확인하세요.'));
-   if(p.snapshotAt)host.append(note(new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 이 저장본으로 발송'));
+   host.replaceChildren();
+   if(target)host.append(el('h3',target.name+' · '+who+' 발송 확인'));
    if(p.snapshotDiffers)host.append(note('현재 시간표와 저장본이 다릅니다. 변경분을 미리보려면 스냅샷을 다시 저장하세요.'));
    studentBack(target);
    if(compareOnly){renderChanges(host,p,who);studentBack(target);return;}
@@ -224,8 +225,8 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
    }
    const BATCH_SIZE=[8,40].includes(p.batchSize)?p.batchSize:4;
    const data=p.items,held=mode==='changed'?[]:p.rows.filter(r=>r.issue);
-   if(mode==='unsent')host.append(el('p','전체 '+p.rows.length+'명 · 발송 가능 '+data.length+'건 · 제외 '+held.length+'명','change-count'));
-   holds(held);
+   const toolsPanel=el('details',undefined,'batch-review-tools');
+   toolsPanel.append(el('summary','명단 점검'));
    if(!target && data.length){
     const status=note('');
     status.setAttribute('role','status');
@@ -245,18 +246,18 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
      }catch(e){if(current())status.textContent=errorText(e);}
      finally{check.disabled=false;}
     });
-    host.append(check,status);
+    toolsPanel.append(check,status);
    }
-   if(!data.length){host.append(note(mode==='changed'?'이전에 받은 안내와 내용이 다르고, 받는 번호까지 확인된 대상이 없습니다.':'현재 발송할 수 있는 대기 번호가 없습니다. 수신 결과는 전체 발송 이력에서 확인하세요.'));host.append(button(target?'이 학생 발송 이력 보기':'전체 발송 이력 보기',showHistory));return;}
+   if(!data.length){holds(held);host.append(note(mode==='changed'?'이전에 받은 안내와 내용이 다르고, 받는 번호까지 확인된 대상이 없습니다.':'현재 발송할 수 있는 대기 번호가 없습니다. 수신 결과는 전체 발송 이력에서 확인하세요.'));host.append(button(target?'이 학생 발송 이력 보기':'전체 발송 이력 보기',showHistory));return;}
    const chosen=new Set(),checks=[];
    const bulk=el('label',undefined,'bulk-pick'),all=el('input');all.type='checkbox';bulk.append(all,document.createTextNode(' 가능한 번호 전체 선택 ('+data.length+'건)'));
    const students=new Map();for(const item of data){if(!students.has(item.studentId))students.set(item.studentId,[]);students.get(item.studentId).push(item);}
-   const studentPicks=[],filterButtons=[];
+   const studentPicks=[],filterButtons=[],hallPicks=new Map();
    let listFilter='all';
    const search=el('input'),empty=note('조건에 맞는 학생이 없습니다.');
    if(!target){
     const picker=el('section',undefined,'batch-student-picker');
-    const heading=el('h4','일괄 발송 대상 선택');
+    const heading=el('h4','받을 학생');
     const filters=el('div',undefined,'history-filters');
     filters.setAttribute('role','group');filters.setAttribute('aria-label','학생 선택 상태');
     for(const [key,label] of [['all','전체'],['included','포함'],['excluded','제외']]){
@@ -265,48 +266,89 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
     }
     search.type='search';search.placeholder='학생 이름 검색';search.setAttribute('aria-label','일괄 발송 대상 이름 검색');search.oninput=paintPicker;
     const names=el('div',undefined,'batch-student-names');
+    const halls=new Map(),buildingFor=new Map(p.rows.map(row=>[row.studentId,row.building||'관 미확인']));
     for(const items of students.values()){
+     const hall=buildingFor.get(items[0].studentId)||'관 미확인';
+     let cluster=halls.get(hall);
+     if(!cluster){
+      cluster=el('section',undefined,'roster-hall');
+      const heading=el('h4'),label=el('label'),toggle=el('input');toggle.type='checkbox';
+      toggle.setAttribute('aria-label',hall+' 표시 학생 전체 선택');
+      label.title='현재 표시된 '+hall+' 학생 전체 선택';label.append(toggle,document.createTextNode(hall));heading.append(label);cluster.append(heading);
+      hallPicks.set(hall,{toggle,cluster,picks:[]});halls.set(hall,cluster);
+      toggle.onchange=()=>{
+       const visible=hallPicks.get(hall).picks.filter(pick=>!pick.label.hidden);
+       for(const pick of visible)for(const item of pick.items)setChosen(item.ticket,toggle.checked);
+       sync();
+      };
+     }
      const label=el('label'),check=el('input');check.type='checkbox';
-     label.append(check,document.createTextNode(items[0].name));names.append(label);
-     studentPicks.push({label,check,items});
+     label.append(check,document.createTextNode(items[0].name));cluster.append(label);
+     const pick={label,check,items};studentPicks.push(pick);hallPicks.get(hall).picks.push(pick);
      check.onchange=()=>{
       for(const item of items)setChosen(item.ticket,check.checked);
-      sync();
+      select.value=items[0].studentId;showPreview();sync();
      };
     }
-    picker.append(heading,note('전체 선택 후 제외할 학생의 체크를 해제하거나, 보낼 학생만 선택하세요.'),bulk,filters,search,names,empty);
-    host.append(picker);
+    for(const [hall,cluster] of [...halls].sort(([a],[b])=>a.localeCompare(b,'ko',{numeric:true}))){
+     names.append(cluster);
+    }
+    picker.append(heading,bulk,search,filters,names,empty);
+    (mode==='unsent'&&sidebar?sidebar:host).append(picker);
    }
    function setChosen(ticket,included){
     if(included)chosen.add(ticket);else chosen.delete(ticket);
    }
    function paintPicker(){
     if(target)return;
-    const counts={all:students.size,included:0,excluded:0};
     let visible=0;
     for(const {label,check,items} of studentPicks){
      const n=items.filter(item=>chosen.has(item.ticket)).length,key=n?'included':'excluded';
-     counts[key]++;
      check.checked=n===items.length;check.indeterminate=n>0&&!check.checked;
      label.hidden=(listFilter!=='all'&&listFilter!==key)||!items[0].name.includes(search.value.trim());
      if(!label.hidden)visible++;
     }
+    for(const {toggle,cluster,picks} of hallPicks.values()){
+     const tickets=picks.filter(pick=>!pick.label.hidden).flatMap(pick=>pick.items);
+     const count=tickets.filter(item=>chosen.has(item.ticket)).length;
+     cluster.hidden=!tickets.length;toggle.checked=count>0&&count===tickets.length;toggle.indeterminate=count>0&&count<tickets.length;
+    }
     for(const {key,label,b} of filterButtons){
-     b.textContent=label+' '+counts[key]+'명';b.setAttribute('aria-pressed',String(key===listFilter));
+     b.textContent=label;b.setAttribute('aria-pressed',String(key===listFilter));
     }
     empty.hidden=visible>0;
    }
-   host.append(note(data.some(item=>item.channel==='LMS')?'문자 전용 번호에는 시간표를 장문 문자로 바로 보냅니다.':'알림톡 전달에 실패하면 같은 번호로 문자 대체 발송을 시도합니다.'));
-   const list=el('details',undefined,'bulk-pick-list');
-   if(target)list.open=true;
-   list.append(el('summary','수신자별 선택 · 본문 보기 ('+data.length+'건)'));host.append(list);
-   for(const items of students.values()){
-    const group=el('section',undefined,'bulk-review-row');group.append(el('strong',items[0].name));
-    for(const item of items){const l=el('label'),i=el('input');i.type='checkbox';checks.push([i,item.ticket]);i.onchange=()=>{setChosen(item.ticket,i.checked);sync();};
-     l.append(i,document.createTextNode(' '+item.relation+' · '+item.masked+(item.channel==='LMS'?' · 문자 전용':'')+(item.retry?' · 실패 건 재시도':'')));group.append(l);
+   const preview=el('section',undefined,'batch-notice-preview');
+   const previewHead=el('div',undefined,'batch-preview-head'),select=el('select');
+   select.setAttribute('aria-label','미리볼 학생');
+   const previewTitle=el('h4');previewHead.append(previewTitle);
+   if(!target)previewHead.append(select);
+   const group=el('section',undefined,'bulk-review-row');
+   preview.append(previewHead,group);host.append(preview);
+   for(const [id,items] of students){
+    const option=el('option',items[0].name);option.value=id;select.append(option);
+   }
+   function showPreview(){
+    const items=students.get(select.value)||students.values().next().value;
+    previewTitle.textContent=items.every(item=>item.channel==='LMS')?'문자 미리보기':'카카오톡 미리보기';
+    group.replaceChildren();checks.length=0;
+    for(const item of items){
+     const label=el('label'),check=el('input');check.type='checkbox';check.checked=chosen.has(item.ticket);
+     checks.push([check,item.ticket]);check.onchange=()=>{setChosen(item.ticket,check.checked);sync();};
+     label.append(check,document.createTextNode(' '+item.relation+' · '+item.masked+(item.channel==='LMS'?' · 문자 전용':'')+(item.retry?' · 실패 건 재시도':'')));
+     group.append(label);
     }
-    for(const text of new Set(items.map(item=>item.text))){const content=body('보낼 본문 보기',text,items.find(r=>r.text===text).channel||'ATA');if(target)content.open=true;group.append(content);}
-    if(mode==='changed'&&target)group.append(body('이전에 받은 본문',items[0].previous||'이전 본문 기록 없음'));list.append(group);
+    for(const text of new Set(items.map(item=>item.text))){
+     const channel=items.find(item=>item.text===text).channel||'ATA';
+     group.append(root.TimetableAlimtalkUI?root.TimetableAlimtalkUI.messagePreview(text,channel):el('pre',text));
+    }
+    if(mode==='changed'&&target)group.append(body('이전에 받은 본문',items[0].previous||'이전 본문 기록 없음'));
+   }
+   select.onchange=showPreview;showPreview();
+   holds(held);
+   if(!target){
+    toolsPanel.append(note(data.some(item=>item.channel==='LMS')?'문자 전용 번호에는 장문 문자를 보냅니다.':'알림톡 전달에 실패하면 같은 번호로 문자 대체 발송을 시도합니다.'));
+    host.append(toolsPanel);
    }
    const foot=el('div',undefined,'bulk-confirm-footer bulk-send-footer');
    const ack=el('label',undefined,'bulk-pick'),ck=el('input');ck.type='checkbox';
@@ -333,13 +375,13 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
     }
     update();
    }
-   function update(){selected.textContent=date+' · '+who+' · '+chosen.size+'건 선택';guidance.textContent=!chosen.size?'받을 번호를 선택하세요.':!ck.checked?'수신자와 본문 확인 후 체크해 주세요.':'선택한 번호로만 발송합니다.';send.textContent=who+' '+chosen.size+'건 '+(mode==='changed'?'변경 안내 발송':'발송');send.disabled=!chosen.size||!ck.checked||sending;}
+   function update(){selected.textContent=date+' · '+who+' · '+chosen.size+'건 선택';guidance.textContent='';send.textContent=who+' '+chosen.size+'건 '+(mode==='changed'?'변경 안내 발송':'발송');send.disabled=!chosen.size||!ck.checked||sending;}
    ck.onchange=update;
    if(target)for(const [i,t] of checks){i.checked=true;chosen.add(t);}
    sync();
    async function start(){
     if(sending||send.disabled||!current()||!ck.checked||!chosen.size)return;
-    sending=true;send.disabled=true;const unlock=lock();
+    sending=true;send.disabled=true;const unlock=lock();sidebar?.replaceChildren();
     const selection=data.filter(x=>chosen.has(x.ticket)),total=selection.length,batches=Math.ceil(total/BATCH_SIZE);
     const card=el('section',undefined,'batch-journey'),meta=el('span',date+'  /  '+who+'  /  '+(mode==='changed'?'변경 안내':'시간표 안내'),'batch-meta');
     const title=el('h3','알림톡 발송 중'),icon=el('span',undefined,'batch-orbit');icon.setAttribute('aria-hidden','true');

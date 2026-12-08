@@ -41,9 +41,10 @@ for(const audience of ['guardian','student']){
    byName('학생B').querySelector('input').click();
    assert(!ack.checked);assert(s.host.querySelector('.send-action').disabled);
    search.value='';search.dispatchEvent(new s.w.Event('input'));
-   s.find('제외 1명').click();assert(!byName('학생B').hidden);assert(byName('학생A').hidden);
-   s.find('포함 2명').click();assert(byName('학생B').hidden);
+   s.find('제외').click();assert(!byName('학생B').hidden);assert(byName('학생A').hidden);
+   s.find('포함').click();assert(byName('학생B').hidden);
    if(audience==='guardian'){
+    const select=s.host.querySelector('[aria-label="미리볼 학생"]');select.value='A';select.dispatchEvent(new s.w.Event('change'));
     s.host.querySelector('.bulk-review-row input').click();
     assert(byName('학생A').querySelector('input').indeterminate);
    }
@@ -94,7 +95,7 @@ test('student shortcut selects only that stable ID; opens full body and requires
  const s=setup(async(action,input)=>{calls.push({action,input});if(action==='batchPreview')return p;if(action==='batchSend')return {results:[{state:'ACCEPTED'}]};throw Error(action);});
  try{await s.ui.review('unsent',{studentId:'s',name:'가상학생'});
  assert(!s.host.textContent.includes('다른학생'));assert.equal(s.host.querySelectorAll('.bulk-review-row input').length,1);assert(s.host.querySelector('.bulk-review-row input').checked);
- assert(s.host.querySelector('.bulk-review-row details').open);assert(s.host.querySelector('.send-action').disabled);assert.match(s.host.textContent,/실패 건 재시도/);assert.equal(calls.length,1);
+ assert.match(s.host.querySelector('.batch-notice-preview').textContent,/가상 본문/);assert(s.host.querySelector('.send-action').disabled);assert.match(s.host.textContent,/실패 건 재시도/);assert.equal(calls.length,1);
  s.host.querySelector('.bulk-send-footer input').click();await s.host.querySelector('.send-action').onclick();
  assert.equal(calls.length,2);assert.deepEqual(Array.from(calls[1].input.tickets),['synthetic']);assert.equal(calls[1].input.audience,'student');assert.equal(calls[1].input.confirmed,true);
  }finally{s.dom.window.close();}
@@ -209,5 +210,20 @@ test('guardian roster check validates 44 tickets over two requests without autho
   await s.find('발송 없이 명단 점검').onclick();
   assert.deepEqual(sizes,[40,4]);assert.match(s.host.textContent,/44건 점검 완료 · 발송 요청 0건/);
   assert(s.host.querySelector('.send-action').disabled);
+ }finally{s.dom.window.close();}
+});
+
+test('building selection acts on visible students and never includes a hidden member or another building',async()=>{
+ const items=['A','B','C'].map(id=>({...preview.items[0],name:id,studentId:id,ticket:id}));
+ const rows=items.map(item=>({...item,building:item.name==='C'?'혼합':'1관'}));
+ const s=setup(async()=>({...preview,items,rows}));
+ try{
+  await s.ui.review('unsent');
+  const hall=s.host.querySelector('[aria-label="1관 표시 학생 전체 선택"]');
+  const search=s.host.querySelector('input[type=search]');search.value='A';search.dispatchEvent(new s.w.Event('input'));
+  hall.click();assert.equal(s.host.querySelectorAll('.bulk-manifest li').length,1);
+  assert.match(s.host.querySelector('.bulk-manifest li').textContent,/^A/);
+  search.value='';search.dispatchEvent(new s.w.Event('input'));assert(hall.indeterminate);
+  assert(!s.host.querySelector('[aria-label="혼합 표시 학생 전체 선택"]').checked);
  }finally{s.dom.window.close();}
 });

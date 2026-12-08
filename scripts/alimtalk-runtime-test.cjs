@@ -183,8 +183,24 @@ test('notice preparation uses only the valid saved operating sheet and falls bac
   return [result.noticeSnapshotAt,calls];
  }
  assert.deepEqual(await read([{name:backup},{name:sheet}]),[now,0]);
+ assert.deepEqual(await read([{name:sheet}],{source:'snapshot'}),[now,0]);
+ assert.deepEqual(await read([{name:sheet}],{source:'live'}),[undefined,1]);
+ await assert.rejects(read([],{source:'snapshot'}),{code:'SNAPSHOT_REQUIRED'});
  for(const rows of [[],[{name:backup}],[{name:sheet,at:now-86400001}],[{name:sheet,json:'{}'}],[{name:sheet},{name:'12/08(화)'}]])
   assert.deepEqual(await read(rows),[undefined,1]);
  assert.deepEqual(await read([{name:sheet}],{version:'v2'}),[now,0]);
  assert.deepEqual(await read([{name:sheet}],{},[sheet,'12/8(화) 가안']),[undefined,1]);
+});
+
+test('live preflight re-reads the signed source and refuses a revision changed since preview',async()=>{
+ const {createNoticeReader}=require('../snapshot-functions/alimtalk-runtime');
+ const sheet='12/9(수)_직보',date='2026-12-09',pin={sheet,version:'first',source:'live'};
+ let version='first',reads=0;
+ const reader=createNoticeReader('fixture:live',()=>{throw Error('unexpected catalog');},()=>Date.UTC(2026,11,8),async()=>{
+  reads++;return {sheet,data:{version},sourceSheets:[sheet]};
+ });
+ assert.equal((await reader(date,undefined,sheet,{source:'live',forDelivery:true})).noticeLive,true);
+ assert.equal((await reader(date,undefined,undefined,undefined,pin)).data.version,version);
+ version='second';await assert.rejects(reader(date,undefined,undefined,undefined,pin),{code:'LIVE_CHANGED'});
+ assert.equal(reads,3);
 });

@@ -36,9 +36,9 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   const rows=(await Promise.all(chunks.map(part=>store.history(a.academyId,date,part)))).flat();
   if(rows.length>200)fail('HISTORY_LIMIT');return rows;
  }
- async function scan(a,{date,audience,sheetHint,gridVersion},only,prepare=false,forDelivery=false,expectedSnapshot){
+ async function scan(a,{date,audience,sheetHint,gridVersion,sourceMode},only,prepare=false,forDelivery=false,expectedSnapshot){
   const kind=kinds[audience];
-  const [src,hist]=await Promise.all([loadSource(a,date,undefined,audience,{roster:prepare,expectedSnapshot,preparation:prepare?{forDelivery,version:typeof gridVersion==='string'?gridVersion:undefined}:undefined,sheetHint:typeof sheetHint==='string'&&sheetHint.length<=100?sheetHint:undefined}),
+  const [src,hist]=await Promise.all([loadSource(a,date,undefined,audience,{roster:prepare,expectedSnapshot,preparation:prepare?{forDelivery,source:sourceMode,version:typeof gridVersion==='string'?gridVersion:undefined}:undefined,sheetHint:typeof sheetHint==='string'&&sheetHint.length<=100?sheetHint:undefined}),
    only?selectedHistory(a,date,only):store.dayHistory(a.academyId,date,kind)]);
   if(!src.revision||src.date!==date||src.academyId!==a.academyId||src.entries.length>5000)fail('SOURCE_INCOMPLETE');
   if(!src.complete)throw Object.assign(Error('SOURCE_INCOMPLETE'),{code:'SOURCE_INCOMPLETE',sourceProblem:src.sourceProblem});
@@ -125,7 +125,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   });
   // A newer receipt with a different body supersedes this saved comparison.
   if(prepare && src.snapshotAt && rows.some(row=>row.comparisons?.some(receipt=>receipt.receivedAt>src.snapshotAt))){
-   if(forDelivery && src.snapshotRef)fail('SNAPSHOT_OUTDATED');
+   if((forDelivery||sourceMode==='snapshot') && src.snapshotRef)fail('SNAPSHOT_OUTDATED');
    return scan(a,{date,audience,sheetHint},only);
   }
   if(!only){
@@ -136,6 +136,16 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   }
   // Keep removed students in history/change review if a delivery was attempted.
   const currentNames=new Set(src.entries.map(e=>e.sourceName));
+  const buildings=new Map();
+  for(const {sourceName,lesson} of src.entries){
+   if(rules.exclusion(lesson))continue;
+   if(!buildings.has(sourceName))buildings.set(sourceName,new Set());
+   buildings.get(sourceName).add(lesson.building==='본관'?'1관':lesson.building||'관 미확인');
+  }
+  for(const row of rows){
+   const halls=buildings.get(row.name);
+   row.building=!halls?.size||halls.has('관 미확인')?'관 미확인':halls.size===1?[...halls][0]:'혼합';
+  }
   const visibleRows=rows.filter(row=>only||(currentNames.has(row.name)&&!row.excludedOnly)||row.past.length).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
   return {rows:visibleRows,snapshotRef:src.snapshotRef||{sheet:src.sheet||'',version:src.revision},sourceProblem:src.sourceProblem,snapshotAt:src.snapshotAt,snapshotDiffers:src.snapshotDiffers};
  }
@@ -147,7 +157,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   if(row.items.some(item=>item.state==='sent'))return '일부 수신자만 수신 완료';
   return '현재 수신 번호로 수신 완료된 기록 없음';
  }
- const summary=r=>({studentId:r.id,name:r.name,state:r.state,issue:r.issue,...(r.memoWarnings?{memoWarnings:r.memoWarnings}:{}),...(r.timeReviewDetails?{timeReviewDetails:r.timeReviewDetails}:{}),...(r.repair?{repair:r.repair}:{}),
+ const summary=r=>({studentId:r.id,name:r.name,state:r.state,issue:r.issue,building:r.building,...(r.memoWarnings?{memoWarnings:r.memoWarnings}:{}),...(r.timeReviewDetails?{timeReviewDetails:r.timeReviewDetails}:{}),...(r.repair?{repair:r.repair}:{}),
   ...(r.state==='unsent'&&!r.issue?{waitReason:waitReason(r)}:{}),
   ...(r.policyPreview?{policyPreview:r.text,...(r.smsPreview?{smsPreview:r.smsPreview,smsOnly:r.smsOnly}:{})}:{}),
   ...(r.state==='changed'?{current:r.text,comparisons:r.comparisons,...(r.absentSubjects?.length?{absentSubjects:r.absentSubjects}:{}),...(r.stoppedWithoutLessons?{stoppedWithoutLessons:true}:{})}:{}),failed:!!r.failed,trackingMissing:(r.past||[]).some(x=>outstanding.has(x.state)&&(!x.messageId||!x.groupId))});
