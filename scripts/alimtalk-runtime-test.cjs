@@ -98,3 +98,21 @@ test('reference originals never participate in notice selection throughout the w
    assert.throws(()=>selectSourceSheet(list,date,now),{code:'SOURCE_SHEET_UNCONFIRMED'});
  }
 });
+
+test('a displayed sheet avoids a cold catalog round trip but cannot override an ambiguous signed catalog',async()=>{
+ const {createNoticeReader}=require('../snapshot-functions/alimtalk-runtime');
+ const date='2026-12-08',active='12/8(화)_직보',backup=active+' 원본';
+ let names=[active,backup],catalogs=0,grids=0;
+ const read=createNoticeReader('fixture:hint',async()=>{catalogs++;return {ok:true,json:async()=>({ok:true,sheets:names})};},()=>Date.UTC(2026,11,8),async({sheet})=>{
+  grids++;assert.equal(sheet,active);return {sheet,sourceSheets:names};
+ });
+ assert.equal((await read(date,undefined,active)).sheet,active);assert.equal(catalogs,0);assert.equal(grids,1);
+ names.push('12/8(화)');await assert.rejects(read(date,undefined,active),{code:'SOURCE_SHEET_UNCONFIRMED'});
+});
+test('overlapping roster source reads share work, and both success and failure release the next read',async()=>{
+ const {rosterGrid}=require('../snapshot-functions/alimtalk-runtime');let count=0;
+ const read=async()=>++count;
+ assert.deepEqual(await Promise.all([rosterGrid('a',read),rosterGrid('a',read),rosterGrid('b',read)]),[1,1,2]);
+ await assert.rejects(rosterGrid('a',async()=>{throw Error('source');}));
+ assert.equal(await rosterGrid('a',read),3);
+});

@@ -37,18 +37,28 @@ function selectSourceSheet(names,date,now){
 // independently confirm the choice against the catalog returned with its grid.
 let noticeCatalog={};
 function createNoticeReader(sourceUrl,request,now,readGrid){
- return async(date,signal)=>{
+ return async(date,signal,sheetHint)=>{
   let names=noticeCatalog.url===sourceUrl?noticeCatalog.names:[];
   async function liveNames(){
-   const timeout=AbortSignal.timeout(8000);
-   const response=await request(sourceUrl+'?mode=api&action=sheets',{method:'GET',signal:signal?AbortSignal.any([signal,timeout]):timeout});
-   if(!response.ok)fail('SOURCE_UNAVAILABLE');
-   const payload=await response.json();
+   const timeout=AbortSignal.timeout(15000);
+   let payload;
+   try{
+    const response=await request(sourceUrl+'?mode=api&action=sheets',{method:'GET',signal:signal?AbortSignal.any([signal,timeout]):timeout});
+    if(!response.ok)fail('SOURCE_UNAVAILABLE');
+    payload=await response.json();
+   }catch{fail(signal?.aborted?'ABORTED':timeout.aborted?'SOURCE_TIMEOUT':'SOURCE_UNAVAILABLE');}
    if(payload?.ok!==true||!Array.isArray(payload.sheets))fail('SOURCE_UNAVAILABLE');
+   noticeCatalog={url:sourceUrl,names:payload.sheets};
    return payload.sheets;
   }
   let sheet;
-  try{sheet=selectSourceSheet(names,date,now());}catch{sheet=selectSourceSheet(await liveNames(),date,now());}
+  try{
+   if(typeof sheetHint!=='string'||sheetHint.length>100)throw Error();
+   sheet=selectSourceSheet([sheetHint],date,now());
+  }catch{
+   try{sheet=selectSourceSheet(names,date,now());}
+   catch{sheet=selectSourceSheet(await liveNames(),date,now());}
+  }
   for(let attempt=0;attempt<2;attempt++){
    let snapshot;
    try{snapshot=await readGrid({sheet,date,signal});}
@@ -65,6 +75,15 @@ function createNoticeReader(sourceUrl,request,now,readGrid){
   }
   fail('SOURCE_SHEET_UNCONFIRMED');
  };
+}
+// Share only simultaneous display reads. A send or a later refresh always reads again.
+const pendingRosterGrids=new Map();
+function rosterGrid(key,read){
+ if(!pendingRosterGrids.has(key)){
+  const pending=Promise.resolve().then(read).finally(()=>pendingRosterGrids.delete(key));
+  pendingRosterGrids.set(key,pending);
+ }
+ return pendingRosterGrids.get(key);
 }
 function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,fallbackFrom='',testPhone='',webhookSecret='',enableTestSend=false,now=Date.now}){
  if(typeof request!=='function')fail('TRANSPORT_REQUIRED');
@@ -87,7 +106,7 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   if(docs.length&&!candidates.length)fail('STUDENT_IDENTITY_REVIEW_REQUIRED');
   return candidates;
  };
- const readGrid=createSourceReader({sourceUrl,secret:sourceSecret,deadline:20000,now,request:async(url,options)=>{
+ const readGrid=createSourceReader({sourceUrl,secret:sourceSecret,deadline:45000,now,request:async(url,options)=>{
   const response=await request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:options.body,signal:options.signal});
   if(!response.ok)fail('SOURCE_UNAVAILABLE');return response.json();
  }});
@@ -107,9 +126,11 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   return [];
 
  }});
- const loadSource=async(actor,date,signal,audience)=>{
+ const loadSource=async(actor,date,signal,audience,options={})=>{
   if(actor.academyId!=='banpo'||!rules.validDate(date))fail('FORBIDDEN');
-  const [snapshot,assignments]=await Promise.all([readNotice(date,signal),rs.dayAssignments(actor.academyId,date)]);
+  const [snapshot,assignments]=await Promise.all([options.roster
+   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint]),()=>readNotice(date,signal,options.sheetHint))
+   :readNotice(date,signal,options.sheetHint),rs.dayAssignments(actor.academyId,date)]);
   return linkSource(actor,parseSnapshot(snapshot,now(),assignments),audience);
  };
  const review=createReviewService({authorize,loadSource,resolveStudent,store:rs,now,searchStudents:async(actor,query)=>{
@@ -128,7 +149,7 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   const loadDay=withStudentDirectory({
    loadMappedDay:(actor,date,ids,signal)=>mapped(actor,date,ids,signal,audience),resolveStudent,readClearance:(actor,id,date)=>rs.clearance(actor.academyId,date,id),readNoticeContacts:(actor,id,date)=>rs.noticeContacts(actor.academyId,date,id),now,audience
   });
-  return createService({authorize,loadDay,loadDayDeadline:35000,store,provider:templateProvider({apiKey,apiSecret,request,verifiedRecipientSend:true,fallbackFrom}),webhookSecret,now,kind});
+  return createService({authorize,loadDay,loadDayDeadline:78000,store,provider:templateProvider({apiKey,apiSecret,request,verifiedRecipientSend:true,fallbackFrom}),webhookSecret,now,kind});
  }
  const delivery=deliveryFor('guardian','daily-lessons');
  const studentDelivery=deliveryFor('student','student-daily-lessons');
@@ -139,6 +160,6 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
  for(const action of Object.keys(review)){const original=review[action];review[action]=async(session,input)=>{const a=await authorize(session);await store.rate(a.uid,'review:'+action,now(),20);return original(session,input);};}
  const testDelivery=require('./alimtalk-admin-test').createAdminTest({authorize,store,provider:templateProvider({apiKey,apiSecret,request,testPhone,enableTestSend}),testPhone,now});
  const realTestDelivery=require('./alimtalk-real-admin-test').createRealAdminTest({authorize,store,provider:templateProvider({apiKey,apiSecret,request,testPhone,enableTestSend}),testPhone,loadSource,resolveStudent,reviewStore:rs,now});
- return createHandler({review,delivery,lessonRequestDeadline:45000,studentDelivery,batch,testDelivery,realTestDelivery,allowTestSend:enableTestSend&&require('./alimtalk-test-recipients').testRecipients(testPhone).length>0,allowedOrigins:['https://sedubanpo.github.io'],allowSend:true});
+ return createHandler({review,delivery,lessonRequestDeadline:90000,studentDelivery,batch,testDelivery,realTestDelivery,allowTestSend:enableTestSend&&require('./alimtalk-test-recipients').testRecipients(testPhone).length>0,allowedOrigins:['https://sedubanpo.github.io'],allowSend:true});
 }
-module.exports={createRuntime,templateProvider,selectSourceSheet,createNoticeReader};
+module.exports={createRuntime,templateProvider,selectSourceSheet,createNoticeReader,rosterGrid};

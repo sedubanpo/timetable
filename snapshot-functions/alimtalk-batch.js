@@ -36,9 +36,9 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   const rows=(await Promise.all(chunks.map(part=>store.history(a.academyId,date,part)))).flat();
   if(rows.length>200)fail('HISTORY_LIMIT');return rows;
  }
- async function scan(a,{date,audience},only){
+ async function scan(a,{date,audience,sheetHint},only,roster=false){
   const kind=kinds[audience];
-  const [src,hist]=await Promise.all([loadSource(a,date,undefined,audience),
+  const [src,hist]=await Promise.all([loadSource(a,date,undefined,audience,{roster,sheetHint:typeof sheetHint==='string'&&sheetHint.length<=100?sheetHint:undefined}),
    only?selectedHistory(a,date,only):store.dayHistory(a.academyId,date,kind)]);
   if(!src.revision||src.date!==date||src.academyId!==a.academyId||src.entries.length>5000)fail('SOURCE_INCOMPLETE');
   if(!src.complete)throw Object.assign(Error('SOURCE_INCOMPLETE'),{code:'SOURCE_INCOMPLETE',sourceProblem:src.sourceProblem});
@@ -148,7 +148,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   ...(r.state==='changed'?{current:r.text,comparisons:r.comparisons,...(r.absentSubjects?.length?{absentSubjects:r.absentSubjects}:{}),...(r.stoppedWithoutLessons?{stoppedWithoutLessons:true}:{})}:{}),failed:!!r.failed,trackingMissing:(r.past||[]).some(x=>outstanding.has(x.state)&&(!x.messageId||!x.groupId))});
  async function roster(session,input){
   const a=await reviewer(session);validate(input);await store.rate(a.uid,'batchRoster',now(),30);
-  const {rows,sourceProblem}=await scan(a,input,input.studentIds);await reviewer(session);return {rows:rows.map(summary),...(sourceProblem?{sourceProblem}:{})};
+  const {rows,sourceProblem}=await scan(a,input,input.studentIds,true);await reviewer(session);return {rows:rows.map(summary),...(sourceProblem?{sourceProblem}:{})};
  }
  async function prepare(session,input){
   const {date,audience,mode}=input;

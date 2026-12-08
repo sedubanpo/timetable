@@ -4,7 +4,7 @@ const crypto=require('node:crypto'),core=require('./core'),{validDate}=require('
 const fail=code=>{throw Object.assign(new Error(code),{code});};
 function createSourceReader({request,sourceUrl,secret,now=Date.now,deadline=8000}){
   if(typeof request!=='function'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(sourceUrl||'')||typeof secret!=='string'||secret.length<32)fail('SOURCE_NOT_CONFIGURED');
-  if(!Number.isFinite(deadline)||deadline<1||deadline>20000)fail('INVALID_DEADLINE');
+  if(!Number.isFinite(deadline)||deadline<1||deadline>45000)fail('INVALID_DEADLINE');
   return async function read({sheet,date,signal}){
     if(!validDate(date)||core.dateForSheet(sheet,now())!==date)fail('INVALID_SOURCE_DATE');
     if(signal?.aborted)fail('ABORTED');

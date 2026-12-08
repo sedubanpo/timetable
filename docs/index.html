@@ -9975,6 +9975,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
         var requestGeneration=cardAlimtalkRequestGeneration,context=rosterRead?rosterKey():cardAlimtalkKey(),rosterScope=rosterKey(),auth,user,stage='auth',controller=new AbortController(),expired=false,timer;
         function failure(code){return Object.assign(Error(code),{code:code});}
         function assertCurrent(){if(expired)throw failure('TIMEOUT');if((rosterRead?JSON.stringify(JSON.parse(context).session)!==JSON.stringify(cardBatchContext().session)||JSON.parse(context).date!==cardBatchContext().date:requestGeneration!==cardAlimtalkRequestGeneration||context!==cardAlimtalkKey())||(auth&&user&&auth.currentUser!==user))throw failure('SESSION_CHANGED');}
+        if(['batchRoster','batchPreview'].includes(action)&&typeof currentSheetName==='string')input={...input,sheetHint:currentSheetName};
         var work=(async function(){
           auth=await getLiveFirebaseAuth();assertCurrent();user=auth.currentUser;
           if(!user)throw failure('UNAUTHORIZED');
@@ -9997,7 +9998,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
           }
           return result;
         })();
-        try{return await Promise.race([work,new Promise(function(_,reject){timer=setTimeout(function(){expired=true;controller.abort();reject(failure('TIMEOUT'));},action==='batchSend'?110000:['preview','studentPreview','send','studentSend','batchRoster','batchPreview'].includes(action)?60000:(action.startsWith('batch')||['noticeContactOptions','saveNoticeContacts','saveNoticeChannel','saveMemoReview','studentSaveMemoReview'].includes(action))?28000:10000);})]);}
+        try{return await Promise.race([work,new Promise(function(_,reject){timer=setTimeout(function(){expired=true;controller.abort();reject(failure('TIMEOUT'));},action==='batchSend'?110000:['preview','studentPreview','send','studentSend','batchRoster','batchPreview'].includes(action)?98000:(action.startsWith('batch')||['noticeContactOptions','saveNoticeContacts','saveNoticeChannel','saveMemoReview','studentSaveMemoReview'].includes(action))?28000:10000);})]);}
         catch(e){if(expired)throw failure('TIMEOUT');if(e&&typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code))throw e;throw failure(stage==='auth'?'AUTH_CONNECTION_FAILED':stage==='token'?'TOKEN_UNAVAILABLE':stage==='network'?'NETWORK_UNAVAILABLE':'INVALID_RESPONSE');}
         finally{clearTimeout(timer);}
       }
@@ -10019,7 +10020,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
         if(!results&&!cardAlimtalkSelections[cardAlimtalkKey()]){openCardAlimtalkReview();return;}
         setStudentCardMode('message');
         resetCardAlimtalk();var host=document.getElementById('cardAlimtalkPanel');host.hidden=false;
-        if(!cardAlimtalkController)cardAlimtalkController=TimetableAlimtalkUI.mount({host:host,previewDeadline:60000,
+        if(!cardAlimtalkController)cardAlimtalkController=TimetableAlimtalkUI.mount({host:host,previewDeadline:99000,
           onMemoSaved:async function(id){
             var key=cardAlimtalkKey(),generation=cardAlimtalkRequestGeneration;
             cardRosterCache.clear();
