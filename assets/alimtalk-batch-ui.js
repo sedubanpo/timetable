@@ -119,8 +119,9 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
   return ()=>{for(const n of controls)n.inert=false;root.removeEventListener('beforeunload',warn);};
  }
  const sidebar=host.id==='cardAlimtalkPanel'?document.getElementById('cardBatchPicker'):null;
- const reset=()=>{seq++;sidebar?.replaceChildren();};
- function view(){sidebar?.replaceChildren();const generation=++seq,key=JSON.stringify(context());host.hidden=false;host.replaceChildren();return ()=>generation===seq&&key===JSON.stringify(context());}
+ const footerSlot=host.id==='cardAlimtalkPanel'?document.getElementById('noticeSendBar'):null;
+ const reset=()=>{seq++;sidebar?.replaceChildren();footerSlot?.replaceChildren();};
+ function view(){reset();const generation=seq,key=JSON.stringify(context());host.hidden=false;host.replaceChildren();return ()=>generation===seq&&key===JSON.stringify(context());}
  const note=(s)=>el('p',s,'bulk-note');
  function loading(message){
   const box=el('div',undefined,'roster-loading');box.setAttribute('role','status');
@@ -250,7 +251,13 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    }
    if(!data.length){holds(held);host.append(note(mode==='changed'?'이전에 받은 안내와 내용이 다르고, 받는 번호까지 확인된 대상이 없습니다.':'현재 발송할 수 있는 대기 번호가 없습니다. 수신 결과는 전체 발송 이력에서 확인하세요.'));host.append(button(target?'이 학생 발송 이력 보기':'전체 발송 이력 보기',showHistory));return;}
    const chosen=new Set(),checks=[];
-   const bulk=el('label',undefined,'bulk-pick'),all=el('input');all.type='checkbox';bulk.append(all,document.createTextNode(' 가능한 번호 전체 선택 ('+data.length+'건)'));
+   const bulk=el('div',undefined,'batch-all-actions');
+   const selectionCount=el('span',undefined,'batch-person-count');
+   selectionCount.setAttribute('role','status');
+   const selectAll=button('전체 선택',()=>selectEveryRecipient(true));
+   const clearAll=button('선택 해제',()=>selectEveryRecipient(false));
+   selectAll.title='검색 조건과 관계없이 발송 가능한 모든 학생과 번호 선택';
+   bulk.append(selectionCount,selectAll,clearAll);
    const students=new Map();for(const item of data){if(!students.has(item.studentId))students.set(item.studentId,[]);students.get(item.studentId).push(item);}
    const studentPicks=[],filterButtons=[],hallPicks=new Map();
    let listFilter='all';
@@ -355,13 +362,17 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    ack.append(ck,document.createTextNode(' 수신자와 본문을 확인했습니다.'));
    const selected=el('strong',undefined,'bulk-selection'),guidance=el('span',undefined,'bulk-guidance');
    const send=button('',start);send.className='send-action';
-   foot.append(selected,ack,guidance,send);host.append(foot);
+   foot.append(selected,ack,guidance,send);
    const manifest=el('details',undefined,'bulk-manifest'),manifestTitle=el('summary'),manifestList=el('ul');
-   if(!target){manifest.append(manifestTitle,manifestList);host.insertBefore(manifest,foot);}
-   all.onchange=()=>{for(const item of data)setChosen(item.ticket,all.checked);sync();};
+   if(!target){manifest.append(manifestTitle,manifestList);host.append(manifest);}
+   (footerSlot||host).append(foot);
+   function selectEveryRecipient(include){
+    for(const item of data)setChosen(item.ticket,include);
+    sync();
+   }
    function sync(){
     ck.checked=false;ck.disabled=!chosen.size;
-    all.checked=chosen.size===data.length;all.indeterminate=chosen.size>0&&!all.checked;
+    selectAll.disabled=chosen.size===data.length;clearAll.disabled=!chosen.size;
     for(const [check,ticket] of checks)check.checked=chosen.has(ticket);
     if(!target){
      paintPicker();
@@ -370,6 +381,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
       const recipients=items.filter(item=>chosen.has(item.ticket));
       if(recipients.length)manifestList.append(el('li',items[0].name+' · '+recipients.map(item=>item.relation+' '+item.masked+(item.channel==='LMS'?' · 문자 전용':'')).join(' / ')));
      }
+     selectionCount.textContent=manifestList.childElementCount+' / '+students.size+'명 선택';
      manifest.hidden=!chosen.size;
      manifestTitle.textContent='최종 발송 명단 · '+manifestList.childElementCount+'명 · '+chosen.size+'건';
     }
@@ -381,7 +393,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    sync();
    async function start(){
     if(sending||send.disabled||!current()||!ck.checked||!chosen.size)return;
-    sending=true;send.disabled=true;const unlock=lock();sidebar?.replaceChildren();
+    sending=true;send.disabled=true;const unlock=lock();sidebar?.replaceChildren();footerSlot?.replaceChildren();
     const selection=data.filter(x=>chosen.has(x.ticket)),total=selection.length,batches=Math.ceil(total/BATCH_SIZE);
     const card=el('section',undefined,'batch-journey'),meta=el('span',date+'  /  '+who+'  /  '+(mode==='changed'?'변경 안내':'시간표 안내'),'batch-meta');
     const title=el('h3','알림톡 발송 중'),icon=el('span',undefined,'batch-orbit');icon.setAttribute('aria-hidden','true');

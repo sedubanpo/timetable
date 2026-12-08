@@ -2,8 +2,6 @@
 #studentImageModal .batch-bar .recipient-switch,#studentImageModal .batch-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 #studentImageModal .batch-bar button,#batchRosterStatus button{font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:#24415c;background:#fff;border:1px solid #c6d2df;border-radius:7px;padding:8px 12px;min-height:40px}
 #studentImageModal .batch-bar .recipient-switch button[aria-pressed=true]{background:#183e62;color:#fff;border-color:#183e62}
-#studentImageModal #batchInitial{background:#1d4d78;color:#fff;border-color:#1d4d78}
-#studentImageModal #batchChanges{background:#fff5ce;border-color:#d9bb5c;color:#674b0e}
 #studentImageModal button:focus-visible,#studentImageModal summary:focus-visible{outline:3px solid #4272bd;outline-offset:2px}
 #studentImageModal .batch-bar button:active{transform:scale(.96)}
 #studentImageModal #batchRosterStatus{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:8px;color:#536778;font-size:13px}
@@ -333,3 +331,128 @@
 #studentImageModal #cardBatchPicker .batch-student-picker>h4{align-self:center}
 #studentImageModal #cardBatchPicker .batch-student-picker>.bulk-pick{min-height:30px;font-size:13px}
 #studentImageModal #cardBatchPicker .batch-student-picker>:nth-child(n+3){grid-column:1/-1}
+
+/* Dispatch navigation, roster and message share one work surface. */
+#studentImageModal .dispatch-shell{display:contents}
+#studentImageModal[data-card-mode=message] .dispatch-shell{
+ --dispatch-ink:#26376b;--dispatch-rail:#293d78;--dispatch-wash:#f4f5fb;
+ display:flex;flex:1;min-width:0;min-height:0;overflow:hidden;border:1px solid #d6dbea;border-radius:18px;
+}
+#studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{
+ display:flex;flex-flow:column nowrap;align-items:stretch;justify-content:space-between;flex:0 0 108px;
+ gap:20px;margin:0;padding:18px 8px;overflow:auto;background:var(--dispatch-rail);color:white;border:0;border-radius:0;
+}
+#studentImageModal .dispatch-shell .batch-actions,#studentImageModal .dispatch-shell .recipient-switch{
+ display:flex;flex-flow:column nowrap;align-items:stretch;gap:4px;margin:0;
+}
+#studentImageModal .dispatch-shell .batch-actions button{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;
+ border:0;border-radius:12px;background:transparent;color:#e4e9fc;font-size:13px;font-weight:600;
+}
+#studentImageModal .dispatch-shell .batch-actions button:hover{background:#384d89;color:white}
+#studentImageModal .dispatch-shell .batch-actions [aria-current=page]{background:#f0f2ff;color:#243970}
+#studentImageModal .dispatch-shell .recipient-switch{padding-top:12px;border-top:1px solid #6474a4}
+#studentImageModal .dispatch-shell .recipient-switch button{background:transparent;color:#e0e6fa;border:0;border-radius:7px;font-size:12px;min-height:34px;padding:5px}
+#studentImageModal .dispatch-shell .recipient-switch [aria-pressed=true]{background:#495e99;color:white;box-shadow:inset 3px 0 #c7d4ff}
+#studentImageModal .dispatch-shell #cardDeliveryWorkspace{min-width:0;border:0;border-radius:0}
+#studentImageModal[data-card-mode=message] .student-list-panel{padding:16px;background:var(--dispatch-wash)}
+#studentImageModal[data-card-mode=message] .student-list-panel #studentImageList{background:transparent}
+#studentImageModal[data-card-mode=message] .student-preview-panel-head{padding:13px 20px;color:var(--dispatch-ink)}
+#studentImageModal[data-card-mode=message] .card-workarea{background:#fcfcfe}
+#studentImageModal .dispatch-shell #noticeBackToRoster{display:none}
+#studentImageModal .dispatch-shell .batch-notice-preview{margin:0;padding:0}
+#studentImageModal .dispatch-shell .batch-student-picker{display:grid;grid-template-columns:1fr;gap:10px}
+#studentImageModal .batch-all-actions{display:flex;align-items:center;gap:5px;grid-column:1/-1}
+#studentImageModal .batch-all-actions button{padding:7px 11px;border:1px solid #a3afd0;border-radius:8px;background:white;color:#2b4077;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+#studentImageModal .batch-all-actions button:first-of-type{border-color:#314982;background:#314982;color:white}
+#studentImageModal .batch-all-actions button:disabled{opacity:.49;cursor:default}
+#studentImageModal .batch-person-count{margin-right:auto;color:#405071;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#studentImageModal #cardBatchPicker .batch-student-picker{grid-template-columns:1fr}
+#studentImageModal #cardBatchPicker .batch-student-names .roster-hall{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));align-items:stretch;gap:1px;
+ padding:0 0 9px;border-bottom:1px solid #dce0ef;
+}
+#studentImageModal #cardBatchPicker .roster-hall h4{grid-column:1/-1;margin:4px 0;color:#384a79}
+#studentImageModal #cardBatchPicker .roster-hall>label{
+ display:flex;align-items:center;gap:6px;min-height:34px;padding:2px 5px;border:0;border-radius:5px;background:transparent;
+ color:#34405e;font-size:14px;cursor:pointer;
+}
+#studentImageModal input[type=checkbox]{accent-color:#354f92}
+#studentImageModal #cardBatchPicker .roster-hall>label:has(input:checked){background:#e3e9fa;color:#233a74}
+#studentImageModal #cardBatchPicker .roster-hall>label:hover{background:#eaedf7}
+#studentImageModal #cardBatchPicker .roster-hall[hidden],#studentImageModal #cardBatchPicker .roster-hall>label[hidden]{display:none}
+#studentImageModal .notice-date-nav{display:flex;align-items:stretch;padding:3px;gap:2px;background:#f3f4fa;border:1px solid #dce0ed;border-radius:12px}
+#studentImageModal .notice-date-nav button{display:grid;place-content:center;gap:2px;min-width:50px;padding:5px 11px;border:0;border-radius:8px;background:transparent;color:#465473;font:inherit;font-size:13px;font-weight:650;line-height:1.15;cursor:pointer}
+#studentImageModal .notice-date-nav small{font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
+#studentImageModal .notice-date-nav i{font-style:normal;color:#6c7da3}
+#studentImageModal .notice-date-nav button:hover:not(:disabled){background:#e5e9f5}
+#studentImageModal .notice-date-nav .current,#studentImageModal .notice-date-nav #noticeOtherDay{background:white;box-shadow:0 1px 4px #23386628;color:#243c7b}
+#studentImageModal .notice-date-nav button:disabled{color:#8c94a5;cursor:default}
+#studentImageModal .notice-date-nav #noticeOtherDay[hidden]{display:none}
+#studentImageModal .card-modal-head{margin-bottom:14px}
+#studentImageModal[data-card-mode=image] .notice-date-nav{margin-left:auto}
+#studentImageModal #noticeCalendar{position:fixed;inset:0;width:min(570px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 28px);margin:auto;padding:0;overflow:auto;box-sizing:border-box;border:1px solid #d4daea;border-radius:18px;background:white;color:#273554;text-align:left;box-shadow:0 20px 70px #0e193f35;font-family:inherit}
+#noticeCalendar::backdrop{background:rgba(21,31,61,.37)}
+#noticeCalendar button{font:inherit;cursor:pointer}
+#noticeCalendar .notice-cal-head,.notice-month-head{display:flex;align-items:center;justify-content:space-between}
+#noticeCalendar .notice-cal-head{padding:14px 18px;border-bottom:1px solid #e4e7f0}
+#noticeCalendar h2,#noticeCalendar h3{margin:0;color:#26386b;line-height:1.35}
+#noticeCalendar h2{font-size:19px}
+#noticeCalendar .notice-cal-head button,#noticeCalendar .notice-month-head button{width:34px;height:34px;background:#f3f5fa;color:#455779;border:0;border-radius:9px;font-size:23px;line-height:1}
+#noticeCalendar .notice-cal-layout{display:grid;grid-template-columns:1.4fr 1fr}
+#noticeCalendar .notice-cal-month{padding:14px 16px}
+#noticeCalendar .notice-week,#noticeMonthDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+#noticeCalendar .notice-week{margin:13px 0 4px;font-size:12px;color:#647089}
+#noticeMonthDays button{display:flex;position:relative;align-items:center;justify-content:center;min-width:0;min-height:37px;padding:0;border:0;border-radius:9px;background:#f1f3fa;color:#253962;font-size:14px;font-weight:650}
+#noticeMonthDays button:disabled{background:transparent;color:#9aa2b1;font-weight:400;cursor:default}
+#noticeMonthDays [aria-current=date]{box-shadow:inset 0 0 0 1px #586d9d}
+#noticeMonthDays button[aria-pressed=true]:not(:disabled){background:#304780;color:white}
+#noticeMonthDays i,.notice-cal-legend i{display:block;width:4px;height:4px;border-radius:100%;background:currentColor}
+#noticeMonthDays i{position:absolute;bottom:4px}
+#noticeCalendar .notice-cal-legend{display:flex;align-items:center;gap:7px;margin:10px 0 0;color:#616e87;font-size:11px}
+#noticeCalendar .notice-cal-detail{display:flex;flex-direction:column;gap:8px;padding:19px 16px;background:#f3f5fb;border-left:1px solid #e2e6f1}
+#noticeDetailAudience{font-size:12px;color:#546484;font-weight:650}
+#noticeDetailDate{font-size:19px}
+#noticeDaySheet{max-width:100%}
+#noticeDayStats{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:7px;margin:7px 0;color:#52617b;font-size:13px}
+#noticeDayStats .notice-day-count{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
+#noticeDayStats .notice-day-count strong{color:#263b72;font-size:16px;font-variant-numeric:tabular-nums}
+#noticeDayStats [data-state=sent] strong{color:#216b57}
+#noticeDayStats button{padding:4px 9px;border-radius:6px;background:white;border:1px solid #ccd4e4}
+#noticeCalendar #noticeOpenDay{width:100%;min-height:38px;margin-top:auto;background:#304780;color:white;border:0;border-radius:9px;font-size:14px;font-weight:650}
+#noticeCalendar #noticeOpenDay:disabled{opacity:.45;cursor:default}
+#studentImageModal :is(.notice-date-nav,.batch-actions,.recipient-switch,.batch-all-actions,#noticeCalendar) button:focus-visible{outline:3px solid #83a3f3;outline-offset:1px}
+@media(min-width:721px){#studentImageModal[data-card-mode=message] .dispatch-shell #cardDeliveryWorkspace{grid-template-columns:minmax(255px,.85fr) minmax(0,1.45fr)}}
+@media(max-width:720px){
+ #studentImageModal[data-card-mode=message] .dispatch-shell{flex-direction:column;border-radius:12px}
+ #studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{flex:0 0 auto;flex-direction:row;align-items:center;gap:5px;padding:4px 6px;overflow:auto}
+ #studentImageModal .dispatch-shell .batch-actions,#studentImageModal .dispatch-shell .recipient-switch{flex-direction:row;gap:2px}
+ #studentImageModal .dispatch-shell .batch-actions{flex:1}
+ #studentImageModal .dispatch-shell .batch-actions button{min-height:39px;gap:2px;padding:3px 5px;font-size:11px;white-space:nowrap}
+ #studentImageModal .dispatch-shell .batch-actions svg{width:15px;height:15px}
+ #studentImageModal .dispatch-shell .recipient-switch{border:0;padding:0}
+ #studentImageModal .dispatch-shell .recipient-switch button{min-height:32px;white-space:nowrap;font-size:11px}
+ #studentImageModal .dispatch-shell .recipient-switch [aria-pressed=true]{box-shadow:inset 0 -2px #c7d4ff}
+ #studentImageModal[data-card-mode=message] .student-list-panel{padding:8px}
+ #studentImageModal[data-card-mode=message] .student-preview-panel-head{padding:7px 10px}
+ #studentImageModal .notice-date-nav{padding:2px;gap:0}
+ #studentImageModal .notice-date-nav button{min-width:34px;padding:3px 6px;font-size:12px}
+ #studentImageModal .card-modal-head{margin-bottom:6px}
+ #studentImageModal .dispatch-shell #cardDeliveryWorkspace{flex:1}
+}
+@media(max-width:500px){
+ #noticeCalendar .notice-cal-layout{grid-template-columns:1fr}
+ #noticeCalendar .notice-cal-detail{border-left:0;border-top:1px solid #e2e6f1;padding:12px 16px}
+ #noticeDayStats .notice-day-count{width:auto;flex:1 0 40%}
+ #noticeDayStats{margin:2px 0}
+}
+
+#studentImageModal #noticeSendBar:empty{display:none}
+#studentImageModal #noticeSendBar .bulk-send-footer{position:static;margin:0;padding:10px 16px;background:white;box-shadow:none}
+#studentImageModal #noticeSendBar .send-action{padding:8px 14px;border:0;border-radius:8px;background:#304780;color:white;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+#studentImageModal #noticeSendBar .send-action:disabled{background:#dce1ed;color:#53647e;cursor:default}
+@media(max-width:720px){
+ #studentImageModal #noticeSendBar .bulk-send-footer{gap:4px 8px;padding:6px 10px}
+ #studentImageModal #noticeSendBar .bulk-selection{flex-basis:100%;font-size:12px}
+ #studentImageModal #noticeSendBar .send-action{min-height:34px;padding:6px 9px}
+}

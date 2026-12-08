@@ -96,3 +96,59 @@ test('an outdated bulk snapshot clears both the pending roster and its loading s
  assert.match(document.getElementById('cardAlimtalkPanel').textContent,/실시간으로 전환/);
  assert.equal(document.querySelector('#batchRosterStatus .batch-orbit'),null);
 });
+
+for(const file of ['Index.html','docs/index.html']){
+ test(file+' calendar inspects only generated dates, keeps the current roster intact and rejects stale replies',async t=>{
+  const {window:w,document:d,evaluate}=openTimetablePage(file,t);
+  w.TimetableAlimtalk=require('../assets/alimtalk-contract');
+  const names=['12/7(월)','12/8(화)','12/9(수)_직보','12/9(수)_직보 백업'];
+  w.getNavigableSheetNames=()=>names;
+  w.noticeToday=()=> '2026-12-08';w.attendanceDateKey=name=>'2026-12-'+name.match(/\/(\d+)/)[1].padStart(2,'0');
+  evaluate("currentSheetName='12/8(화)';cardAudience='guardian';studentCardMode='message';");
+  const dialog=d.getElementById('noticeCalendar');
+  dialog.showModal=()=>dialog.setAttribute('open','');dialog.close=()=>dialog.removeAttribute('open');
+  w.syncCardSheet();assert.match(d.querySelector('[data-offset="0"]').textContent,/오늘.*12월 8일/);
+  const requests=[],moves=[];w.cardAlimtalkApi=(action,input,scope)=>new Promise(resolve=>requests.push({action,input,scope,resolve}));
+  w.changeCardSheet=sheet=>moves.push(sheet);
+  w.quickNoticeDay(0);await new Promise(r=>setImmediate(r));
+  assert(dialog.open);assert(d.querySelector('[data-date="2026-12-06"]').disabled);
+  assert.equal(requests[0].input.sheetHint,names[1]);assert.equal(requests[0].action,'batchRoster');
+  d.querySelector('[data-date="2026-12-09"]').click();await new Promise(r=>setImmediate(r));
+  assert.equal(requests[1].input.sheetHint,names[2]);assert.equal(requests[1].scope,'calendar');
+  requests[1].resolve({rows:[{studentId:'a',state:'sent'},{studentId:'a',state:'sent'},{studentId:'b',state:'unsent'}]});
+  await new Promise(r=>setImmediate(r));
+  requests[0].resolve({rows:[]});await new Promise(r=>setImmediate(r));
+  const stats=d.getElementById('noticeDayStats');assert.match(stats.textContent,/발송 완료1명미발송1명/);
+  assert.deepEqual(moves,[]);w.applyNoticeDay();assert.deepEqual(moves,[names[2]]);assert(!dialog.open);
+  w.cardAudience='student';w.openNoticeCalendar('2026-12-09');await new Promise(r=>setImmediate(r));
+  assert.equal(requests[2].input.audience,'student');
+  requests[2].resolve({rows:[]});await new Promise(r=>setImmediate(r));assert.match(stats.textContent,/발송 완료0명미발송0명/);
+  w.moveNoticeMonth(1);assert.equal(d.getElementById('noticeMonthLabel').textContent,'2027년 1월');
+  w.quickNoticeDay(-1);assert.equal(moves.at(-1),names[0]);
+ });
+}
+
+test('the live bulk sidebar selects across halls for both audiences and clears the fixed confirmation bar on exit',async t=>{
+ const {window:w,document:d,evaluate}=openTimetablePage('docs/index.html',t);
+ evaluate(require('node:fs').readFileSync('assets/alimtalk-batch-ui.js','utf8'));
+ w.TimetableAlimtalk=require('../assets/alimtalk-contract');
+ w.HTMLElement.prototype.scrollIntoView=()=>{};
+ evaluate("currentSheetName='12/9(수)';studentCardMode='message'");
+ const rows=['1관','3관','혼합'].map((building,i)=>({building,name:'학생'+i,studentId:'id'+i,state:'unsent'}));
+ w.cardAlimtalkApi=async(action,{audience})=>{
+  assert.equal(action,'batchPreview');
+  return {rows,items:rows.flatMap((r,i)=>(audience==='guardian'&&i===0?['모','부']:['본인']).map(relation=>({...r,relation,masked:'테스트 번호',text:'테스트 본문',ticket:r.studentId+relation})))};
+ };
+ d.getElementById('studentImageModal').style.display='flex';
+ const picker=d.getElementById('cardBatchPicker'),footer=d.getElementById('noticeSendBar');
+ for(const audience of ['guardian','student']){
+  if(audience==='guardian')await w.openCardBulk('unsent');
+  else{w.setCardAudience('student');await new Promise(r=>setImmediate(r));}
+  picker.querySelector('[aria-label="1관 표시 학생 전체 선택"]').click();
+  [...picker.querySelectorAll('button')].find(b=>b.textContent==='전체 선택').click();
+  assert.equal(picker.querySelector('.batch-person-count').textContent,'3 / 3명 선택');
+  const send=footer.querySelector('.send-action');
+  assert.match(send.textContent,new RegExp(audience==='guardian'?'학부모 4건':'학생 본인 3건'));assert(send.disabled);
+ }
+ w.resetCardAlimtalk();assert.equal(footer.childElementCount,0);assert.equal(picker.childElementCount,0);
+});

@@ -122,6 +122,12 @@ function reportBulkRosterError(error){
  cardRosterError=TimetableBatchUI.errorText(error);cardRosterSourceBlocked=!!error.sourceProblem;
  filterStudentImageList({background:true});
 }
+function markNoticeSection(mode){
+ document.querySelectorAll('[data-notice-view]').forEach(button=>{
+  if(button.dataset.noticeView===mode)button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ });
+}
 function openCardBulk(mode){
  resetCardAlimtalk();
  const host=document.getElementById('cardAlimtalkPanel');
@@ -131,8 +137,10 @@ function openCardBulk(mode){
  document.querySelector('#studentImageModal .student-preview-panel-sub').textContent='';
  document.getElementById('rosterDetail')?.replaceChildren();
  host.hidden=false;host.dataset.bulk='true';host.dataset.bulkMode=mode;
- if(mode==='history')cardBulkUI.history();else cardBulkUI.review(mode);
+ markNoticeSection(mode);
+ const ready=mode==='history'?cardBulkUI.history():cardBulkUI.review(mode);
  host.scrollIntoView({block:'nearest'});
+ return ready;
 }
 // Open a fresh server-reviewed plan for exactly one student and the current audience.
 function openCardRosterAction(name,state){

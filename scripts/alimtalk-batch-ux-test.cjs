@@ -11,13 +11,13 @@ function setup(api,refresh=()=>{},audience='student'){
  return {dom,w,host,ui,find};
 }
 const preview={items:[{ticket:'synthetic',studentId:'s',name:'가상학생',relation:'학생',masked:'가상 번호',text:'가상 본문'}],rows:[{name:'가상학생'},{name:'번호없는학생',issue:'본인 번호 없음 · 학부모만 안내'},{name:'미연결학생',issue:'학생 연결 확인 필요'}],batchSize:40,previewId:'synthetic'};
-async function start(s){await s.ui.review('unsent');const all=s.host.querySelector('.bulk-pick input');all.click();s.host.querySelector('.bulk-send-footer input').click();return s.host.querySelector('.send-action').onclick();}
+async function start(s){await s.ui.review('unsent');const all=s.find('전체 선택');all.click();s.host.querySelector('.bulk-send-footer input').click();return s.host.querySelector('.send-action').onclick();}
 test('preparation separates parent-only students from repairable holds and resets confirmation on selection changes',async()=>{
  const s=setup(async()=>preview);try{await s.ui.review('unsent');
  assert.deepEqual([...s.host.querySelectorAll('.bulk-holds summary')].map(x=>x.textContent),['학부모만 안내 1명','정보 확인 필요 1명']);
  assert.match(s.host.querySelector('.bulk-selection').textContent,/2026-11-12 · 학생 본인 · 0건 선택/);
- const all=s.host.querySelector('.bulk-pick input'),ack=s.host.querySelector('.bulk-send-footer input'),send=s.host.querySelector('.send-action');
- assert(send.disabled);all.click();ack.click();assert(!send.disabled);all.click();assert(send.disabled);assert(!ack.checked);
+ const all=s.find('전체 선택'),ack=s.host.querySelector('.bulk-send-footer input'),send=s.host.querySelector('.send-action');
+ assert(send.disabled);all.click();ack.click();assert(!send.disabled);s.find('선택 해제').click();assert(send.disabled);assert(!ack.checked);
  }finally{s.dom.window.close();}
 });
 for(const audience of ['guardian','student']){
@@ -36,7 +36,7 @@ for(const audience of ['guardian','student']){
    const picker=s.host.querySelector('.batch-student-picker');
    const byName=name=>[...picker.querySelectorAll('.batch-student-names label')].find(label=>label.textContent===name);
    const ack=s.host.querySelector('.bulk-send-footer input');
-   picker.querySelector('.bulk-pick input').click();ack.click();
+   s.find('전체 선택').click();ack.click();
    const search=picker.querySelector('[type=search]');search.value='학생B';search.dispatchEvent(new s.w.Event('input'));
    byName('학생B').querySelector('input').click();
    assert(!ack.checked);assert(s.host.querySelector('.send-action').disabled);
@@ -227,3 +227,26 @@ test('building selection acts on visible students and never includes a hidden me
   assert(!s.host.querySelector('[aria-label="혼합 표시 학생 전체 선택"]').checked);
  }finally{s.dom.window.close();}
 });
+
+for(const audience of ['guardian','student']){
+ test(audience+' global selection includes every eligible building and contact from a partial, filtered selection',async()=>{
+  const items=['A','B','C'].flatMap((id,i)=>(audience==='guardian'&&i===1?['모','부']:['본인']).map(relation=>({
+   ...preview.items[0],studentId:id,name:id,relation,ticket:id+relation
+  })));
+  const rows=['A','B','C'].map((id,i)=>({studentId:id,name:id,building:['1관','3관','혼합'][i]}));
+  rows.push({studentId:'D',name:'D',issue:'번호 확인 필요'});
+  const s=setup(async action=>{assert.equal(action,'batchPreview');return {...preview,rows,items};},()=>{},audience);
+  try{
+   await s.ui.review('unsent');
+   s.host.querySelector('[aria-label="1관 표시 학생 전체 선택"]').click();
+   assert.equal(s.host.querySelector('.batch-person-count').textContent,'1 / 3명 선택');
+   const search=s.host.querySelector('input[type=search]');search.value='A';search.dispatchEvent(new s.w.Event('input'));
+   s.find('포함').click();s.find('전체 선택').click();
+   assert.equal(s.host.querySelector('.batch-person-count').textContent,'3 / 3명 선택');
+   assert.equal(s.host.querySelectorAll('.bulk-manifest li').length,3);
+   assert.match(s.host.querySelector('.bulk-selection').textContent,new RegExp(items.length+'건 선택'));
+   assert(s.host.querySelector('.send-action').disabled);
+   s.find('선택 해제').click();assert.equal(s.host.querySelector('.batch-person-count').textContent,'0 / 3명 선택');
+  }finally{s.dom.window.close();}
+ });
+}
