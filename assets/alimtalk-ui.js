@@ -28,7 +28,7 @@
     const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b;};
     function reset(){generation++;preview=null;selection=[];busy=false;host.replaceChildren();}
     function shell(){host.replaceChildren();host.append(el('h3','알림톡 안내'));const note=el('p','받는 번호와 수업 시각을 확인해 주세요.');host.append(note);}
-    function error(e,previewRead){if(previewRead)shell();const messages={MEMO_REVIEW_CHANGED:'비고 또는 수업 내용이 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',RESULT_UNCERTAIN:'저장 결과를 확인하지 못했습니다. 미리보기를 다시 조회해 저장 여부를 확인하세요.',TIMEOUT:previewRead?'미리보기 조회 시간이 초과되었습니다. 잠시 후 다시 확인해 주세요.':'요청 시간이 초과되었습니다. 재발송 전에 발송 결과를 확인하세요.',AUTH_CONNECTION_FAILED:'로그인 연결을 불러오지 못했습니다.',TOKEN_UNAVAILABLE:'로그인 인증을 확인하지 못했습니다. 로그인 상태를 확인해 주세요.',NETWORK_UNAVAILABLE:'알림톡 서버에 연결하지 못했습니다. 네트워크 또는 브라우저 차단을 확인하세요.',INVALID_RESPONSE:'서버 응답을 해석하지 못했습니다.',UNAUTHORIZED:'허브 로그인 상태를 확인해 주세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 시간표·데스크 접근 권한을 확인해 주세요.',SESSION_CHANGED:'학생·날짜·로그인 상태가 변경됐습니다.'};const code=e&&typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'UI_ERROR';const p=el('p','확인을 완료하지 못했습니다. '+(messages[code]||'확인 코드: '+code));p.setAttribute('role','alert');host.append(p,button('미리보기 다시 확인',()=>load()),button('발송 결과 확인',()=>showResults()));}
+    function error(e,previewRead){if(previewRead)shell();const messages={SNAPSHOT_OUTDATED:'원본 시간표가 바뀌었습니다. 최신 스냅샷을 저장하고 미리보기를 다시 열어 주세요.',MEMO_REVIEW_CHANGED:'비고 또는 수업 내용이 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',RESULT_UNCERTAIN:'저장 결과를 확인하지 못했습니다. 미리보기를 다시 조회해 저장 여부를 확인하세요.',TIMEOUT:previewRead?'미리보기 조회 시간이 초과되었습니다. 잠시 후 다시 확인해 주세요.':'요청 시간이 초과되었습니다. 재발송 전에 발송 결과를 확인하세요.',AUTH_CONNECTION_FAILED:'로그인 연결을 불러오지 못했습니다.',TOKEN_UNAVAILABLE:'로그인 인증을 확인하지 못했습니다. 로그인 상태를 확인해 주세요.',NETWORK_UNAVAILABLE:'알림톡 서버에 연결하지 못했습니다. 네트워크 또는 브라우저 차단을 확인하세요.',INVALID_RESPONSE:'서버 응답을 해석하지 못했습니다.',UNAUTHORIZED:'허브 로그인 상태를 확인해 주세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 시간표·데스크 접근 권한을 확인해 주세요.',SESSION_CHANGED:'학생·날짜·로그인 상태가 변경됐습니다.'};const code=e&&typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'UI_ERROR';const p=el('p','확인을 완료하지 못했습니다. '+(messages[code]||'확인 코드: '+code));p.setAttribute('role','alert');host.append(p,button('미리보기 다시 확인',()=>load()),button('발송 결과 확인',()=>showResults()));}
     async function run(fn,operationDeadline=deadline,previewRead=false){
       if(busy)return;
       busy=true;const g=++generation;requestContext=JSON.stringify(context());
@@ -51,7 +51,7 @@
     function locked(b){b.disabled=true;b.dataset.locked='true';return b;}
     function draw(p){
       shell();preview=p;
-      if(p.snapshotAt)host.append(el('p',new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 발송 직전 원본 재확인'));
+      if(p.snapshotAt)host.append(el('p',new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 발송 전 원본과 저장본 대조'));
       if(p.snapshotDiffers)host.append(el('p','현재 시간표와 저장본이 다릅니다. 변경분을 미리보려면 스냅샷을 다시 저장하세요.'));
       if(p.testMode)host.append(el('p','관리자 테스트 전용 · '+(p.realScheduleTest?'실제 학생 일정':'가상 학생 일정')+' · '+p.testRecipient+' · 실제 학부모에게는 발송하지 않습니다.'));
       if(!p.rows?.length){host.append(el('p','확인할 학생이 없습니다.'));return;}

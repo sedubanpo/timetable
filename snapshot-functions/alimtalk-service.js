@@ -50,7 +50,7 @@ function createService({authorize,loadDay,store,provider,now=Date.now,deadline=8
     if(input.targets.some(t=>typeof t.studentId!=='string'||!t.studentId||t.studentId.length>128))fail('STUDENT_ID_REQUIRED');
     if(input.targets.some(t=>t.recipientIds!==undefined&&(!Array.isArray(t.recipientIds)||t.recipientIds.length>10||t.recipientIds.some(id=>typeof id!=='string'||id.length>128))))fail('INVALID_RECIPIENTS');
     if(new Set(input.targets.map(t=>t.studentId)).size!==input.targets.length)fail('DUPLICATE_STUDENT');
-    const day=await bounded(signal=>loadDay(actor,input.date,input.targets.map(t=>t.studentId),signal,preparing?{preparation:{version:input.gridVersion},sheetHint:input.sheetHint}:undefined),loadDayDeadline);
+    const day=await bounded(signal=>loadDay(actor,input.date,input.targets.map(t=>t.studentId),signal,preparing?{preparation:{version:input.gridVersion},sheetHint:input.sheetHint}:{verifySaved:true,sheetHint:input.sheetHint}),loadDayDeadline);
     if(day.academyId!==actor.academyId||day.date!==input.date||day.complete!==true||!day.revision||!day.mappingRevision)fail('SOURCE_NOT_VERIFIED');
     const selectedFor=(s,t)=>(s.recipients||[]).filter(r=>!t.recipientIds?.length||t.recipientIds.includes(r.id));
     const needsKakao=input.targets.some(t=>!selectedFor(day.students.find(s=>s.id===t.studentId)||{},t).every(r=>r.channel==='LMS'));

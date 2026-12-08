@@ -66,10 +66,10 @@ test('accepted messages stay explicitly unconfirmed; active range, elapsed time 
  }finally{s.dom.window.close();}
 });
 test('known preflight rejection explains unsent remainder; uncertain outcome never offers automatic retry',async()=>{
- for(const code of ['BATCH_CHANGED','TIMEOUT']){
-  let calls=0;const s=setup(async action=>{if(action==='batchPreview')return preview;calls++;throw Object.assign(Error(),{code});});
+ for(const code of ['BATCH_CHANGED','SOURCE_TIMEOUT','TIMEOUT']){
+  let calls=0;const s=setup(async action=>{if(action==='batchPreview')return preview;calls++;throw Object.assign(Error(),{code,beforeDispatch:code==='SOURCE_TIMEOUT'});});
   try{await start(s);assert.equal(calls,1);assert(s.find('전체 발송 이력 보기'));
-   if(code==='BATCH_CHANGED'){assert.match(s.host.textContent,/남은 1건은 발송하지 않았습니다/);assert(s.find('남은 대상 다시 확인'));}
+   if(code!=='TIMEOUT'){assert.match(s.host.textContent,/남은 1건은 발송하지 않았습니다/);assert(s.find('남은 대상 다시 확인'));}
    else{assert.match(s.host.textContent,/접수되었을 수 있습니다/);assert(!s.find('남은 대상 다시 확인'));}
   }finally{s.dom.window.close();}
  }

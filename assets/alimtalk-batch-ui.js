@@ -13,7 +13,7 @@ function sourceProblemText(problem){
  if(problem.count>lines.length)lines.push('외 '+(problem.count-lines.length)+'건');
  return [problem.sheet+' 원본 시간표에서 '+problem.count+'개 항목을 확인해 주세요.',...lines,'원본 시트를 수정한 뒤 다시 확인을 누르세요.'].join('\n');
 }
-const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
+const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({SNAPSHOT_OUTDATED:'원본 시간표가 바뀌었습니다. 최신 시간표를 조회해 스냅샷을 저장한 뒤 명단을 다시 확인하세요.',BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
  PREVIEW_EXPIRED:'검토 시간이 지났거나 대상이 바뀌었습니다. 다시 검토하세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 허브 로그인과 시간표·데스크 접근 권한을 확인해 주세요.',
  RESULT_UNCERTAIN:'서버에서 이번 묶음의 결과를 확정하지 못했습니다.',TIMEOUT:'서버 응답이 늦어 이번 묶음의 결과를 확인하지 못했습니다.',NETWORK_UNAVAILABLE:'네트워크 연결이 끊겼습니다.',SOURCE_TIMEOUT:'시간표를 읽는 데 평소보다 오래 걸립니다. 잠시 후 다시 확인해 주세요.',SOURCE_UNAVAILABLE:'시간표 서버에 연결할 수 없습니다. 잠시 후 다시 확인해 주세요.',SOURCE_SHEET_UNCONFIRMED:'이 수업일의 발송용 시간표를 특정할 수 없습니다. 원본 시트 목록에서 날짜와 시트 이름을 확인해 주세요.',SOURCE_INCOMPLETE:'원본 시간표에 해석할 수 없는 수업이 있습니다.',RATE_LIMIT:'잠시 후 이력을 확인하고 다시 검토하세요.',
  RECEIPT_FOUND:'기존 접수 기록이 확인되거나 상태가 바뀌었습니다. 발송 이력을 갱신해 주세요.',RECEIPT_REVIEW_REQUIRED:'접수 미확정 기록만 미접수 확인 처리할 수 있습니다.',RECEIPT_REVIEW_TOO_EARLY:'최초 요청 후 10분 동안은 접수 기록을 다시 확인해 주세요.',
@@ -106,7 +106,7 @@ function renderChanges(host,p,who){
   group.append(body('현재 안내 본문',student.current));host.append(group);
  }
 }
-function mount({host,api,context,refresh,onBack}){
+function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
  let seq=0,sending=false;
 
  // Only lock this modal. Session and date changes still invalidate outstanding requests.
@@ -135,6 +135,18 @@ function mount({host,api,context,refresh,onBack}){
    const details=el('details',undefined,'bulk-holds');details.append(el('summary',title+' '+items.length+'명'),note(help));
    items.forEach(r=>details.append(note(r.name+' · '+r.issue)));host.append(details);
   }
+ }
+ function snapshotRecovery(current,reviewAgain){
+  const save=button('최신 시간표 저장하고 다시 확인',async()=>{
+   save.disabled=true;
+   save.textContent='최신 시간표 확인 중…';
+   try{
+    if(await onSnapshotOutdated()&&current()){await reviewAgain();return;}
+    if(current())save.textContent='저장 확인 필요 · 다시 확인';
+   }catch{if(current())save.textContent='저장 확인 필요 · 다시 확인';}
+   finally{save.disabled=false;}
+  });
+  return save;
  }
  function studentBack(target){
   if(target)host.prepend(button('← 학생 목록',()=>{reset();host.hidden=true;delete host.dataset.bulk;onBack?.();}));
@@ -165,7 +177,8 @@ function mount({host,api,context,refresh,onBack}){
    const allDelivered=results.every(r=>r.state==='DELIVERED'),attention=results.some(r=>['FAILED','UNKNOWN'].includes(r.state));
    status.replaceChildren(el('strong',allDelivered?'수신 완료':attention?'발송 결과 확인 필요':'발송 요청 접수 완료'),note(allDelivered?'안내 수신이 확인되었습니다.':attention?'실패 또는 미확정 건은 발송 이력에서 확인하세요.':'최종 수신 결과는 확인 중입니다. 다음 학생에게 이어서 발송할 수 있습니다.'));
   }catch(e){
-   if(current())status.replaceChildren(note(errorText(e)),note(attempted?'접수 여부는 발송 이력에서 확인하세요. 같은 요청을 자동으로 다시 보내지 않습니다.':'발송 전 확인을 완료하지 못해 보내지 않았습니다.'));
+   if(current()&&e.beforeDispatch)attempted=false;
+   if(current())status.replaceChildren(note(errorText(e)),note(attempted&&!e.beforeDispatch?'접수 여부는 발송 이력에서 확인하세요. 같은 요청을 자동으로 다시 보내지 않습니다.':'발송 전 확인을 완료하지 못해 보내지 않았습니다.'));
   }finally{
    sending=false;unlock();
    if(current()){
@@ -182,11 +195,11 @@ function mount({host,api,context,refresh,onBack}){
   const current=view(),{date,audience}=context(),who=audienceName(audience),showHistory=()=>history(target),reviewAgain=()=>review(mode,target,compareOnly);
   host.append(loading('최신 시간표와 발송 기록을 확인하고 있습니다…'));
   try{
-   const response=await api('batchPreview',{date,audience,mode,...(target?{studentIds:[target.studentId]}:{})});if(!current())return;
+   const response=await api('batchPreview',{date,audience,mode,verifySource:!compareOnly,...(target?{studentIds:[target.studentId]}:{})});if(!current())return;
    // Filter by stable student ID, never by display name; send only these server-issued tickets.
    const p=target?{...response,items:response.items.filter(r=>r.studentId===target.studentId),rows:response.rows.filter(r=>r.studentId===target.studentId),changes:(response.changes||[]).filter(r=>r.studentId===target.studentId),eligibleStudents:(response.eligibleStudents||[]).filter(r=>r.studentId===target.studentId)}:response;
    host.replaceChildren(el('h3',(target?target.name+' · ':'')+who+' · '+(mode==='changed'?'변경 대상자 발송':target?'발송 확인':'발송 대기 명단')),note(date+' 수업 안내 · 받을 번호를 선택하고 본문을 확인하세요.'));
-   if(p.snapshotAt)host.append(note(new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 발송 직전 원본 재확인'));
+   if(p.snapshotAt)host.append(note(new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 발송 전 원본과 저장본 대조'));
    if(p.snapshotDiffers)host.append(note('현재 시간표와 저장본이 다릅니다. 변경분을 미리보려면 스냅샷을 다시 저장하세요.'));
    studentBack(target);
    if(compareOnly){renderChanges(host,p,who);studentBack(target);return;}
@@ -340,9 +353,10 @@ function mount({host,api,context,refresh,onBack}){
      card.dataset.state='attention';title.textContent='발송을 멈췄습니다';
      const thisBatch=Math.min(BATCH_SIZE,total-offset);
      active.textContent='확인된 처리 '+done+'건 · 전체 '+total+'건';
-     const notStarted=['BATCH_CHANGED','PREVIEW_EXPIRED','TEMPLATE_MISMATCH','RATE_LIMIT'].includes(e?.code);
+     const notStarted=e?.beforeDispatch===true||['BATCH_CHANGED','PREVIEW_EXPIRED','TEMPLATE_MISMATCH','RATE_LIMIT'].includes(e?.code);
      hint.textContent=errorText(e)+(notStarted?' 남은 '+(total-offset)+'건은 발송하지 않았습니다.':' 이후 '+Math.max(0,total-offset-thisBatch)+'건은 요청하지 않았습니다. 자동으로 재시도하지 않습니다.');
-     if(notStarted)card.append(button('남은 대상 다시 확인',reviewAgain));
+     if(e?.code==='SNAPSHOT_OUTDATED'&&onSnapshotOutdated)card.append(snapshotRecovery(current,reviewAgain));
+     else if(notStarted)card.append(button('남은 대상 다시 확인',reviewAgain));
      else card.append(note('중단된 묶음 '+thisBatch+'건은 접수되었을 수 있습니다. 중복 발송을 막기 위해 이력에서 먼저 확인하세요.'));
     }finally{
      root.clearInterval(timer);tick();sending=false;unlock();
@@ -353,7 +367,7 @@ function mount({host,api,context,refresh,onBack}){
      }
     }
    }
-  }catch(e){if(current()){host.replaceChildren(note(errorText(e)),button('명단 다시 확인',reviewAgain));}}
+  }catch(e){if(current()){host.replaceChildren(note(errorText(e)),e?.code==='SNAPSHOT_OUTDATED'&&onSnapshotOutdated?snapshotRecovery(current,reviewAgain):button('명단 다시 확인',reviewAgain));}}
  }
  async function recoverUnreceived(record,target){
   if(sending)return;

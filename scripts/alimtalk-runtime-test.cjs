@@ -4,10 +4,15 @@ global.fetch=()=>{throw Error('OUTBOUND_FORBIDDEN');};
 function memoryDb(seed){const data=new Map(Object.entries(seed));let chain=Promise.resolve();const snap=(id,v)=>({id,exists:v!==undefined,data:()=>structuredClone(v)});const doc=path=>({get:async()=>snap(path.split('/').at(-1),data.get(path)),create:async v=>{assert(!data.has(path));data.set(path,structuredClone(v));},path});
  const query=(c,filters=[],limit=Infinity)=>({doc:id=>doc(c+'/'+id),select:()=>query(c,filters,limit),where:(k,op,v)=>query(c,[...filters,[k,op,v]],limit),limit:n=>query(c,filters,n),get:async()=>{const rows=[...data].filter(([p,v])=>p.startsWith(c+'/')&&filters.every(([k,op,x])=>op==='=='?v[k]===x:op==='array-contains'?(v[k]||[]).includes(x):op==='in'?x.includes(v[k]):false)).slice(0,limit).map(([p,v])=>snap(p.split('/').at(-1),v));return {docs:rows,size:rows.length};}});
  return {collection:c=>query(c),runTransaction:fn=>{const p=chain.then(async()=>{const writes=[];const result=await fn({get:r=>r.get(),set:(r,v)=>writes.push([r.path,v]),create:(r,v)=>{assert(!data.has(r.path));writes.push([r.path,v]);}});for(const [p,v]of writes)data.set(p,structuredClone(v));return result;});chain=p.catch(()=>{});return p;}};}
-for(const [runtimeRole,changed] of [['ADMIN',false],['STAFF',false],['DESK',false],['ADMIN',true]])test(runtimeRole+(changed?' changed after snapshot':'')+' assembled HTTP runtime: source → mapping → recorded contact → preview; verified recipient with provider-managed SMS fallback',async()=>{
- const now=Date.parse('2026-10-28T03:00:00Z'),date='2026-10-28',grid={},owners={};for(let h=8;h<=23;h++){grid[h]=[[]];owners[h]=[[]];}grid[16]=[['1:1 수학 가상T','가학생 가상중2 정규','다른학생 가상중1 정규']];const snapshot={schema:1,date,sheet:'10/28(수)',capturedAt:now,data:{headers:['1강의실'],version:'v1',grid},owners,rooms:{rooms:['1강의실'],rows:[]}};
+for(const [runtimeRole,changed] of [['ADMIN',false],['STAFF',false],['DESK',false],['ADMIN',true],['ADMIN','batch'],['ADMIN','offline']])test(runtimeRole+(changed?' '+changed+' after snapshot':'')+' assembled HTTP runtime: source → mapping → recorded contact → preview; verified recipient with provider-managed SMS fallback',async()=>{
+ const now=Date.parse('2026-10-28T03:00:00Z'),date='2026-10-28',grid={},owners={};for(let h=8;h<=23;h++){grid[h]=[[]];owners[h]=[[]];}grid[16]=[['1:1 수학 가상T','가학생 가상중2 정규','다른학생 가상중1 정규']];const snapshot={schema:1,date,sheet:'10/28(수)',capturedAt:now,data:{headers:['1강의실'],version:'content-v1-'+'a'.repeat(64),grid},owners,rooms:{rooms:['1강의실'],rows:[]}};
  const db=memoryDb({'users/admin':{status:'ACTIVE',role:runtimeRole},'userAppAccess/admin':{apps:{deskPortal:true,liveTimetable:true}},'intranetStaffScopes/admin':{enabled:true,campusId:'banpo'},'liveTimetableSnapshotJobs/catalog':{sheets:['10/28(수)']},'students/s1':{name:'가학생',school:'가상중',grade:'2',fatherContact:'01000000002',studentContact:'01000000003',status:'ACTIVE',motherContact:'01000000001'}}),calls=[];
- const request=async(url,options)=>{calls.push([url,options.method]);if(url.endsWith('?mode=api&action=sheets')&&options.method==='GET')return {ok:true,json:async()=>({ok:true,sheets:[snapshot.sheet]})};if(url==='https://script.google.com/macros/s/mock/exec'&&options.method==='POST')return {ok:true,json:async()=>({ok:true,sheets:[snapshot.sheet],snapshots:[snapshot]})};if(url==='https://api.solapi.com/kakao/v2/templates/'+R.templateId&&options.method==='GET')return {ok:true,json:async()=>({templateId:R.templateId,channelId:R.pfId,name:R.templateName,status:'APPROVED',content:R.content})};if(url==='https://api.solapi.com/messages/v4/send-many/detail'&&options.method==='POST'){
+ let offline=false;
+ const request=async(url,options)=>{calls.push([url,options.method]);if(url.includes('action=version&sheet=')){
+  assert.equal(new URL(url).searchParams.get('sheet'),snapshot.sheet);
+  if(offline)throw Error('unavailable');
+  return {ok:true,json:async()=>({ok:true,version:snapshot.data.version})};
+ }if(url.endsWith('?mode=api&action=sheets')&&options.method==='GET')return {ok:true,json:async()=>({ok:true,sheets:[snapshot.sheet]})};if(url==='https://script.google.com/macros/s/mock/exec'&&options.method==='POST')return {ok:true,json:async()=>({ok:true,sheets:[snapshot.sheet],snapshots:[snapshot]})};if(url==='https://api.solapi.com/kakao/v2/templates/'+R.templateId&&options.method==='GET')return {ok:true,json:async()=>({templateId:R.templateId,channelId:R.pfId,name:R.templateName,status:'APPROVED',content:R.content})};if(url==='https://api.solapi.com/messages/v4/send-many/detail'&&options.method==='POST'){
    const {messages}=JSON.parse(options.body);assert.equal(messages.length,1);assert(['01000000001','01000000003'].includes(messages[0].to));assert.equal(messages[0].type,'ATA');assert.equal(messages[0].kakaoOptions.disableSms,false);assert.equal(messages[0].from,'0212345678');
    const replacements=messages[0].replacements;assert.equal(replacements.length,1);assert.equal(replacements[0].to,messages[0].to);assert.equal(replacements[0].type,'LMS');assert(replacements[0].text.includes('16:00 ~ 17:00'));assert(replacements[0].text.includes('https://pf.kakao.com/_KIZxin/chat'));assert(!replacements[0].text.includes('버튼'));assert(messages[0].kakaoOptions.variables['#{수업목록}'].includes('16:00–17:00'));
    return {ok:true,json:async()=>({groupInfo:{groupId:'g'},messageList:[{messageId:'m',customFields:messages[0].customFields,statusCode:'2000'}]})};
@@ -38,10 +43,25 @@ for(const [runtimeRole,changed] of [['ADMIN',false],['STAFF',false],['DESK',fals
  assert.equal(studentPreview.snapshotAt,storedAt);
  assert.equal(bulk.snapshotAt,storedAt);
  assert.equal(calls.filter(([url,method])=>url.includes('/macros/')&&method==='POST').length,exportsBefore);
+ const submit=()=>api('batchSend',{date,audience:'guardian',mode:'unsent',previewId:bulk.previewId,tickets:bulk.items.map(i=>i.ticket),confirmed:true});
+ if(changed==='batch'){
+  const result=await submit();assert.equal(result.body.results[0].state,'ACCEPTED');
+  assert.equal(calls.filter(([u,m])=>u.includes('/macros/')&&m==='POST').length,exportsBefore);
+  assert.equal(calls.filter(([u])=>u.includes('action=version')).length,1);
+  assert.equal(calls.filter(([u])=>u.includes('/send-many/')).length,1);
+  return;
+ }
+ if(changed==='offline'){
+  offline=true;
+  assert.deepEqual((await submit()).body,{code:'SOURCE_UNAVAILABLE',beforeDispatch:true});
+  assert.equal(calls.filter(([u])=>u.includes('/send-many/')).length,0);
+  return;
+ }
  if(changed){
+  snapshot.data.version='content-v1-'+'b'.repeat(64);
   grid[17]=structuredClone(grid[16]);
-  assert.equal((await api('studentSend',{previewId:studentPreview.previewId})).body.requiresNewPreview,true);
-  assert.equal((await api('batchSend',{date,audience:'guardian',mode:'unsent',previewId:bulk.previewId,tickets:bulk.items.map(i=>i.ticket),confirmed:true})).body.code,'BATCH_CHANGED');
+  assert.equal((await api('studentSend',{previewId:studentPreview.previewId})).body.code,'SNAPSHOT_OUTDATED');
+  assert.equal((await api('batchSend',{date,audience:'guardian',mode:'unsent',previewId:bulk.previewId,tickets:bulk.items.map(i=>i.ticket),confirmed:true})).body.code,'SNAPSHOT_OUTDATED');
   assert.equal(calls.filter(([u])=>u.includes('/send-many/')).length,0);
   return;
  }

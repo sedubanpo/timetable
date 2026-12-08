@@ -87,10 +87,21 @@ function rosterStudentId(){
  const matches=(cardRosterRows||[]).filter(r=>r.name===selectedStudentForImage);
  return matches.length===1?matches[0].studentId:null;
 }
+async function saveCurrentNoticeSnapshot(refreshOrigin){
+ const key=rosterKey(),sheet=currentSheetName;
+ if(refreshOrigin){
+  const previous=lastSuccessfulSchedule;
+  await loadData(sheet,true);
+  if(key!==rosterKey()||!isStudentImageModalOpen()||snapshotView||lastSuccessfulSchedule===previous||lastSuccessfulSchedule?.sheet!==sheet)return false;
+ }
+ if(await saveScheduleSnapshot()!==true||key!==rosterKey()||!isStudentImageModalOpen())return false;
+ await reloadCardRoster();
+ return key===rosterKey()&&isStudentImageModalOpen();
+}
 function openCardBulk(mode){
  resetCardAlimtalk();
  const host=document.getElementById('cardAlimtalkPanel');
- if(!cardBulkUI)cardBulkUI=TimetableBatchUI.mount({host,api:cardAlimtalkApi,context:cardBatchContext,refresh:reloadCardRoster,onBack:()=>filterStudentImageList()});
+ if(!cardBulkUI)cardBulkUI=TimetableBatchUI.mount({host,api:cardAlimtalkApi,context:cardBatchContext,refresh:reloadCardRoster,onSnapshotOutdated:()=>saveCurrentNoticeSnapshot(true),onBack:()=>filterStudentImageList()});
  const label=cardAudience==='student'?'학생 본인':'학부모';
  document.querySelector('#studentImageModal .student-preview-panel-title').textContent=label+' · '+currentSheetName;
  document.querySelector('#studentImageModal .student-preview-panel-sub').textContent=mode==='changed'?'수신 완료된 알림톡과 현재 시간표를 비교합니다.':mode==='history'?'수신자별 발송 결과를 확인하세요.':'발송 가능한 건수와 확인이 필요한 학생을 확인하세요.';
@@ -107,7 +118,7 @@ function openCardRosterAction(name,state){
  const target={studentId:rows[0].studentId,name};
  resetCardAlimtalk();
  const host=document.getElementById('cardAlimtalkPanel');
- if(!cardBulkUI)cardBulkUI=TimetableBatchUI.mount({host,api:cardAlimtalkApi,context:cardBatchContext,refresh:reloadCardRoster,onBack:()=>filterStudentImageList()});
+ if(!cardBulkUI)cardBulkUI=TimetableBatchUI.mount({host,api:cardAlimtalkApi,context:cardBatchContext,refresh:reloadCardRoster,onSnapshotOutdated:()=>saveCurrentNoticeSnapshot(true),onBack:()=>filterStudentImageList()});
  host.hidden=false;host.dataset.bulk='true';host.dataset.bulkMode='student';
  document.querySelector('#studentImageModal .student-preview-panel-title').textContent=name+' · '+currentSheetName;
  document.querySelector('#studentImageModal .student-preview-panel-sub').textContent=(cardAudience==='student'?'학생 본인':'학부모')+' · '+(['pending','unconfirmed'].includes(state)?'기존 발송의 수신 결과를 먼저 확인하세요.':'확인된 번호로 바로 발송합니다.');
@@ -264,8 +275,22 @@ function drawAlimtalkRoster(list,keyword,options={}){
   const held=names.filter(name=>cardRosterGroup(byName.get(name))==='held').length;
   msg.textContent=(cardAudience==='student'?'학생 본인':'학부모')+' 기준 · 변경 대상 '+counts.changed+'명 · 미발송 '+counts.unsent+'명 · 발송 준비 '+eligible+'명'+(held?' · 확인 필요 '+held+'명 (일괄 발송에서 자동 제외)':'');
   const snapshotAt=cardRosterCache.get(rosterKey())?.snapshotAt;
-  if(snapshotAt)msg.append(make('div','저장된 시간표 기준 · '+snapshotHistoryTime(snapshotAt)+' · 발송 직전 원본 재확인'));
-  if(cardRosterCache.get(rosterKey())?.snapshotDiffers)msg.append(make('div','현재 시간표와 저장본이 다릅니다. 변경분을 미리보려면 스냅샷을 다시 저장하세요.'));
+  if(snapshotAt)msg.append(make('div','저장된 시간표 기준 · '+snapshotHistoryTime(snapshotAt)+' · 발송 전 원본과 저장본 대조'));
+  if(cardRosterCache.get(rosterKey())?.snapshotDiffers){
+   const notice=make('div','현재 시간표와 저장본이 다릅니다. ');
+   notice.className='snapshot-warning';
+   const save=make('button','현재 시간표 저장하고 다시 확인');
+   save.type='button';
+   save.onclick=async()=>{
+    const key=rosterKey();
+    save.disabled=true;
+    try{
+     if(await saveCurrentNoticeSnapshot(false)){resetCardAlimtalk();filterStudentImageList();}
+     else if(key===rosterKey())notice.firstChild.textContent='저장 결과를 확인해 주세요. ';
+    }finally{save.disabled=false;}
+   };
+   notice.append(save);msg.append(notice);
+  }
   const problem=cardRosterCache.get(rosterKey())?.sourceProblem;
   if(problem){const details=make('details');details.append(make('summary','일부 원본 행 확인 필요 · 다른 학생은 발송 가능'));const body=make('div',TimetableBatchUI.sourceProblemText(problem));body.style.whiteSpace='pre-line';details.append(body);msg.append(details);}
  }

@@ -36,9 +36,9 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   const rows=(await Promise.all(chunks.map(part=>store.history(a.academyId,date,part)))).flat();
   if(rows.length>200)fail('HISTORY_LIMIT');return rows;
  }
- async function scan(a,{date,audience,sheetHint,gridVersion},only,prepare=false){
+ async function scan(a,{date,audience,sheetHint,gridVersion},only,prepare=false,verifySaved=false){
   const kind=kinds[audience];
-  const [src,hist]=await Promise.all([loadSource(a,date,undefined,audience,{roster:prepare,preparation:prepare?{version:typeof gridVersion==='string'?gridVersion:undefined}:undefined,sheetHint:typeof sheetHint==='string'&&sheetHint.length<=100?sheetHint:undefined}),
+  const [src,hist]=await Promise.all([loadSource(a,date,undefined,audience,{roster:prepare,verifySaved,preparation:prepare?{version:typeof gridVersion==='string'?gridVersion:undefined}:undefined,sheetHint:typeof sheetHint==='string'&&sheetHint.length<=100?sheetHint:undefined}),
    only?selectedHistory(a,date,only):store.dayHistory(a.academyId,date,kind)]);
   if(!src.revision||src.date!==date||src.academyId!==a.academyId||src.entries.length>5000)fail('SOURCE_INCOMPLETE');
   if(!src.complete)throw Object.assign(Error('SOURCE_INCOMPLETE'),{code:'SOURCE_INCOMPLETE',sourceProblem:src.sourceProblem});
@@ -159,7 +159,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   const a=await reviewer(session);validate(input);
   if(!['unsent','changed'].includes(mode))fail('INVALID_REQUEST');
   await store.rate(a.uid,'batchPreview',now(),15);
-  const {rows,snapshotAt,snapshotDiffers}=await scan(a,input,input.studentIds,true);
+  const {rows,snapshotAt,snapshotDiffers}=await scan(a,input,input.studentIds,true,input.verifySource===true);
   const changes=mode==='changed'?rows.filter(r=>r.comparisons?.length).map(r=>({
    name:r.name,studentId:r.id,current:r.text,issue:r.issue,comparisons:r.comparisons
   })):[];
@@ -190,12 +190,18 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
     p.audience!==input.audience||p.date!==input.date||p.mode!==input.mode||tickets.some(t=>!Object.hasOwn(p.tickets,t)))fail('PREVIEW_EXPIRED');
   await store.rate(a.uid,'batchSend',now(),36);await store.rate('academy:'+a.academyId,'batchSend',now(),48);
   const ids=[...new Set(tickets.map(t=>p.tickets[t]))];
-  const {rows}=await scan(a,p,ids);
-  const fresh=rows.flatMap(r=>r.items.filter(x=>x.state===p.mode));
-  const selected=tickets.map(t=>fresh.find(x=>x.ticket===t));
-  if(selected.some(x=>!x))fail('BATCH_CHANGED');
-  if(selected.some(x=>x.recipient.channel!=='LMS')&&!rules.verifyTemplate(await provider.getTemplate(rules.templateId)))fail('TEMPLATE_MISMATCH');
-  if(wallNow()-start>30000||p.expires<=now())fail('PREVIEW_EXPIRED');
+  let rows,selected;
+  try{
+   ({rows}=await scan(a,p,ids,false,true));
+   const fresh=new Map(rows.flatMap(r=>r.items.filter(x=>x.state===p.mode)).map(x=>[x.ticket,x]));
+   selected=tickets.map(t=>fresh.get(t));
+   if(selected.some(x=>!x))fail('BATCH_CHANGED');
+   if(selected.some(x=>x.recipient.channel!=='LMS')&&!rules.verifyTemplate(await provider.getTemplate(rules.templateId)))fail('TEMPLATE_MISMATCH');
+   if(wallNow()-start>65000||p.expires<=now())fail('PREVIEW_EXPIRED');
+  }catch(error){
+   error.beforeDispatch=true;
+   throw error;
+  }
   let stopped=false;
   const settled=await pooled(selected,async x=>{
    try{

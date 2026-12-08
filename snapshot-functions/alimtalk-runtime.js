@@ -60,25 +60,41 @@ async function savedPreparationGrid(db,date,sheetHint,version,at,sourceUrl){
  return {...saved,noticeSnapshotAt:saved.capturedAt,snapshotDiffers:!!version && saved.data.version!==version};
 }
 function createNoticeReader(sourceUrl,request,now,readGrid,db){
- return async(date,signal,sheetHint,preparation)=>{
+ return async(date,signal,sheetHint,preparation,verifySaved=false)=>{
   let names=noticeCatalog.url===sourceUrl?noticeCatalog.names:[];
-  async function liveNames(){
+  async function metadata(query){
    const timeout=AbortSignal.timeout(15000);
    let payload;
    try{
-    const response=await request(sourceUrl+'?mode=api&action=sheets',{method:'GET',signal:signal?AbortSignal.any([signal,timeout]):timeout});
+    const response=await request(sourceUrl+'?mode=api&action='+query,{method:'GET',signal:signal?AbortSignal.any([signal,timeout]):timeout});
     if(!response.ok)fail('SOURCE_UNAVAILABLE');
     payload=await response.json();
    }catch{fail(signal?.aborted?'ABORTED':timeout.aborted?'SOURCE_TIMEOUT':'SOURCE_UNAVAILABLE');}
-   if(payload?.ok!==true||!Array.isArray(payload.sheets))fail('SOURCE_UNAVAILABLE');
+   if(payload?.ok!==true)fail('SOURCE_UNAVAILABLE');
+   return payload;
+  }
+  async function liveNames(){
+   const payload=await metadata('sheets');
+   if(!Array.isArray(payload.sheets))fail('SOURCE_UNAVAILABLE');
    noticeCatalog={url:sourceUrl,names:payload.sheets,at:now()};
    return payload.sheets;
   }
-  if(preparation && db){
+  if((preparation || verifySaved) && db){
+   let saved;
    try{
-    const saved=await savedPreparationGrid(db,date,sheetHint,preparation.version,now(),sourceUrl);
-    if(saved)return saved;
+    saved=await savedPreparationGrid(db,date,sheetHint,preparation?.version,now(),sourceUrl);
    }catch(error){console.warn('noticeSnapshotFallback',{code:String(error.code||'STORAGE').slice(0,40)});}
+   if(saved && !verifySaved)return saved;
+   if(saved && /^content-v1-[a-f0-9]{64}$/.test(saved.data.version) && verifySaved){
+    // A signed snapshot provides the full grid. Read only independent metadata
+    // from the source before dispatch; a changed or ambiguous sheet requires review.
+    const checkedAt=now();
+    const [catalog,current]=await Promise.all([liveNames(),metadata('version&sheet='+encodeURIComponent(saved.sheet))]);
+    if(selectSourceSheet(catalog,date,now())!==saved.sheet)fail('SOURCE_SHEET_UNCONFIRMED');
+    if(!/^content-v1-[a-f0-9]{64}$/.test(current.version))fail('SOURCE_UNAVAILABLE');
+    if(current.version!==saved.data.version)fail('SNAPSHOT_OUTDATED');
+    return {...saved,capturedAt:checkedAt,noticeSnapshotAt:preparation?saved.capturedAt:undefined,snapshotDiffers:false};
+   }
   }
   let sheet;
   try{
@@ -157,9 +173,9 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
  }});
  const loadSource=async(actor,date,signal,audience,options={})=>{
   if(actor.academyId!=='banpo'||!rules.validDate(date))fail('FORBIDDEN');
-  const read=()=>readNotice(date,signal,options.sheetHint,options.preparation);
+  const read=()=>readNotice(date,signal,options.sheetHint,options.preparation,options.verifySaved);
   const [snapshot,assignments]=await Promise.all([options.roster
-   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version]),read)
+   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version,!!options.verifySaved]),read)
    :read(),rs.dayAssignments(actor.academyId,date)]);
   const parsed=parseSnapshot(snapshot,now(),assignments);
   if(snapshot.noticeSnapshotAt)parsed.snapshotAt=snapshot.noticeSnapshotAt;
