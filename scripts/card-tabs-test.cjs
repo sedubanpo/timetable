@@ -152,3 +152,37 @@ test('the live bulk sidebar selects across halls for both audiences and clears t
  }
  w.resetCardAlimtalk();assert.equal(footer.childElementCount,0);assert.equal(picker.childElementCount,0);
 });
+
+for(const file of ['Index.html','docs/index.html']){
+ test(file+' received roster groups by hall and keeps snapshot and recipient actions in their headers',async t=>{
+  const {window:w,document:d,evaluate}=openTimetablePage(file,t);
+  w.TimetableAlimtalk=require('../assets/alimtalk-contract');
+  evaluate("currentSheetName='12/8(화)';studentCardMode='message';selectedStudentForImage='가학생'");
+  d.getElementById('studentImageModal').style.display='flex';
+  const rows=['혼합','3관','1관',null,'1관'].map((building,i)=>({name:'가학생'+i,state:'sent',studentId:'id'+i,building}));
+  w.studentImageScheduleMap=Object.fromEntries(rows.map(r=>[r.name,[]]));
+  w.renderStudentImagePreview=()=>{};w.cardRosterRows=rows;w.cardRosterScope=w.rosterKey();
+  const entry={rows,snapshotAt:Date.parse('2026-12-08T16:22:22+09:00'),snapshotDiffers:true};
+  w.cardRosterCache.set(w.rosterKey(),entry);
+  w.filterStudentImageList();
+  const list=d.getElementById('studentImageList');
+  assert.deepEqual([...list.querySelectorAll('.roster-sent .roster-hall h4')].map(h=>h.textContent),['1관','3관','혼합','관 미확인']);
+  assert.equal(list.querySelectorAll('.roster-sent [data-student-name]').length,5);
+  w.drawAlimtalkRoster(list,'가학생0');assert.equal(list.querySelector('.roster-hall h4').textContent,'혼합');
+  const banner=d.getElementById('noticeSnapshotInfo'),save=banner.querySelector('button');
+  assert(banner.previousElementSibling.contains(d.getElementById('cardImageTab')));assert(banner.nextElementSibling.matches('.notice-source'));
+  assert(!banner.hidden&&!save.hidden);assert.match(banner.textContent,/원본 변경/);assert.equal(d.getElementById('batchRosterStatus').textContent,'');
+  const tools=d.querySelector('.notice-student-actions');
+  assert(tools.previousElementSibling.querySelector('.roster-contact-action'));
+  assert.equal(tools.querySelectorAll('button').length,3);
+  assert(d.querySelector('.batch-bar').firstElementChild.matches('.recipient-switch'));
+  let calls=0,finish;
+  w.saveCurrentNoticeSnapshot=()=>{calls++;return new Promise(resolve=>{finish=resolve;});};
+  const saving=w.refreshNoticeSnapshotFromHeader();w.refreshNoticeSnapshotFromHeader();
+  assert(save.disabled);assert.equal(calls,1);finish(false);await saving;
+  assert.match(banner.textContent,/저장 실패/);assert(!save.disabled);
+  w.saveCurrentNoticeSnapshot=async()=>{entry.snapshotDiffers=false;return true;};await w.refreshNoticeSnapshotFromHeader();
+  assert(save.hidden);assert.match(banner.textContent,/16:22 저장/);
+  w.cardNoticeSource='live';w.filterStudentImageList();assert(banner.hidden);
+ });
+}

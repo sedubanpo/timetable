@@ -14,7 +14,7 @@
 #studentImageModal .roster-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));gap:5px}
 #studentImageModal .roster-tiles button{background:rgba(255,255,255,.64);border:1px solid transparent;border-radius:6px;min-height:40px;padding:7px 9px;line-height:1.35;color:#283b4c}
 #studentImageModal .roster-tiles button:hover{background:white}
-#studentImageModal .roster-tiles button[aria-pressed=true]{background:white;border-color:#326c9d;box-shadow:inset 3px 0 #326c9d}
+#studentImageModal .roster-tiles button[aria-pressed=true]{background:white;border-color:#326c9d;box-shadow:none}
 #studentImageModal .roster-tiles small{display:block;color:#58616c;font-size:12px;font-weight:450;margin-top:2px}
 #studentImageModal .batch-student-picker{padding:12px;border:1px solid #d5dfea;border-radius:8px}
 #studentImageModal .batch-student-picker h4{margin:0}
@@ -29,7 +29,7 @@
 #studentImageModal .bulk-review-row summary,#studentImageModal .alimtalk-panel details>summary{padding:7px 0;color:#214b78;cursor:pointer;font-weight:650}
 #studentImageModal .bulk-note{color:#475c6c}
 #studentImageModal .bulk-confirm-footer{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;border-top:1px solid #cedbe6;padding:10px 0}
-#studentImageModal #cardEditorSidebar:has(#cardAlimtalkPanel[data-bulk=true]:not([hidden])) .recipient-setup{display:none}
+#studentImageModal :is(.student-preview-panel:has(#cardAlimtalkPanel[data-bulk=true]:not([hidden])),.student-preview-panel:has(#rosterDetail:empty)) .notice-student-actions{display:none}
 @media(min-width:561px){#studentImageModal[data-card-mode=message] .student-dashboard-layout{grid-template-columns:clamp(315px,34%,490px) minmax(0,1fr)}}
 @media(max-width:560px){#studentImageModal .batch-bar{padding:7px;margin-bottom:5px;gap:4px}#studentImageModal .batch-bar button{font-size:12px;padding:6px 8px}#studentImageModal[data-card-mode=message] .student-list-panel{max-height:34dvh}#studentImageModal[data-card-mode=message] .student-list{max-height:18dvh}#studentImageModal .roster-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #cardAlimtalkPanel .change-overview{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.4rem 1rem;border-bottom:1px solid #dce4ea;padding-bottom:12px}
@@ -97,7 +97,14 @@
 @media(prefers-reduced-motion:reduce){#studentImageModal .batch-orbit{animation:none}#studentImageModal .batch-track span{transition:none}}
 #studentImageModal .roster-loading{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;background:#edf5ff;color:#214b78;box-shadow:0 2px 8px #173b5510;font-weight:650;min-height:48px;box-sizing:border-box}
 #studentImageModal #batchRosterStatus:not(.roster-loading){display:grid;justify-content:start;gap:5px;line-height:1.45}
-#studentImageModal #batchRosterStatus .snapshot-warning{background:#fff5d9;color:#674a19;border-radius:8px;padding:7px 10px}
+#studentImageModal #noticeSnapshotInfo{display:inline-flex;align-items:center;gap:7px;color:#54637c;font-size:12px;white-space:nowrap}
+#studentImageModal #noticeSnapshotInfo[hidden],#studentImageModal #noticeSnapshotInfo button[hidden]{display:none}
+#studentImageModal #noticeSnapshotInfo.needs-update{color:#795824}
+#studentImageModal #noticeSnapshotInfo button{border:1px solid #d4bd8c;background:#fff7e6;color:#67491c;border-radius:6px;padding:4px 8px;min-height:29px;font:inherit;font-weight:650;cursor:pointer}
+#studentImageModal .notice-student-actions{display:contents}
+#studentImageModal .notice-student-actions button{border:1px solid #becbdb;border-radius:6px;background:white;color:#294762;font:inherit;font-size:13px;padding:5px 8px;min-height:30px;cursor:pointer}
+#studentImageModal .notice-student-actions button:hover{background:#eef2fa}
+#studentImageModal .notice-student-actions button:active{background:#e2e8f6}
 #studentImageModal #batchRosterStatus.roster-loading{justify-content:flex-start;gap:12px;color:#214b78}
 #studentImageModal .roster-loading .bulk-note{margin:0}
 #studentImageModal [data-card-audience][aria-busy=true]::after{content:'';display:inline-block;width:12px;height:12px;margin-left:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:timetableOrbit .95s linear infinite}
@@ -169,7 +176,7 @@
 #studentImageModal #cardSheetDate{margin-left:auto}
 #studentImageModal[data-card-mode=message] #studentImageList{display:block;overflow:visible;border:0;background:white;border-radius:0}
 #studentImageModal[data-card-mode=message] .roster-group{display:grid;grid-template-columns:132px minmax(0,1fr);align-items:start;gap:10px;border:0;border-top:1px solid #e2e8ee;border-radius:0;padding:6px 0;background:transparent}
-#studentImageModal .roster-group .roster-heading{justify-content:start;gap:5px;font-size:13px;padding:6px;color:var(--ink);border-left:3px solid var(--ink)}
+#studentImageModal .roster-group .roster-heading{justify-content:start;gap:5px;font-size:13px;padding:6px;color:var(--ink)}
 #studentImageModal .roster-group .roster-heading strong{font-size:inherit}
 #studentImageModal .roster-group .roster-heading span{white-space:nowrap}
 #studentImageModal[data-card-mode=message] .roster-group .roster-tiles{display:flex;flex-wrap:wrap;gap:4px}
@@ -236,11 +243,11 @@
 }
 
 #studentImageModal .card-reference-body:has(.notice-scene){padding:0;border:0;background:none;white-space:normal}
-#studentImageModal .notice-scene{box-sizing:border-box;min-width:0;max-width:100%;padding:18px clamp(12px,2.3vw,26px) 22px;background:#e0ecf1;border:1px solid #d0e0e7;border-radius:15px;text-align:left;color:#203549}
+#studentImageModal .notice-scene{box-sizing:border-box;width:min(100%,calc(43ch + 30px));min-width:0;max-width:100%;padding:14px;background:#e0ecf1;border:1px solid #d0e0e7;border-radius:15px;text-align:left;color:#203549}
 #studentImageModal .notice-scene+.notice-scene{margin-top:12px}
 #studentImageModal .notice-sender{display:flex;align-items:center;gap:9px;margin:0 0 8px;font-size:13px;font-weight:700;color:#314e61}
 #studentImageModal .notice-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:10px;background:#225778;color:white;font:700 16px/1 system-ui}
-#studentImageModal .notice-bubble{box-sizing:border-box;width:min(100%,43ch);margin-left:min(3%,18px);max-width:97%;border-radius:4px 15px 15px 15px;overflow:hidden;background:white;box-shadow:0 2px 6px #23475c14}
+#studentImageModal .notice-bubble{box-sizing:border-box;width:100%;margin:0;max-width:100%;border-radius:4px 15px 15px 15px;overflow:hidden;background:white;box-shadow:0 2px 6px #23475c14}
 #studentImageModal .notice-strip{display:flex;align-items:center;gap:7px;padding:9px 16px;background:#ffe466;color:#493900;font-size:13px;line-height:1.4;font-weight:750}
 #studentImageModal .notice-strip::before{content:'';width:10px;height:9px;background:currentColor;border-radius:5px 5px 5px 1px}
 #studentImageModal .notice-sms .notice-strip{background:#d5e6f2;color:#264c64}
@@ -273,7 +280,7 @@
 #studentImageModal #cardBatchPicker:empty{display:none}
 #studentImageModal[data-card-mode=message] .student-list-panel,#studentImageModal[data-card-mode=message] #studentImageList{background:#f6f7fb}
 #studentImageModal[data-card-mode=message] .roster-unsent{--paper:#fff;--ink:#314264}
-#studentImageModal .roster-unsent .roster-tiles{flex-direction:column}
+#studentImageModal :is(.roster-unsent,.roster-sent) .roster-tiles{flex-direction:column;align-items:stretch}
 #studentImageModal .roster-hall{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
 #studentImageModal .roster-hall h4{width:100%;font-size:12px;line-height:1.4;font-weight:700;color:#596782;margin:9px 0 2px}
 #studentImageModal .hall-students{display:flex;flex-wrap:wrap;gap:5px}
@@ -339,8 +346,8 @@
  display:flex;flex:1;min-width:0;min-height:0;overflow:hidden;border:1px solid #d6dbea;border-radius:18px;
 }
 #studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{
- display:flex;flex-flow:column nowrap;align-items:stretch;justify-content:space-between;flex:0 0 108px;
- gap:20px;margin:0;padding:18px 8px;overflow:auto;background:var(--dispatch-rail);color:white;border:0;border-radius:0;
+ display:flex;flex-flow:column nowrap;align-items:stretch;justify-content:flex-start;flex:0 0 108px;
+ gap:14px;margin:0;padding:12px 8px;overflow:auto;background:var(--dispatch-rail);color:white;border:0;border-radius:0;
 }
 #studentImageModal .dispatch-shell .batch-actions,#studentImageModal .dispatch-shell .recipient-switch{
  display:flex;flex-flow:column nowrap;align-items:stretch;gap:4px;margin:0;
@@ -351,9 +358,9 @@
 }
 #studentImageModal .dispatch-shell .batch-actions button:hover{background:#384d89;color:white}
 #studentImageModal .dispatch-shell .batch-actions [aria-current=page]{background:#f0f2ff;color:#243970}
-#studentImageModal .dispatch-shell .recipient-switch{padding-top:12px;border-top:1px solid #6474a4}
+#studentImageModal .dispatch-shell .recipient-switch{padding:3px;gap:2px;background:#1e305f;border-radius:10px}
 #studentImageModal .dispatch-shell .recipient-switch button{background:transparent;color:#e0e6fa;border:0;border-radius:7px;font-size:12px;min-height:34px;padding:5px}
-#studentImageModal .dispatch-shell .recipient-switch [aria-pressed=true]{background:#495e99;color:white;box-shadow:inset 3px 0 #c7d4ff}
+#studentImageModal .dispatch-shell .recipient-switch button[aria-pressed=true]{background:#e1e7fb;color:#203564;box-shadow:inset 0 2px 4px #27396b30;transform:translateY(1px)}
 #studentImageModal .dispatch-shell #cardDeliveryWorkspace{min-width:0;border:0;border-radius:0}
 #studentImageModal[data-card-mode=message] .student-list-panel{padding:16px;background:var(--dispatch-wash)}
 #studentImageModal[data-card-mode=message] .student-list-panel #studentImageList{background:transparent}
@@ -425,14 +432,13 @@
 @media(min-width:721px){#studentImageModal[data-card-mode=message] .dispatch-shell #cardDeliveryWorkspace{grid-template-columns:minmax(255px,.85fr) minmax(0,1.45fr)}}
 @media(max-width:720px){
  #studentImageModal[data-card-mode=message] .dispatch-shell{flex-direction:column;border-radius:12px}
- #studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{flex:0 0 auto;flex-direction:row;align-items:center;gap:5px;padding:4px 6px;overflow:auto}
+ #studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{flex:0 0 auto;flex-direction:column;align-items:stretch;gap:4px;padding:4px 6px;overflow:auto}
  #studentImageModal .dispatch-shell .batch-actions,#studentImageModal .dispatch-shell .recipient-switch{flex-direction:row;gap:2px}
- #studentImageModal .dispatch-shell .batch-actions{flex:1}
+ #studentImageModal .dispatch-shell .batch-actions button,#studentImageModal .dispatch-shell .recipient-switch button{flex:1}
  #studentImageModal .dispatch-shell .batch-actions button{min-height:39px;gap:2px;padding:3px 5px;font-size:11px;white-space:nowrap}
  #studentImageModal .dispatch-shell .batch-actions svg{width:15px;height:15px}
- #studentImageModal .dispatch-shell .recipient-switch{border:0;padding:0}
- #studentImageModal .dispatch-shell .recipient-switch button{min-height:32px;white-space:nowrap;font-size:11px}
- #studentImageModal .dispatch-shell .recipient-switch [aria-pressed=true]{box-shadow:inset 0 -2px #c7d4ff}
+ #studentImageModal .dispatch-shell .recipient-switch{align-self:flex-start;padding:2px}
+ #studentImageModal .dispatch-shell .recipient-switch button{min-width:60px;min-height:28px;white-space:nowrap;font-size:12px}
  #studentImageModal[data-card-mode=message] .student-list-panel{padding:8px}
  #studentImageModal[data-card-mode=message] .student-preview-panel-head{padding:7px 10px}
  #studentImageModal .notice-date-nav{padding:2px;gap:0}

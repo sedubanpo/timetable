@@ -2331,14 +2331,11 @@
 #studentImageModal[data-card-mode="message"] :is(#studentImagePreview,.card-state-filter,#studentCardStatusNotice){display:none!important}
 #studentImageModal[data-card-mode="message"] .card-workarea{display:block;background:#f5f7fa;padding:clamp(12px,2vw,28px)}
 #studentImageModal[data-card-mode="message"] #cardEditorSidebar{width:100%;max-width:720px;margin:auto;display:block}
-#studentImageModal .recipient-setup,#studentImageModal[data-card-mode="message"] #cardAlimtalkPanel:not([hidden]){padding:18px;border:1px solid #d6e0eb;border-radius:12px;background:white;margin:0 0 14px}
-#studentImageModal .recipient-setup h3{margin:0 0 12px;font-size:17px;color:#163252}
-#studentImageModal .recipient-setup p{font-size:14px;color:#485d72;margin:12px 0}
-#studentImageModal .recipient-switch,#studentImageModal .recipient-actions{display:flex;gap:6px;flex-wrap:wrap}
-#studentImageModal .recipient-setup button{padding:9px 14px;min-height:40px;border-radius:7px;border:1px solid #c6d3df;color:#23405b;background:white;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
-#studentImageModal .recipient-switch button[aria-pressed="true"],#studentImageModal .recipient-setup .primary{background:#173e66;color:white;border-color:#173e66}
+#studentImageModal[data-card-mode="message"] #cardAlimtalkPanel:not([hidden]){padding:18px;border:1px solid #d6e0eb;border-radius:12px;background:white;margin:0 0 14px}
+#studentImageModal .recipient-switch{display:flex;gap:6px;flex-wrap:wrap}
+#studentImageModal .recipient-switch button[aria-pressed="true"]{background:#173e66;color:white;border-color:#173e66}
 #studentImageModal .recipient-student{display:block;text-align:left;width:100%;background:white;border:0;border-bottom:1px solid #e6ecf1;padding:11px 14px;font:inherit;font-weight:650;color:#263d52;cursor:pointer}
-#studentImageModal .recipient-student[aria-pressed="true"]{background:#eaf2ff;box-shadow:inset 3px 0 #285ca3;color:#173f7a}
+#studentImageModal .recipient-student[aria-pressed="true"]{background:#eaf2ff;color:#173f7a}
 #studentImageModal #cardEditorSidebar:has(#cardAlimtalkPanel:not([hidden])) #cardMessageReference{display:none}
 #studentImageModal .student-list-badge.sent::before{content:'✓';margin-right:4px}
 #studentImageModal .student-list-toggle-btn{border-radius:7px;color:#115442;border-color:#92bfac;background:#f3faf6}
@@ -2351,7 +2348,6 @@
   #studentImageModal[data-card-mode="message"] .student-list{min-height:40px;max-height:12dvh}
   #studentImageModal[data-card-mode="message"] .student-preview-panel-head{padding:10px 14px}
   #studentImageModal[data-card-mode="message"] .card-workarea{padding:10px}
-  #studentImageModal .recipient-setup{padding:12px}
 }
 </style>
 <style>
@@ -2372,7 +2368,7 @@
 #studentImageModal .roster-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));gap:5px}
 #studentImageModal .roster-tiles button{background:rgba(255,255,255,.64);border:1px solid transparent;border-radius:6px;min-height:40px;padding:7px 9px;line-height:1.35;color:#283b4c}
 #studentImageModal .roster-tiles button:hover{background:white}
-#studentImageModal .roster-tiles button[aria-pressed=true]{background:white;border-color:#326c9d;box-shadow:inset 3px 0 #326c9d}
+#studentImageModal .roster-tiles button[aria-pressed=true]{background:white;border-color:#326c9d;box-shadow:none}
 #studentImageModal .roster-tiles small{display:block;color:#58616c;font-size:12px;font-weight:450;margin-top:2px}
 #studentImageModal .batch-student-picker{padding:12px;border:1px solid #d5dfea;border-radius:8px}
 #studentImageModal .batch-student-picker h4{margin:0}
@@ -2387,7 +2383,7 @@
 #studentImageModal .bulk-review-row summary,#studentImageModal .alimtalk-panel details>summary{padding:7px 0;color:#214b78;cursor:pointer;font-weight:650}
 #studentImageModal .bulk-note{color:#475c6c}
 #studentImageModal .bulk-confirm-footer{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;border-top:1px solid #cedbe6;padding:10px 0}
-#studentImageModal #cardEditorSidebar:has(#cardAlimtalkPanel[data-bulk=true]:not([hidden])) .recipient-setup{display:none}
+#studentImageModal :is(.student-preview-panel:has(#cardAlimtalkPanel[data-bulk=true]:not([hidden])),.student-preview-panel:has(#rosterDetail:empty)) .notice-student-actions{display:none}
 @media(min-width:561px){#studentImageModal[data-card-mode=message] .student-dashboard-layout{grid-template-columns:clamp(315px,34%,490px) minmax(0,1fr)}}
 @media(max-width:560px){#studentImageModal .batch-bar{padding:7px;margin-bottom:5px;gap:4px}#studentImageModal .batch-bar button{font-size:12px;padding:6px 8px}#studentImageModal[data-card-mode=message] .student-list-panel{max-height:34dvh}#studentImageModal[data-card-mode=message] .student-list{max-height:18dvh}#studentImageModal .roster-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #cardAlimtalkPanel .change-overview{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.4rem 1rem;border-bottom:1px solid #dce4ea;padding-bottom:12px}
@@ -2455,7 +2451,14 @@
 @media(prefers-reduced-motion:reduce){#studentImageModal .batch-orbit{animation:none}#studentImageModal .batch-track span{transition:none}}
 #studentImageModal .roster-loading{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;background:#edf5ff;color:#214b78;box-shadow:0 2px 8px #173b5510;font-weight:650;min-height:48px;box-sizing:border-box}
 #studentImageModal #batchRosterStatus:not(.roster-loading){display:grid;justify-content:start;gap:5px;line-height:1.45}
-#studentImageModal #batchRosterStatus .snapshot-warning{background:#fff5d9;color:#674a19;border-radius:8px;padding:7px 10px}
+#studentImageModal #noticeSnapshotInfo{display:inline-flex;align-items:center;gap:7px;color:#54637c;font-size:12px;white-space:nowrap}
+#studentImageModal #noticeSnapshotInfo[hidden],#studentImageModal #noticeSnapshotInfo button[hidden]{display:none}
+#studentImageModal #noticeSnapshotInfo.needs-update{color:#795824}
+#studentImageModal #noticeSnapshotInfo button{border:1px solid #d4bd8c;background:#fff7e6;color:#67491c;border-radius:6px;padding:4px 8px;min-height:29px;font:inherit;font-weight:650;cursor:pointer}
+#studentImageModal .notice-student-actions{display:contents}
+#studentImageModal .notice-student-actions button{border:1px solid #becbdb;border-radius:6px;background:white;color:#294762;font:inherit;font-size:13px;padding:5px 8px;min-height:30px;cursor:pointer}
+#studentImageModal .notice-student-actions button:hover{background:#eef2fa}
+#studentImageModal .notice-student-actions button:active{background:#e2e8f6}
 #studentImageModal #batchRosterStatus.roster-loading{justify-content:flex-start;gap:12px;color:#214b78}
 #studentImageModal .roster-loading .bulk-note{margin:0}
 #studentImageModal [data-card-audience][aria-busy=true]::after{content:'';display:inline-block;width:12px;height:12px;margin-left:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:timetableOrbit .95s linear infinite}
@@ -2530,7 +2533,7 @@
 #studentImageModal #cardSheetDate{margin-left:auto}
 #studentImageModal[data-card-mode=message] #studentImageList{display:block;overflow:visible;border:0;background:white;border-radius:0}
 #studentImageModal[data-card-mode=message] .roster-group{display:grid;grid-template-columns:132px minmax(0,1fr);align-items:start;gap:10px;border:0;border-top:1px solid #e2e8ee;border-radius:0;padding:6px 0;background:transparent}
-#studentImageModal .roster-group .roster-heading{justify-content:start;gap:5px;font-size:13px;padding:6px;color:var(--ink);border-left:3px solid var(--ink)}
+#studentImageModal .roster-group .roster-heading{justify-content:start;gap:5px;font-size:13px;padding:6px;color:var(--ink)}
 #studentImageModal .roster-group .roster-heading strong{font-size:inherit}
 #studentImageModal .roster-group .roster-heading span{white-space:nowrap}
 #studentImageModal[data-card-mode=message] .roster-group .roster-tiles{display:flex;flex-wrap:wrap;gap:4px}
@@ -2597,11 +2600,11 @@
 }
 
 #studentImageModal .card-reference-body:has(.notice-scene){padding:0;border:0;background:none;white-space:normal}
-#studentImageModal .notice-scene{box-sizing:border-box;min-width:0;max-width:100%;padding:18px clamp(12px,2.3vw,26px) 22px;background:#e0ecf1;border:1px solid #d0e0e7;border-radius:15px;text-align:left;color:#203549}
+#studentImageModal .notice-scene{box-sizing:border-box;width:min(100%,calc(43ch + 30px));min-width:0;max-width:100%;padding:14px;background:#e0ecf1;border:1px solid #d0e0e7;border-radius:15px;text-align:left;color:#203549}
 #studentImageModal .notice-scene+.notice-scene{margin-top:12px}
 #studentImageModal .notice-sender{display:flex;align-items:center;gap:9px;margin:0 0 8px;font-size:13px;font-weight:700;color:#314e61}
 #studentImageModal .notice-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:10px;background:#225778;color:white;font:700 16px/1 system-ui}
-#studentImageModal .notice-bubble{box-sizing:border-box;width:min(100%,43ch);margin-left:min(3%,18px);max-width:97%;border-radius:4px 15px 15px 15px;overflow:hidden;background:white;box-shadow:0 2px 6px #23475c14}
+#studentImageModal .notice-bubble{box-sizing:border-box;width:100%;margin:0;max-width:100%;border-radius:4px 15px 15px 15px;overflow:hidden;background:white;box-shadow:0 2px 6px #23475c14}
 #studentImageModal .notice-strip{display:flex;align-items:center;gap:7px;padding:9px 16px;background:#ffe466;color:#493900;font-size:13px;line-height:1.4;font-weight:750}
 #studentImageModal .notice-strip::before{content:'';width:10px;height:9px;background:currentColor;border-radius:5px 5px 5px 1px}
 #studentImageModal .notice-sms .notice-strip{background:#d5e6f2;color:#264c64}
@@ -2634,7 +2637,7 @@
 #studentImageModal #cardBatchPicker:empty{display:none}
 #studentImageModal[data-card-mode=message] .student-list-panel,#studentImageModal[data-card-mode=message] #studentImageList{background:#f6f7fb}
 #studentImageModal[data-card-mode=message] .roster-unsent{--paper:#fff;--ink:#314264}
-#studentImageModal .roster-unsent .roster-tiles{flex-direction:column}
+#studentImageModal :is(.roster-unsent,.roster-sent) .roster-tiles{flex-direction:column;align-items:stretch}
 #studentImageModal .roster-hall{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
 #studentImageModal .roster-hall h4{width:100%;font-size:12px;line-height:1.4;font-weight:700;color:#596782;margin:9px 0 2px}
 #studentImageModal .hall-students{display:flex;flex-wrap:wrap;gap:5px}
@@ -2700,8 +2703,8 @@
  display:flex;flex:1;min-width:0;min-height:0;overflow:hidden;border:1px solid #d6dbea;border-radius:18px;
 }
 #studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{
- display:flex;flex-flow:column nowrap;align-items:stretch;justify-content:space-between;flex:0 0 108px;
- gap:20px;margin:0;padding:18px 8px;overflow:auto;background:var(--dispatch-rail);color:white;border:0;border-radius:0;
+ display:flex;flex-flow:column nowrap;align-items:stretch;justify-content:flex-start;flex:0 0 108px;
+ gap:14px;margin:0;padding:12px 8px;overflow:auto;background:var(--dispatch-rail);color:white;border:0;border-radius:0;
 }
 #studentImageModal .dispatch-shell .batch-actions,#studentImageModal .dispatch-shell .recipient-switch{
  display:flex;flex-flow:column nowrap;align-items:stretch;gap:4px;margin:0;
@@ -2712,9 +2715,9 @@
 }
 #studentImageModal .dispatch-shell .batch-actions button:hover{background:#384d89;color:white}
 #studentImageModal .dispatch-shell .batch-actions [aria-current=page]{background:#f0f2ff;color:#243970}
-#studentImageModal .dispatch-shell .recipient-switch{padding-top:12px;border-top:1px solid #6474a4}
+#studentImageModal .dispatch-shell .recipient-switch{padding:3px;gap:2px;background:#1e305f;border-radius:10px}
 #studentImageModal .dispatch-shell .recipient-switch button{background:transparent;color:#e0e6fa;border:0;border-radius:7px;font-size:12px;min-height:34px;padding:5px}
-#studentImageModal .dispatch-shell .recipient-switch [aria-pressed=true]{background:#495e99;color:white;box-shadow:inset 3px 0 #c7d4ff}
+#studentImageModal .dispatch-shell .recipient-switch button[aria-pressed=true]{background:#e1e7fb;color:#203564;box-shadow:inset 0 2px 4px #27396b30;transform:translateY(1px)}
 #studentImageModal .dispatch-shell #cardDeliveryWorkspace{min-width:0;border:0;border-radius:0}
 #studentImageModal[data-card-mode=message] .student-list-panel{padding:16px;background:var(--dispatch-wash)}
 #studentImageModal[data-card-mode=message] .student-list-panel #studentImageList{background:transparent}
@@ -2786,14 +2789,13 @@
 @media(min-width:721px){#studentImageModal[data-card-mode=message] .dispatch-shell #cardDeliveryWorkspace{grid-template-columns:minmax(255px,.85fr) minmax(0,1.45fr)}}
 @media(max-width:720px){
  #studentImageModal[data-card-mode=message] .dispatch-shell{flex-direction:column;border-radius:12px}
- #studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{flex:0 0 auto;flex-direction:row;align-items:center;gap:5px;padding:4px 6px;overflow:auto}
+ #studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{flex:0 0 auto;flex-direction:column;align-items:stretch;gap:4px;padding:4px 6px;overflow:auto}
  #studentImageModal .dispatch-shell .batch-actions,#studentImageModal .dispatch-shell .recipient-switch{flex-direction:row;gap:2px}
- #studentImageModal .dispatch-shell .batch-actions{flex:1}
+ #studentImageModal .dispatch-shell .batch-actions button,#studentImageModal .dispatch-shell .recipient-switch button{flex:1}
  #studentImageModal .dispatch-shell .batch-actions button{min-height:39px;gap:2px;padding:3px 5px;font-size:11px;white-space:nowrap}
  #studentImageModal .dispatch-shell .batch-actions svg{width:15px;height:15px}
- #studentImageModal .dispatch-shell .recipient-switch{border:0;padding:0}
- #studentImageModal .dispatch-shell .recipient-switch button{min-height:32px;white-space:nowrap;font-size:11px}
- #studentImageModal .dispatch-shell .recipient-switch [aria-pressed=true]{box-shadow:inset 0 -2px #c7d4ff}
+ #studentImageModal .dispatch-shell .recipient-switch{align-self:flex-start;padding:2px}
+ #studentImageModal .dispatch-shell .recipient-switch button{min-width:60px;min-height:28px;white-space:nowrap;font-size:12px}
  #studentImageModal[data-card-mode=message] .student-list-panel{padding:8px}
  #studentImageModal[data-card-mode=message] .student-preview-panel-head{padding:7px 10px}
  #studentImageModal .notice-date-nav{padding:2px;gap:0}
@@ -4176,7 +4178,7 @@ root.TimetableNoticeContactsUI={mount};
       </div>
     </div>
       <div id="studentImageModal" data-card-mode="message"><div class="modal-box student-img-box">
-        <div class="card-modal-head"><div class="modal-title">시간표 발송</div><div class="card-mode-tabs" role="tablist" aria-label="시간표 전달 방식" onkeydown="handleCardModeKey(event)"><button id="cardMessageTab" role="tab" data-card-tab="message" aria-selected="true" aria-controls="cardDeliveryWorkspace" onclick="setStudentCardMode('message')"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 8h10M7 12h6"/></svg>시간표 알림톡</button><button id="cardImageTab" role="tab" data-card-tab="image" aria-selected="false" aria-controls="cardDeliveryWorkspace" tabindex="-1" onclick="setStudentCardMode('image')"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-6 5 7"/></svg>시간표 이미지</button></div><div class="notice-source" data-card-channel="message" role="group" aria-label="발송 시간표 출처"><button type="button" data-notice-source="snapshot" aria-pressed="true" title="저장된 시간표로 발송" onclick="setCardNoticeSource('snapshot')">스냅샷</button><button type="button" data-notice-source="live" aria-pressed="false" title="원본 시트를 조회해 발송" onclick="setCardNoticeSource('live')">실시간</button></div><div class="notice-date-nav" id="noticeDateNav" role="group" aria-label="시간표 발송 수업일">
+        <div class="card-modal-head"><div class="modal-title">시간표 발송</div><div class="card-mode-tabs" role="tablist" aria-label="시간표 전달 방식" onkeydown="handleCardModeKey(event)"><button id="cardMessageTab" role="tab" data-card-tab="message" aria-selected="true" aria-controls="cardDeliveryWorkspace" onclick="setStudentCardMode('message')"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 8h10M7 12h6"/></svg>시간표 알림톡</button><button id="cardImageTab" role="tab" data-card-tab="image" aria-selected="false" aria-controls="cardDeliveryWorkspace" tabindex="-1" onclick="setStudentCardMode('image')"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-6 5 7"/></svg>시간표 이미지</button></div><div id="noticeSnapshotInfo" data-card-channel="message" role="status" hidden><span></span><button type="button" title="현재 시간표를 저장하고 발송 명단을 다시 확인합니다" onclick="refreshNoticeSnapshotFromHeader()">저장본 갱신</button></div><div class="notice-source" data-card-channel="message" role="group" aria-label="발송 시간표 출처"><button type="button" data-notice-source="snapshot" aria-pressed="true" title="저장된 시간표로 발송" onclick="setCardNoticeSource('snapshot')">스냅샷</button><button type="button" data-notice-source="live" aria-pressed="false" title="원본 시트를 조회해 발송" onclick="setCardNoticeSource('live')">실시간</button></div><div class="notice-date-nav" id="noticeDateNav" role="group" aria-label="시간표 발송 수업일">
           <button type="button" data-offset="-1" onclick="quickNoticeDay(-1)"><span>어제</span><small></small></button>
           <button type="button" data-offset="0" aria-haspopup="dialog" aria-controls="noticeCalendar" onclick="quickNoticeDay(0)"><span>오늘 <i aria-hidden="true">▾</i></span><small></small></button>
           <button type="button" data-offset="1" onclick="quickNoticeDay(1)"><span>내일</span><small></small></button>
@@ -4185,12 +4187,12 @@ root.TimetableNoticeContactsUI={mount};
         <div id="noticeSheetProgress" role="status" aria-live="polite" hidden><span class="batch-orbit" aria-hidden="true"></span><span></span></div>
         <p id="cardScheduleUpdateNotice" class="calendar-help" role="status" hidden></p>
         <div id="studentCardStatusNotice" role="status" aria-live="polite" hidden></div>
-        <div class="dispatch-shell"><nav class="batch-bar" aria-label="알림톡 업무" data-card-channel="message"><div class="batch-actions"><button id="noticeRosterNav" data-notice-view="roster" aria-current="page" type="button" onclick="resetCardAlimtalk();filterStudentImageList()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg><span>학생별 보기</span></button><button id="batchInitial" data-notice-view="unsent" type="button" onclick="openCardBulk('unsent')"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 17-7-5 17-4-7-8-3Zm8 3 9-10"/></svg><span>일괄 발송</span></button><button id="batchChanges" data-notice-view="changed" type="button" onclick="openCardBulk('changed')"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg><span>변경 안내</span></button><button id="noticeHistoryNav" data-notice-view="history" type="button" onclick="openCardBulk('history')"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6m3-5v6l4 2"/></svg><span>발송 이력</span></button></div><div class="recipient-switch" role="group" aria-label="발송 대상"><button type="button" data-card-audience="guardian" aria-pressed="true" onclick="setCardAudience('guardian')">학부모</button><button type="button" data-card-audience="student" aria-pressed="false" onclick="setCardAudience('student')">학생 본인</button></div></nav>
+        <div class="dispatch-shell"><nav class="batch-bar" aria-label="알림톡 업무" data-card-channel="message"><div class="recipient-switch" role="group" aria-label="발송 대상"><button type="button" data-card-audience="guardian" aria-pressed="true" onclick="setCardAudience('guardian')">학부모</button><button type="button" data-card-audience="student" aria-pressed="false" onclick="setCardAudience('student')">학생 본인</button></div><div class="batch-actions"><button id="noticeRosterNav" data-notice-view="roster" aria-current="page" type="button" onclick="resetCardAlimtalk();filterStudentImageList()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg><span>학생별 보기</span></button><button id="batchInitial" data-notice-view="unsent" type="button" onclick="openCardBulk('unsent')"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 17-7-5 17-4-7-8-3Zm8 3 9-10"/></svg><span>일괄 발송</span></button><button id="batchChanges" data-notice-view="changed" type="button" onclick="openCardBulk('changed')"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg><span>변경 안내</span></button><button id="noticeHistoryNav" data-notice-view="history" type="button" onclick="openCardBulk('history')"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6m3-5v6l4 2"/></svg><span>발송 이력</span></button></div></nav>
         <div id="cardDeliveryWorkspace" role="tabpanel" aria-labelledby="cardMessageTab" class="student-dashboard-layout"><div class="student-list-panel"><div class="student-list-panel-title">발송 대상</div>
         <input id="studentImageSearch" type="search" placeholder="학생 이름 검색" aria-label="학생 이름 검색" oninput="filterStudentImageList()">
         <div id="batchRosterStatus" data-card-channel="message" role="status"></div><div class="card-state-filter"><button data-card-filter="all" onclick="setStudentCardFilter('all')">전체</button><button data-card-filter="wait" onclick="setStudentCardFilter('wait')">미발송</button><button data-card-filter="done" onclick="setStudentCardFilter('done')">완료</button></div><div class="roster-filters" role="group" aria-label="발송 상태"><button type="button" data-roster-filter="all">전체</button><button type="button" data-roster-filter="changed">변경 대상</button><button type="button" data-roster-filter="unsent">미발송</button><button type="button" data-roster-filter="sent">발송완료</button></div><div id="studentImageList" class="student-list"></div><div id="cardBatchPicker"></div></div>
-        <div class="student-preview-panel"><div class="student-preview-panel-head"><div><div class="student-preview-panel-title">시간표 카드 미리보기</div><div class="student-preview-panel-sub">학부모님께 전달될 이미지입니다.</div><div id="rosterDetail" data-card-channel="message"></div></div><button type="button" id="noticeBackToRoster" onclick="resetCardAlimtalk();filterStudentImageList();document.getElementById('studentImageSearch').focus()">학생별 보기</button></div>
-        <div class="card-workarea"><div id="studentImagePreview"></div><aside id="cardEditorSidebar"><section id="rosterComparison" aria-label="시간표 변경 전후" hidden></section><section data-card-channel="message" class="recipient-setup"><div class="recipient-actions"><button type="button" onclick="openCardAlimtalkReview()">학생·받는 번호 확인</button><button class="primary" type="button" onclick="openCardAlimtalk(false)">수신자 선택 · 본문 확인</button><button type="button" onclick="openCardAlimtalk(true)">발송 결과</button></div></section><section id="cardMessageReference" hidden><h3 class="card-reference-title">발송 미리보기</h3><div id="cardMessageReferenceBody" class="card-reference-body"></div></section><label class="card-hide-note"><input id="studentImageHideNoteToggle" type="checkbox" checked onchange="toggleStudentCardHideNote()"> 비고 숨김</label><div id="cardNoteEditorSlot"></div><div id="studentCardDeliveryEditor"></div><div id="annexGuidePanel"></div><div id="cardAlimtalkPanel" class="alimtalk-panel" hidden></div></aside></div><div id="noticeSendBar"></div></div></div>
+        <div class="student-preview-panel"><div class="student-preview-panel-head"><div><div class="student-preview-panel-title">시간표 카드 미리보기</div><div class="student-preview-panel-sub">학부모님께 전달될 이미지입니다.</div><div id="rosterDetail" data-card-channel="message"></div><div class="notice-student-actions" data-card-channel="message" role="group" aria-label="학생별 발송 도구"><button type="button" onclick="openCardAlimtalkReview()">학생·받는 번호 확인</button><button type="button" onclick="openCardAlimtalk(false)">수신자 선택 · 본문 확인</button><button type="button" onclick="openCardAlimtalk(true)">발송 결과</button></div></div><button type="button" id="noticeBackToRoster" onclick="resetCardAlimtalk();filterStudentImageList();document.getElementById('studentImageSearch').focus()">학생별 보기</button></div>
+        <div class="card-workarea"><div id="studentImagePreview"></div><aside id="cardEditorSidebar"><section id="rosterComparison" aria-label="시간표 변경 전후" hidden></section><section id="cardMessageReference" hidden><h3 class="card-reference-title">발송 미리보기</h3><div id="cardMessageReferenceBody" class="card-reference-body"></div></section><label class="card-hide-note"><input id="studentImageHideNoteToggle" type="checkbox" checked onchange="toggleStudentCardHideNote()"> 비고 숨김</label><div id="cardNoteEditorSlot"></div><div id="studentCardDeliveryEditor"></div><div id="annexGuidePanel"></div><div id="cardAlimtalkPanel" class="alimtalk-panel" hidden></div></aside></div><div id="noticeSendBar"></div></div></div>
         </div>
         <dialog id="noticeCalendar" aria-labelledby="noticeCalendarTitle" onclose="noticeCalendarRead++">
           <header class="notice-cal-head"><h2 id="noticeCalendarTitle">발송 달력</h2><button id="noticeCalendarClose" type="button" aria-label="달력 닫기" onclick="this.closest('dialog').close()">×</button></header>
@@ -9998,7 +10000,7 @@ function applyNoticeDay(){
         resetCardAlimtalk();rosterFilter='all';selectedStudentForImage='';studentImageRefreshPendingSelection='';
         document.getElementById('studentImageSearch').value='';
         const modal=document.getElementById('studentImageModal');
-        const controls=modal.querySelectorAll('.batch-bar,.notice-source,.card-mode-tabs,#cardDeliveryWorkspace,#studentImageRefreshBtn');
+        const controls=modal.querySelectorAll('.batch-bar,#noticeSnapshotInfo,.notice-source,.card-mode-tabs,#cardDeliveryWorkspace,#studentImageRefreshBtn');
         const progress=document.getElementById('noticeSheetProgress');
         progress.lastElementChild.textContent=name+' · '+(studentCardMode==='message'?(cardNoticeSource==='live'?'원본 시간표와 발송 명단':'스냅샷과 발송 명단'):'시간표 이미지')+' 불러오는 중…';
         progress.hidden=false;
@@ -10356,6 +10358,40 @@ function renderRosterComparison(row){
   host.append(summary,versions);
  }
 }
+var noticeSnapshotSave=null;
+function updateNoticeSnapshotInfo(entry){
+ const info=document.getElementById('noticeSnapshotInfo');
+ if(!info)return;
+ const key=rosterKey(),task=noticeSnapshotSave?.key===key?noticeSnapshotSave:null;
+ const stale=!!entry?.snapshotDiffers;
+ info.hidden=cardNoticeSource!=='snapshot'||!(entry?.snapshotAt||stale||task?.pending);
+ if(info.hidden)return;
+ const label=info.querySelector('span'),save=info.querySelector('button');
+ const time=entry?.snapshotAt?snapshotHistoryTime(entry.snapshotAt):'';
+ info.title=time?'스냅샷 저장 시각 '+time:'';
+ info.classList.toggle('needs-update',stale);
+ if(task?.pending)label.textContent='저장 중…';
+ else if(stale)label.textContent=task?.failed?'저장 실패':'원본 변경';
+ else label.textContent=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(entry.snapshotAt))+' 저장';
+ save.hidden=!stale;save.disabled=!!noticeSnapshotSave?.pending;
+}
+async function refreshNoticeSnapshotFromHeader(){
+ const key=rosterKey(),entry=cardRosterCache.get(key);
+ if(cardBulkUI?.isSending()||cardNoticeSource!=='snapshot'||!entry?.snapshotDiffers||noticeSnapshotSave?.pending)return;
+ const task={key,pending:true,failed:false};noticeSnapshotSave=task;
+ updateNoticeSnapshotInfo(entry);
+ try{
+  const saved=await saveCurrentNoticeSnapshot(false);
+  if(key!==rosterKey()||!isStudentImageModalOpen())return;
+  task.failed=!saved;
+  if(saved){resetCardAlimtalk();filterStudentImageList();}
+ }catch{task.failed=true;}
+ finally{
+  task.pending=false;
+  if(!task.failed||key!==rosterKey())noticeSnapshotSave=null;
+  updateNoticeSnapshotInfo(cardRosterScope===rosterKey()&&Array.isArray(cardRosterRows)?cardRosterCache.get(rosterKey()):null);
+ }
+}
 function drawAlimtalkRoster(list,keyword,options={}){
  const ready=cardRosterScope===rosterKey()&&Array.isArray(cardRosterRows),byName=new Map();
  for(const row of ready?cardRosterRows:[]){if(!byName.has(row.name))byName.set(row.name,row);else byName.set(row.name,{name:row.name,state:'held',issue:'동명이인 · 개별 확인'});}
@@ -10401,6 +10437,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
  list.replaceChildren();
  const make=(tag,s)=>{const n=document.createElement(tag);if(s!==undefined)n.textContent=s;return n;};
  const msg=document.getElementById('batchRosterStatus');msg.replaceChildren();
+ updateNoticeSnapshotInfo(ready?cardRosterCache.get(rosterKey()):null);
  const loading=!ready&&!cardRosterError;
  msg.classList.toggle('roster-loading',loading);list.setAttribute('aria-busy',String(loading));
  document.querySelectorAll('[data-card-audience]').forEach(b=>b.setAttribute('aria-busy',String(loading&&b.dataset.cardAudience===cardAudience)));
@@ -10412,23 +10449,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
   const notice=make('span',reviewError?'명단 확인 필요':cardRosterError||(cardRosterCache.get(rosterKey())?.retrying?'시간표 서버 응답이 늦어 한 번 더 확인하고 있습니다.':'')||((cardAudience==='student'?'학생':'학부모')+' 발송 기록 확인 중…'));notice.style.whiteSpace='pre-line';msg.append(notice);
   if(cardRosterError&&!reviewError){const retry=make('button','다시 확인');retry.type='button';retry.onclick=()=>reloadCardRoster();msg.append(retry);}
  }else{
-  const snapshotAt=cardRosterCache.get(rosterKey())?.snapshotAt;
-  msg.textContent=snapshotAt?'저장 시각 · '+snapshotHistoryTime(snapshotAt):cardNoticeSource==='live'?'원본 시간표 조회 완료':'';
-  if(cardRosterCache.get(rosterKey())?.snapshotDiffers){
-   const notice=make('div','현재 시간표와 저장본이 다릅니다. ');
-   notice.className='snapshot-warning';
-   const save=make('button','현재 시간표 저장하고 다시 확인');
-   save.type='button';
-   save.onclick=async()=>{
-    const key=rosterKey();
-    save.disabled=true;
-    try{
-     if(await saveCurrentNoticeSnapshot(false)){resetCardAlimtalk();filterStudentImageList();}
-     else if(key===rosterKey())notice.firstChild.textContent='저장 결과를 확인해 주세요. ';
-    }finally{save.disabled=false;}
-   };
-   notice.append(save);msg.append(notice);
-  }
+  if(cardNoticeSource==='live')msg.textContent='원본 시간표 조회 완료';
   const problem=cardRosterCache.get(rosterKey())?.sourceProblem;
   if(problem){const details=make('details');details.append(make('summary','일부 원본 행 확인 필요 · 다른 학생은 발송 가능'));const body=make('div',TimetableBatchUI.sourceProblemText(problem));body.style.whiteSpace='pre-line';details.append(body);msg.append(details);}
  }
@@ -10496,7 +10517,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
   const rows=sections.get(state)||[];if(!rows.length)continue;
   const g=make('section'),h=make('div'),grid=make('div');g.className='roster-group roster-'+state;h.className='roster-heading';h.title=description;
   h.append(make('strong',title),make('span',rows.length+'명'));grid.className='roster-tiles';
-  if(state==='unsent'){
+  if(state==='unsent'||state==='sent'){
    const halls=new Map();
    for(const tile of rows){
     const hall=byName.get(tile.firstChild.dataset.studentName)?.building||'관 미확인';
