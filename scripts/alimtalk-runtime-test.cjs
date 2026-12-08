@@ -133,7 +133,7 @@ test('overlapping roster source reads share work, and both success and failure r
  assert.equal(await rosterGrid('a',read),3);
 });
 
-test('notice preparation uses only the valid saved operating sheet and falls back on conflicts or changed display versions',async()=>{
+test('notice preparation uses only the valid saved operating sheet and falls back on conflicts and labels different display versions',async()=>{
  const core=require('../snapshot-functions/core'),{createNoticeReader}=require('../snapshot-functions/alimtalk-runtime');
  const now=Date.UTC(2026,11,8),date='2026-12-08',sheet='12/8(화)_직보',backup=sheet+' 원본';
  function snapshot(name,at){
@@ -152,11 +152,12 @@ test('notice preparation uses only the valid saved operating sheet and falls bac
    calls++;return {...snapshot(sheet,now),sourceSheets:[sheet,backup]};
   },memoryDb(seed));
   const result=await readNotice(date,undefined,sheet,options);
+  if(options.version)assert.equal(result.snapshotDiffers,true);
   return [result.noticeSnapshotAt,calls];
  }
  assert.deepEqual(await read([{name:backup},{name:sheet}]),[now,0]);
  for(const rows of [[],[{name:backup}],[{name:sheet,at:now-86400001}],[{name:sheet,json:'{}'}],[{name:sheet},{name:'12/08(화)'}]])
   assert.deepEqual(await read(rows),[undefined,1]);
- assert.deepEqual(await read([{name:sheet}],{version:'v2'}),[undefined,1]);
+ assert.deepEqual(await read([{name:sheet}],{version:'v2'}),[now,0]);
  assert.deepEqual(await read([{name:sheet}],{},[sheet,'12/8(화) 가안']),[undefined,1]);
 });

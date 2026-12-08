@@ -4,7 +4,7 @@ var cardRosterSourceBlocked=false;
 function cardBatchContext(){return {date:attendanceDateKey(currentSheetName),audience:cardAudience,session:getScheduleSessionKey()+'|'+timetableLoginSequence};}
 function rosterKey(){return JSON.stringify(cardBatchContext());}
 var cardRosterCache=new Map(),cardRosterCacheScope='';
-function acceptCardRoster(rows,key,studentIds,snapshotAt){
+function acceptCardRoster(rows,key,studentIds,snapshotAt,snapshotDiffers){
  if(key!==rosterKey()||!isStudentImageModalOpen()||studentCardMode!=='message'||!Array.isArray(rows))return;
  if(studentIds){
   if(!Array.isArray(cardRosterRows)||cardRosterScope!==key)return;
@@ -12,7 +12,7 @@ function acceptCardRoster(rows,key,studentIds,snapshotAt){
   rows=cardRosterRows.map(r=>changed.get(r.studentId)||r);
  }
  const previous=cardRosterCache.get(key);
- cardRosterCache.set(key,{rows,at:Date.now(),snapshotAt:studentIds?previous?.snapshotAt:snapshotAt,sourceProblem:previous?.sourceProblem});
+ cardRosterCache.set(key,{rows,at:Date.now(),snapshotAt:studentIds?previous?.snapshotAt:snapshotAt,snapshotDiffers:studentIds?previous?.snapshotDiffers:snapshotDiffers,sourceProblem:previous?.sourceProblem});
  // A completed preview supersedes older in-flight roster reads.
  cardRosterRead++;cardRosterScope=key;cardRosterRows=rows;cardRosterError='';cardRosterSourceBlocked=false;
  filterStudentImageList({background:true});
@@ -61,7 +61,7 @@ async function reloadCardRoster(options={}){
    return read();
   }).then(r=>{
    if(!Array.isArray(r.rows))throw Object.assign(Error(),{code:'INVALID_RESPONSE'});
-   if(cardRosterCache.get(key)===entry){entry.rows=r.rows;entry.snapshotAt=r.snapshotAt;entry.sourceProblem=r.sourceProblem;entry.at=Date.now();delete entry.promise;}
+   if(cardRosterCache.get(key)===entry){entry.rows=r.rows;entry.snapshotAt=r.snapshotAt;entry.snapshotDiffers=r.snapshotDiffers;entry.sourceProblem=r.sourceProblem;entry.at=Date.now();delete entry.promise;}
    return r.rows;
   }).catch(e=>{if(cardRosterCache.get(key)===entry)cardRosterCache.delete(key);throw e;});
  }
@@ -265,6 +265,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
   msg.textContent=(cardAudience==='student'?'학생 본인':'학부모')+' 기준 · 변경 대상 '+counts.changed+'명 · 미발송 '+counts.unsent+'명 · 발송 준비 '+eligible+'명'+(held?' · 확인 필요 '+held+'명 (일괄 발송에서 자동 제외)':'');
   const snapshotAt=cardRosterCache.get(rosterKey())?.snapshotAt;
   if(snapshotAt)msg.append(make('div','저장된 시간표 기준 · '+snapshotHistoryTime(snapshotAt)+' · 발송 직전 원본 재확인'));
+  if(cardRosterCache.get(rosterKey())?.snapshotDiffers)msg.append(make('div','현재 시간표와 저장본이 다릅니다. 변경분을 미리보려면 스냅샷을 다시 저장하세요.'));
   const problem=cardRosterCache.get(rosterKey())?.sourceProblem;
   if(problem){const details=make('details');details.append(make('summary','일부 원본 행 확인 필요 · 다른 학생은 발송 가능'));const body=make('div',TimetableBatchUI.sourceProblemText(problem));body.style.whiteSpace='pre-line';details.append(body);msg.append(details);}
  }

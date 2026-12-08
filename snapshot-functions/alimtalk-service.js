@@ -100,7 +100,7 @@ function createService({authorize,loadDay,store,provider,now=Date.now,deadline=8
         choices:(s.recipients||[]).map(r=>({id:r.id,relation:r.relation||'관계 확인 필요',...(r.channel==='LMS'?{channel:'LMS'}:{}),masked:rules.mask(r.phone||'')}))});
     }
     const fingerprint=hash(rows);
-    return {rows,fingerprint,date:input.date,templateVerified,...(day.snapshotAt?{snapshotAt:day.snapshotAt}:{})};
+    return {rows,fingerprint,date:input.date,templateVerified,...(day.snapshotAt?{snapshotAt:day.snapshotAt,snapshotDiffers:!!day.snapshotDiffers}:{})};
   }
   function publicPlan(p){return {...p,rows:p.rows.map(r=>({...r,recipients:r.recipients.map(({phone,...r})=>r)})),counts:{students:p.rows.filter(r=>!r.reasons.length).length,messages:p.rows.filter(r=>!r.reasons.length).reduce((n,r)=>n+r.recipients.length,0),numbers:new Set(p.rows.filter(r=>!r.reasons.length).flatMap(r=>r.recipients.map(x=>x.phone))).size}};}
   function publicRecord(r){if(!r)return null;const {phone,variables,...rest}=r;return {...rest,trackingMissing:!r.messageId||!r.groupId,masked:rules.mask(phone),label:rules.labels[r.state]};}

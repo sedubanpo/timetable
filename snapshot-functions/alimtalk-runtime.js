@@ -56,9 +56,8 @@ async function savedPreparationGrid(db,date,sheetHint,version,at,sourceUrl){
  const record=(await db.collection(core.COLLECTION).doc(core.key(candidate,date)).get()).data();
  if(record?.sheet!==candidate || record.date!==date)return null;
  const saved=core.validate(JSON.parse(record.json),at);
- if(saved.sheet!==candidate || saved.date!==date || saved.capturedAt!==record.capturedAt ||
-    (version && saved.data.version!==version))return null;
- return {...saved,noticeSnapshotAt:saved.capturedAt};
+ if(saved.sheet!==candidate || saved.date!==date || saved.capturedAt!==record.capturedAt)return null;
+ return {...saved,noticeSnapshotAt:saved.capturedAt,snapshotDiffers:!!version && saved.data.version!==version};
 }
 function createNoticeReader(sourceUrl,request,now,readGrid,db){
  return async(date,signal,sheetHint,preparation)=>{
@@ -164,11 +163,8 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
    :read(),rs.dayAssignments(actor.academyId,date)]);
   const parsed=parseSnapshot(snapshot,now(),assignments);
   if(snapshot.noticeSnapshotAt)parsed.snapshotAt=snapshot.noticeSnapshotAt;
-  try{return await linkSource(actor,parsed,audience);}
-  catch(error){
-   if(parsed.snapshotAt && error.code==='SOURCE_CHANGED')return loadSource(actor,date,signal,audience,{sheetHint:options.sheetHint});
-   throw error;
-  }
+  if(snapshot.snapshotDiffers)parsed.snapshotDiffers=true;
+  return linkSource(actor,parsed,audience);
  };
  const review=createReviewService({authorize,loadSource,resolveStudent,store:rs,now,searchStudents:async(actor,query)=>{
   // Exact-name candidates only; no bootstrap/full roster and never auto choose.

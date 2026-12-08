@@ -109,7 +109,14 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
    issues[name]='학생 연결 확인 필요 — '+details.join(' / ')+more+'. 원본 시간표에서 이 자리의 학생 이름과 순서를 확인해 주세요.';
   }
 
-  if(safe.length)await store.synchronizeMappings(actor,source,safe,now());
+  if(safe.length && !source.snapshotDiffers){
+   try{await store.synchronizeMappings(actor,source,safe,now());}
+   catch(error){
+    // A newer verified mapping wins. Read existing mappings for the preview.
+    if(!source.snapshotAt || error.code!=='SOURCE_CHANGED')throw error;
+    source={...source,snapshotDiffers:true};
+   }
+  }
   const entries=source.entries.map(e=>confirmedEntries.has(e)?{...e,lesson:{...e.lesson,reviewReasons:e.lesson.reviewReasons.filter(reason=>reason!=='학교·학년 확인 필요')}}:e);
   return {...source,entries,directoryMatches,rowRepairs,linkIssues:issues,linkedStudentIds:safe.map(p=>p.student.id)};
  };
