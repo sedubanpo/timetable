@@ -61,3 +61,19 @@ for (const file of ['Index.html', 'docs/index.html']) {
     assert.deepEqual(calls, Array(2).fill(['batchRoster', '2026-10-29', 'guardian']));
   });
 }
+
+for(const file of ['Index.html','docs/index.html']){
+ test(file+' clears the prior message while loading the new grid and starts its roster concurrently',async t=>{
+  const {window,document,evaluate}=openTimetablePage(file,t);
+  const next='12/9(수)_직보',reference=document.getElementById('cardMessageReferenceBody');
+  reference.textContent='이전 날짜 본문';window.TimetableAlimtalk=require('../assets/alimtalk-contract');
+  window.getNavigableSheetNames=()=>[next];window.resetCardAlimtalk=()=>{};
+  evaluate("studentCardMode='message';selectedStudentForImage='이전 학생';studentImageScheduleMap={'이전 학생':[]}");
+  let finish,reads=0;window.loadData=sheet=>{window.currentSheetName=sheet;return new Promise(r=>finish=r);};
+  window.reloadCardRoster=()=>{reads++;};window.syncCardSheet=()=>{};
+  const task=window.changeCardSheet(next);
+  assert.doesNotMatch(reference.textContent,/이전 날짜 본문/);assert.equal(reads,1);
+  assert.equal(evaluate('Object.keys(studentImageScheduleMap).length'),0);
+  finish();await task;assert.equal(evaluate('cardSheetLoading'),'');
+ });
+}

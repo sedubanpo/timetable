@@ -8609,7 +8609,7 @@ window.SeduHubAdapter={
             var renderedCardSheet=currentSheetName;
             var pendingSelection = studentImageRefreshPendingSelection || selectedStudentForImage || "";
             buildStudentImageMap();
-            if(studentCardMode==='message'){resetCardAlimtalk();reloadCardRoster();}
+            if(studentCardMode==='message'){resetCardAlimtalk();reloadCardRoster({reuse:cardSheetLoading===currentSheetName});}
             if (pendingSelection && studentImageScheduleMap[pendingSelection]) selectedStudentForImage = pendingSelection;
             else if (pendingSelection && !studentImageScheduleMap[pendingSelection]) selectedStudentForImage = "";
             filterStudentImageList();
@@ -9506,7 +9506,7 @@ window.SeduHubAdapter={
         const names=[...new Set([...getNavigableSheetNames(),currentSheetName].filter(name=>name&&!TimetableAlimtalk.isBackupSheet(name)))];
         select.replaceChildren(...names.map(name=>new Option(name,name,false,name===currentSheetName)));
       }
-      var cardSheetChangeSequence=0;
+      var cardSheetChangeSequence=0,cardSheetLoading='';
       async function changeCardSheet(name){
         if(cardBulkUI?.isSending()||TimetableAlimtalk.isBackupSheet(name)||!getNavigableSheetNames().includes(name)){syncCardSheet();return;}
         const request=++cardSheetChangeSequence;
@@ -9515,8 +9515,18 @@ window.SeduHubAdapter={
         const modal=document.getElementById('studentImageModal');
         const controls=modal.querySelectorAll('.batch-bar,.card-mode-tabs,#cardDeliveryWorkspace,.card-actions,#studentImageRefreshBtn');
         controls.forEach(node=>node.inert=true);
-        try{await loadData(name,true,{preferServerCache:true});}
-        finally{if(request===cardSheetChangeSequence){controls.forEach(node=>node.inert=false);syncCardSheet();}}
+        cardSheetLoading=name;
+        try{
+          studentImageScheduleMap={};
+          const grid=loadData(name,true,{preferServerCache:true});
+          if(studentCardMode==='message'){
+            renderCardMessageReference();
+            void reloadCardRoster({reuse:true});
+          }
+          await grid;
+        }finally{
+          if(request===cardSheetChangeSequence){cardSheetLoading='';controls.forEach(node=>node.inert=false);syncCardSheet();}
+        }
       }
       function openStudentImageModal() {
         if(TimetableAlimtalk.isBackupSheet(currentSheetName)){
