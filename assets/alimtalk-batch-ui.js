@@ -13,7 +13,7 @@ function sourceProblemText(problem){
  if(problem.count>lines.length)lines.push('외 '+(problem.count-lines.length)+'건');
  return [problem.sheet+' 원본 시간표에서 '+problem.count+'개 항목을 확인해 주세요.',...lines,'원본 시트를 수정한 뒤 다시 확인을 누르세요.'].join('\n');
 }
-const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'이 수업일에 사용할 스냅샷이 없습니다. 실시간으로 전환하거나 시간표에서 스냅샷을 저장해 주세요.',SNAPSHOT_OUTDATED:'원본 시간표가 바뀌었습니다. 최신 시간표를 조회해 스냅샷을 저장한 뒤 명단을 다시 확인하세요.',BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
+const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'이 수업일에 사용할 스냅샷이 없습니다. 실시간으로 전환하거나 시간표에서 스냅샷을 저장해 주세요.',SNAPSHOT_OUTDATED:'스냅샷 이후 시간표가 바뀌었습니다. 실시간으로 전환하거나 새 스냅샷을 저장해 주세요.',BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
  PREVIEW_EXPIRED:'검토 시간이 지났거나 대상이 바뀌었습니다. 다시 검토하세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 허브 로그인과 시간표·데스크 접근 권한을 확인해 주세요.',
  RESULT_UNCERTAIN:'서버에서 이번 묶음의 결과를 확정하지 못했습니다.',TIMEOUT:'서버 응답이 늦어 이번 묶음의 결과를 확인하지 못했습니다.',NETWORK_UNAVAILABLE:'네트워크 연결이 끊겼습니다.',SOURCE_TIMEOUT:'시간표를 읽는 데 평소보다 오래 걸립니다. 잠시 후 다시 확인해 주세요.',SOURCE_UNAVAILABLE:'시간표 서버에 연결할 수 없습니다. 잠시 후 다시 확인해 주세요.',SOURCE_SHEET_UNCONFIRMED:'이 수업일의 발송용 시간표를 특정할 수 없습니다. 원본 시트 목록에서 날짜와 시트 이름을 확인해 주세요.',SOURCE_INCOMPLETE:'원본 시간표에 해석할 수 없는 수업이 있습니다.',RATE_LIMIT:'잠시 후 이력을 확인하고 다시 검토하세요.',
  RECEIPT_FOUND:'기존 접수 기록이 확인되거나 상태가 바뀌었습니다. 발송 이력을 갱신해 주세요.',RECEIPT_REVIEW_REQUIRED:'접수 미확정 기록만 미접수 확인 처리할 수 있습니다.',RECEIPT_REVIEW_TOO_EARLY:'최초 요청 후 10분 동안은 접수 기록을 다시 확인해 주세요.',
@@ -106,7 +106,7 @@ function renderChanges(host,p,who){
   group.append(body('현재 안내 본문',student.current));host.append(group);
  }
 }
-function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
+function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError}){
  let seq=0,sending=false;
 
  // Only lock this modal. Session and date changes still invalidate outstanding requests.
@@ -430,7 +430,11 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
      }
     }
    }
-  }catch(e){if(current()){host.replaceChildren(note(errorText(e)),e?.code==='SNAPSHOT_OUTDATED'&&onSnapshotOutdated?snapshotRecovery(current,reviewAgain):button('명단 다시 확인',reviewAgain));}}
+  }catch(e){
+   if(!current())return;
+   if(!target)onRosterError?.(e);
+   host.replaceChildren(note(errorText(e)),e?.code==='SNAPSHOT_OUTDATED'&&onSnapshotOutdated?snapshotRecovery(current,reviewAgain):button('명단 다시 확인',reviewAgain));
+  }
  }
  async function recoverUnreceived(record,target){
   if(sending)return;

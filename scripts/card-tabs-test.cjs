@@ -80,3 +80,19 @@ for(const file of ['Index.html','docs/index.html']){
   finish();await task;assert.equal(evaluate('cardSheetLoading'),'');
  });
 }
+
+test('an outdated bulk snapshot clears both the pending roster and its loading status',async t=>{
+ const {window:w,document,evaluate}=openTimetablePage('docs/index.html',t);
+ evaluate(require('node:fs').readFileSync('assets/alimtalk-batch-ui.js','utf8'));
+ w.TimetableAlimtalk=require('../assets/alimtalk-contract');
+ w.getScheduleSessionKey=()=> 'fixture';w.attendanceDateKey=()=> '2026-12-09';
+ w.HTMLElement.prototype.scrollIntoView=()=>{};
+ evaluate("currentSheetName='12/9(수)_직보';studentCardMode='message';cardAudience='student'");
+ document.getElementById('studentImageModal').style.display='flex';
+ w.cardAlimtalkApi=async()=>{throw Object.assign(Error(),{code:'SNAPSHOT_OUTDATED'});};
+ w.openCardBulk('unsent');
+ await new Promise(r=>setImmediate(r));
+ assert.equal(document.getElementById('studentImageList').getAttribute('aria-busy'),'false');
+ assert.match(document.getElementById('cardAlimtalkPanel').textContent,/실시간으로 전환/);
+ assert.equal(document.querySelector('#batchRosterStatus .batch-orbit'),null);
+});
