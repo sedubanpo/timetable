@@ -60,7 +60,7 @@ async function savedPreparationGrid(db,date,sheetHint,version,at,sourceUrl){
  return {...saved,noticeSnapshotAt:saved.capturedAt,snapshotDiffers:!!version && saved.data.version!==version};
 }
 function createNoticeReader(sourceUrl,request,now,readGrid,db){
- return async(date,signal,sheetHint,preparation,verifySaved=false)=>{
+ return async(date,signal,sheetHint,preparation,expectedSnapshot)=>{
   let names=noticeCatalog.url===sourceUrl?noticeCatalog.names:[];
   async function metadata(query){
    const timeout=AbortSignal.timeout(15000);
@@ -79,22 +79,18 @@ function createNoticeReader(sourceUrl,request,now,readGrid,db){
    noticeCatalog={url:sourceUrl,names:payload.sheets,at:now()};
    return payload.sheets;
   }
-  if((preparation || verifySaved) && db){
+  if(expectedSnapshot){
+   if(!expectedSnapshot.sheet || !expectedSnapshot.version)fail('PREVIEW_EXPIRED');
+   const saved=await savedPreparationGrid(db,date,expectedSnapshot.sheet,expectedSnapshot.version,now(),sourceUrl);
+   if(!saved || saved.snapshotDiffers)fail('SNAPSHOT_OUTDATED');
+   return saved;
+  }
+  if(preparation && db){
    let saved;
    try{
-    saved=await savedPreparationGrid(db,date,sheetHint,preparation?.version,now(),sourceUrl);
+    saved=await savedPreparationGrid(db,date,sheetHint,preparation.version,now(),sourceUrl);
    }catch(error){console.warn('noticeSnapshotFallback',{code:String(error.code||'STORAGE').slice(0,40)});}
-   if(saved && !verifySaved)return saved;
-   if(saved && /^content-v1-[a-f0-9]{64}$/.test(saved.data.version) && verifySaved){
-    // A signed snapshot provides the full grid. Read only independent metadata
-    // from the source before dispatch; a changed or ambiguous sheet requires review.
-    const checkedAt=now();
-    const [catalog,current]=await Promise.all([liveNames(),metadata('version&sheet='+encodeURIComponent(saved.sheet))]);
-    if(selectSourceSheet(catalog,date,now())!==saved.sheet)fail('SOURCE_SHEET_UNCONFIRMED');
-    if(!/^content-v1-[a-f0-9]{64}$/.test(current.version))fail('SOURCE_UNAVAILABLE');
-    if(current.version!==saved.data.version)fail('SNAPSHOT_OUTDATED');
-    return {...saved,capturedAt:checkedAt,noticeSnapshotAt:preparation?saved.capturedAt:undefined,snapshotDiffers:false};
-   }
+   if(saved)return saved;
   }
   let sheet;
   try{
@@ -115,7 +111,15 @@ function createNoticeReader(sourceUrl,request,now,readGrid,db){
    names=snapshot.sourceSheets;
    noticeCatalog={url:sourceUrl,names,at:now()};
    const current=selectSourceSheet(names,date,now());
-   if(current===sheet)return snapshot;
+   if(current===sheet){
+    if(!preparation?.forDelivery)return snapshot;
+    // First notice for a day with no usable saved grid. Only persist the server export.
+    const {sourceSheets,...grid}=snapshot;
+    await core.save(db,grid,now(),{name:'알림톡 원본 확인',source:'notice-origin'});
+    const saved=await savedPreparationGrid(db,date,sheet,preparation.version,now(),sourceUrl);
+    if(!saved)fail('SNAPSHOT_OUTDATED');
+    return saved;
+   }
    sheet=current;
   }
   fail('SOURCE_SHEET_UNCONFIRMED');
@@ -173,12 +177,15 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
  }});
  const loadSource=async(actor,date,signal,audience,options={})=>{
   if(actor.academyId!=='banpo'||!rules.validDate(date))fail('FORBIDDEN');
-  const read=()=>readNotice(date,signal,options.sheetHint,options.preparation,options.verifySaved);
+  const read=()=>readNotice(date,signal,options.sheetHint,options.preparation,options.expectedSnapshot);
   const [snapshot,assignments]=await Promise.all([options.roster
-   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version,!!options.verifySaved]),read)
+   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version,!!options.preparation?.forDelivery]),read)
    :read(),rs.dayAssignments(actor.academyId,date)]);
   const parsed=parseSnapshot(snapshot,now(),assignments);
-  if(snapshot.noticeSnapshotAt)parsed.snapshotAt=snapshot.noticeSnapshotAt;
+  if(snapshot.noticeSnapshotAt){
+   parsed.snapshotAt=snapshot.noticeSnapshotAt;
+   parsed.snapshotRef={sheet:snapshot.sheet,version:snapshot.data.version};
+  }
   if(snapshot.snapshotDiffers)parsed.snapshotDiffers=true;
   return linkSource(actor,parsed,audience);
  };

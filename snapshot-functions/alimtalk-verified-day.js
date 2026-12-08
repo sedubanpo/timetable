@@ -28,6 +28,6 @@ async function verifiedStudentDay({actor,date,id,signal,audience,loadSource,reso
     if(!Array.isArray(m.entries)||entries.length!==m.entries.length||entries.some(e=>!m.entries.some(x=>x.id===e.id&&x.fingerprint===e.fingerprint)||assignments[hash(e.id)]?.studentId!==student.id||assignments[hash(e.id)]?.revision!==m.revision||assignments[hash(e.id)]?.fingerprint!==e.fingerprint))fail('STUDENT_COVERAGE_INCOMPLETE');
     revision=m.revision;
   }
-  return {academyId:actor.academyId,date,...(source.snapshotAt?{snapshotAt:source.snapshotAt,snapshotDiffers:!!source.snapshotDiffers}:{}),complete:true,revision:source.revision,mappingRevision:revision,students:[{id:student.id,name:student.name,mappingVerified:true,mappingRevision:revision,lessons:entries.map(e=>({...e.lesson,studentId:student.id})),identityRevision:student.identityRevision}]};
+  return {academyId:actor.academyId,date,...(source.snapshotAt?{snapshotAt:source.snapshotAt,snapshotRef:source.snapshotRef,snapshotDiffers:!!source.snapshotDiffers}:{}),complete:true,revision:source.revision,mappingRevision:revision,students:[{id:student.id,name:student.name,mappingVerified:true,mappingRevision:revision,lessons:entries.map(e=>({...e.lesson,studentId:student.id})),identityRevision:student.identityRevision}]};
 }
 module.exports={verifiedStudentDay};

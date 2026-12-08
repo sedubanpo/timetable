@@ -195,11 +195,11 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
   const current=view(),{date,audience}=context(),who=audienceName(audience),showHistory=()=>history(target),reviewAgain=()=>review(mode,target,compareOnly);
   host.append(loading('최신 시간표와 발송 기록을 확인하고 있습니다…'));
   try{
-   const response=await api('batchPreview',{date,audience,mode,verifySource:!compareOnly,...(target?{studentIds:[target.studentId]}:{})});if(!current())return;
+   const response=await api('batchPreview',{date,audience,mode,compareOnly,...(target?{studentIds:[target.studentId]}:{})});if(!current())return;
    // Filter by stable student ID, never by display name; send only these server-issued tickets.
    const p=target?{...response,items:response.items.filter(r=>r.studentId===target.studentId),rows:response.rows.filter(r=>r.studentId===target.studentId),changes:(response.changes||[]).filter(r=>r.studentId===target.studentId),eligibleStudents:(response.eligibleStudents||[]).filter(r=>r.studentId===target.studentId)}:response;
    host.replaceChildren(el('h3',(target?target.name+' · ':'')+who+' · '+(mode==='changed'?'변경 대상자 발송':target?'발송 확인':'발송 대기 명단')),note(date+' 수업 안내 · 받을 번호를 선택하고 본문을 확인하세요.'));
-   if(p.snapshotAt)host.append(note(new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 발송 전 원본과 저장본 대조'));
+   if(p.snapshotAt)host.append(note(new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 이 저장본으로 발송'));
    if(p.snapshotDiffers)host.append(note('현재 시간표와 저장본이 다릅니다. 변경분을 미리보려면 스냅샷을 다시 저장하세요.'));
    studentBack(target);
    if(compareOnly){renderChanges(host,p,who);studentBack(target);return;}
@@ -226,6 +226,27 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated}){
    const data=p.items,held=mode==='changed'?[]:p.rows.filter(r=>r.issue);
    if(mode==='unsent')host.append(el('p','전체 '+p.rows.length+'명 · 발송 가능 '+data.length+'건 · 제외 '+held.length+'명','change-count'));
    holds(held);
+   if(!target && data.length){
+    const status=note('');
+    status.setAttribute('role','status');
+    const check=button('발송 없이 명단 점검',async()=>{
+     check.disabled=true;
+     let checked=0;
+     try{
+      for(let i=0;i<data.length;i+=BATCH_SIZE){
+       if(!current())return;
+       status.textContent=checked+' / '+data.length+'건 점검 중…';
+       const part=data.slice(i,i+BATCH_SIZE);
+       const result=await api('batchCheck',{date,audience,mode,previewId:p.previewId,tickets:part.map(x=>x.ticket)});
+       if(result?.checked!==part.length)throw Error('INVALID_RESPONSE');
+       checked+=result.checked;
+      }
+      if(current())status.textContent=checked+'건 점검 완료 · 발송 요청 0건';
+     }catch(e){if(current())status.textContent=errorText(e);}
+     finally{check.disabled=false;}
+    });
+    host.append(check,status);
+   }
    if(!data.length){host.append(note(mode==='changed'?'이전에 받은 안내와 내용이 다르고, 받는 번호까지 확인된 대상이 없습니다.':'현재 발송할 수 있는 대기 번호가 없습니다. 수신 결과는 전체 발송 이력에서 확인하세요.'));host.append(button(target?'이 학생 발송 이력 보기':'전체 발송 이력 보기',showHistory));return;}
    const chosen=new Set(),checks=[];
    const bulk=el('label',undefined,'bulk-pick'),all=el('input');all.type='checkbox';bulk.append(all,document.createTextNode(' 가능한 번호 전체 선택 ('+data.length+'건)'));

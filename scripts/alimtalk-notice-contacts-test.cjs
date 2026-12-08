@@ -167,6 +167,10 @@ test('staff can select a directory student for an unlabelled day; only unchanged
  const request={date:f.date,audience:'guardian',mode:'unsent'};
  const result=await f.api('batchPreview',request);assert.equal(result.items.length,1,JSON.stringify(result.rows));
  f.snapshot.data.grid[20]=[[...f.snapshot.data.grid[19][0]]];
+ f.snapshot.data.version='v2';
+ assert.equal((await f.api('batchPreview',{...request,gridVersion:'v2'})).code,'SNAPSHOT_OUTDATED');
+ f.snapshot.capturedAt++;
+ await require('../snapshot-functions/core').save(f.db,f.snapshot,f.snapshot.capturedAt);
  assert.equal((await f.api('batchPreview',request)).items.length,0);
  assert.equal(f.sent.length,0);
 });

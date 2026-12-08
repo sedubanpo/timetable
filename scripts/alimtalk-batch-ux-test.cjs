@@ -196,3 +196,18 @@ test('opening history reconciles only pending fallback receipts in groups of fiv
   }finally{s.dom.window.close();}
  }
 });
+test('guardian roster check validates 44 tickets over two requests without authorizing a send',async()=>{
+ const items=Array.from({length:44},(_,i)=>({...preview.items[0],ticket:'t'+i,studentId:'s'+i}));
+ const sizes=[];
+ const s=setup(async(action,input)=>{
+  if(action==='batchPreview')return {...preview,items};
+  assert.equal(action,'batchCheck');assert.equal(input.confirmed,undefined);
+  sizes.push(input.tickets.length);return {checked:input.tickets.length};
+ },()=>{},'guardian');
+ try{
+  await s.ui.review('unsent');
+  await s.find('발송 없이 명단 점검').onclick();
+  assert.deepEqual(sizes,[40,4]);assert.match(s.host.textContent,/44건 점검 완료 · 발송 요청 0건/);
+  assert(s.host.querySelector('.send-action').disabled);
+ }finally{s.dom.window.close();}
+});

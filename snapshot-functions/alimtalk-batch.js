@@ -36,9 +36,9 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   const rows=(await Promise.all(chunks.map(part=>store.history(a.academyId,date,part)))).flat();
   if(rows.length>200)fail('HISTORY_LIMIT');return rows;
  }
- async function scan(a,{date,audience,sheetHint,gridVersion},only,prepare=false,verifySaved=false){
+ async function scan(a,{date,audience,sheetHint,gridVersion},only,prepare=false,forDelivery=false,expectedSnapshot){
   const kind=kinds[audience];
-  const [src,hist]=await Promise.all([loadSource(a,date,undefined,audience,{roster:prepare,verifySaved,preparation:prepare?{version:typeof gridVersion==='string'?gridVersion:undefined}:undefined,sheetHint:typeof sheetHint==='string'&&sheetHint.length<=100?sheetHint:undefined}),
+  const [src,hist]=await Promise.all([loadSource(a,date,undefined,audience,{roster:prepare,expectedSnapshot,preparation:prepare?{forDelivery,version:typeof gridVersion==='string'?gridVersion:undefined}:undefined,sheetHint:typeof sheetHint==='string'&&sheetHint.length<=100?sheetHint:undefined}),
    only?selectedHistory(a,date,only):store.dayHistory(a.academyId,date,kind)]);
   if(!src.revision||src.date!==date||src.academyId!==a.academyId||src.entries.length>5000)fail('SOURCE_INCOMPLETE');
   if(!src.complete)throw Object.assign(Error('SOURCE_INCOMPLETE'),{code:'SOURCE_INCOMPLETE',sourceProblem:src.sourceProblem});
@@ -125,6 +125,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   });
   // A newer receipt with a different body supersedes this saved comparison.
   if(prepare && src.snapshotAt && rows.some(row=>row.comparisons?.some(receipt=>receipt.receivedAt>src.snapshotAt))){
+   if(forDelivery && src.snapshotRef)fail('SNAPSHOT_OUTDATED');
    return scan(a,{date,audience,sheetHint},only);
   }
   if(!only){
@@ -136,7 +137,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   // Keep removed students in history/change review if a delivery was attempted.
   const currentNames=new Set(src.entries.map(e=>e.sourceName));
   const visibleRows=rows.filter(row=>only||(currentNames.has(row.name)&&!row.excludedOnly)||row.past.length).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
-  return {rows:visibleRows,sourceProblem:src.sourceProblem,snapshotAt:src.snapshotAt,snapshotDiffers:src.snapshotDiffers};
+  return {rows:visibleRows,snapshotRef:src.snapshotRef||{sheet:src.sheet||'',version:src.revision},sourceProblem:src.sourceProblem,snapshotAt:src.snapshotAt,snapshotDiffers:src.snapshotDiffers};
  }
  function waitReason(row){
   const waiting=row.items.filter(item=>item.state==='unsent');
@@ -159,7 +160,8 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   const a=await reviewer(session);validate(input);
   if(!['unsent','changed'].includes(mode))fail('INVALID_REQUEST');
   await store.rate(a.uid,'batchPreview',now(),15);
-  const {rows,snapshotAt,snapshotDiffers}=await scan(a,input,input.studentIds,true,input.verifySource===true);
+  const {rows,snapshotAt,snapshotDiffers,snapshotRef}=await scan(a,input,input.studentIds,true,true);
+  if(snapshotDiffers&&!input.compareOnly)fail('SNAPSHOT_OUTDATED');
   const changes=mode==='changed'?rows.filter(r=>r.comparisons?.length).map(r=>({
    name:r.name,studentId:r.id,current:r.text,issue:r.issue,comparisons:r.comparisons
   })):[];
@@ -175,24 +177,29 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   }
   const previewId=randomUUID(),expires=now()+15*60000;
   await actor(session);
-  if(tickets.length)await store.savePreview(previewId,{kind:'bulk',academyId:a.academyId,actor:a.uid,date,audience,mode,expires,
+  if(tickets.length&&!snapshotDiffers)await store.savePreview(previewId,{kind:'bulk',academyId:a.academyId,actor:a.uid,date,audience,mode,expires,snapshotRef,
    tickets:Object.fromEntries(tickets.map(x=>[x.ticket,x.studentId]))});
   return {date,audience,mode,...(snapshotAt?{snapshotAt,snapshotDiffers:!!snapshotDiffers}:{}),batchSize:40,previewId,expires,changes,rows:rows.map(summary),items:tickets.map(x=>({
    ticket:x.ticket,studentId:x.studentId,name:x.name,relation:x.recipient.relation,masked:rules.mask(x.recipient.phone),previous:x.previous,...(x.recipient.channel==='LMS'?{channel:'LMS',text:require('./alimtalk-fallback').fallbackText(x.variables)}:{text:x.text}),retry:x.lastState==='FAILED'
   }))};
  }
- async function send(session,input){
+ async function preflight(session,input,checkOnly){
   const start=wallNow(),a=await actor(session),{previewId,tickets}=input;
-  if(input.confirmed!==true||!Array.isArray(tickets)||!tickets.length||tickets.length>40||
+  if((!checkOnly&&input.confirmed!==true)||!Array.isArray(tickets)||!tickets.length||tickets.length>40||
    tickets.some(t=>typeof t!=='string'||!/^[a-f0-9]{64}$/.test(t))||new Set(tickets).size!==tickets.length)fail('INVALID_REQUEST');
   const p=await store.preview(previewId);
   if(!p||p.kind!=='bulk'||p.academyId!==a.academyId||p.actor!==a.uid||p.expires<=now()||
     p.audience!==input.audience||p.date!==input.date||p.mode!==input.mode||tickets.some(t=>!Object.hasOwn(p.tickets,t)))fail('PREVIEW_EXPIRED');
-  await store.rate(a.uid,'batchSend',now(),36);await store.rate('academy:'+a.academyId,'batchSend',now(),48);
+  if(!p.snapshotRef?.version)fail('PREVIEW_EXPIRED');
+  const action=checkOnly?'batchCheck':'batchSend';
+  await store.rate(a.uid,action,now(),36);await store.rate('academy:'+a.academyId,action,now(),48);
   const ids=[...new Set(tickets.map(t=>p.tickets[t]))];
   let rows,selected;
   try{
-   ({rows}=await scan(a,p,ids,false,true));
+   if(p.snapshotRef && input.gridVersion && input.gridVersion!==p.snapshotRef.version)fail('SNAPSHOT_OUTDATED');
+   const current=await scan(a,p,ids,false,false,p.snapshotRef);
+   if(current.snapshotDiffers)fail('SNAPSHOT_OUTDATED');
+   rows=current.rows;
    const fresh=new Map(rows.flatMap(r=>r.items.filter(x=>x.state===p.mode)).map(x=>[x.ticket,x]));
    selected=tickets.map(t=>fresh.get(t));
    if(selected.some(x=>!x))fail('BATCH_CHANGED');
@@ -202,6 +209,14 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
    error.beforeDispatch=true;
    throw error;
   }
+  return {start,a,p,previewId,rows,selected};
+ }
+ async function check(session,input){
+  const {selected}=await preflight(session,input,true);
+  return {checked:selected.length};
+ }
+ async function send(session,input){
+  const {start,a,p,previewId,rows,selected}=await preflight(session,input,false);
   let stopped=false;
   const settled=await pooled(selected,async x=>{
    try{
@@ -278,6 +293,6 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   return {recoveryDeferred,recoveryChecked:missing.length,results:rows.filter(r=>r.studentId!=='__alimtalk_admin_test__').sort(newest).map(r=>({id:r.id,studentId:r.studentId,name:r.variables?.['#{학생명}']||'',createdAt:r.createdAt,
    trackingMissing:!r.messageId||!r.groupId,trackingIssue:r.trackingIssue||null,lastResultCheckAt:r.lastResultCheckAt||null,state:r.state,channel:r.channel||'ATA',originalDeliveryId:r.originalDeliveryId||null,retryOf:r.retryOf||null,recoveryResolution:r.recoveryResolution||null,updatedAt:r.updatedAt||null,fallbackResult:r.fallbackResult||null,ataErrorCode:r.ataErrorCode||null,relation:r.relation,masked:rules.mask(r.phone),errorCode:r.errorCode,text:r.messageText||r.text,hasScheduleChanges:!!r.scheduleObservedAt,scheduleChanges:events.get(r.id),batch:!!r.batchId}))};
  }
- return {batchRoster:roster,batchPreview:prepare,batchSend:send,batchHistory:history,batchRefresh:refresh,batchReleaseUnreceived:releaseUnreceived};
+ return {batchRoster:roster,batchPreview:prepare,batchSend:send,batchCheck:check,batchHistory:history,batchRefresh:refresh,batchReleaseUnreceived:releaseUnreceived};
 }
 module.exports={createBatch};

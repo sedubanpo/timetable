@@ -275,7 +275,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
   const held=names.filter(name=>cardRosterGroup(byName.get(name))==='held').length;
   msg.textContent=(cardAudience==='student'?'학생 본인':'학부모')+' 기준 · 변경 대상 '+counts.changed+'명 · 미발송 '+counts.unsent+'명 · 발송 준비 '+eligible+'명'+(held?' · 확인 필요 '+held+'명 (일괄 발송에서 자동 제외)':'');
   const snapshotAt=cardRosterCache.get(rosterKey())?.snapshotAt;
-  if(snapshotAt)msg.append(make('div','저장된 시간표 기준 · '+snapshotHistoryTime(snapshotAt)+' · 발송 전 원본과 저장본 대조'));
+  if(snapshotAt)msg.append(make('div','저장된 시간표 기준 · '+snapshotHistoryTime(snapshotAt)+' · 이 저장본으로 발송'));
   if(cardRosterCache.get(rosterKey())?.snapshotDiffers){
    const notice=make('div','현재 시간표와 저장본이 다릅니다. ');
    notice.className='snapshot-warning';

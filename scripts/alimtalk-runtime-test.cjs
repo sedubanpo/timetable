@@ -8,7 +8,7 @@ for(const [runtimeRole,changed] of [['ADMIN',false],['STAFF',false],['DESK',fals
  const now=Date.parse('2026-10-28T03:00:00Z'),date='2026-10-28',grid={},owners={};for(let h=8;h<=23;h++){grid[h]=[[]];owners[h]=[[]];}grid[16]=[['1:1 수학 가상T','가학생 가상중2 정규','다른학생 가상중1 정규']];const snapshot={schema:1,date,sheet:'10/28(수)',capturedAt:now,data:{headers:['1강의실'],version:'content-v1-'+'a'.repeat(64),grid},owners,rooms:{rooms:['1강의실'],rows:[]}};
  const db=memoryDb({'users/admin':{status:'ACTIVE',role:runtimeRole},'userAppAccess/admin':{apps:{deskPortal:true,liveTimetable:true}},'intranetStaffScopes/admin':{enabled:true,campusId:'banpo'},'liveTimetableSnapshotJobs/catalog':{sheets:['10/28(수)']},'students/s1':{name:'가학생',school:'가상중',grade:'2',fatherContact:'01000000002',studentContact:'01000000003',status:'ACTIVE',motherContact:'01000000001'}}),calls=[];
  let offline=false;
- const request=async(url,options)=>{calls.push([url,options.method]);if(url.includes('action=version&sheet=')){
+ const request=async(url,options)=>{calls.push([url,options.method]);if(offline&&url.includes('/macros/'))throw Error('origin offline');if(url.includes('action=version&sheet=')){
   assert.equal(new URL(url).searchParams.get('sheet'),snapshot.sheet);
   if(offline)throw Error('unavailable');
   return {ok:true,json:async()=>({ok:true,version:snapshot.data.version})};
@@ -31,8 +31,10 @@ for(const [runtimeRole,changed] of [['ADMIN',false],['STAFF',false],['DESK',fals
  const storedAt=now-60000;
  const saved={...snapshot,capturedAt:storedAt};
  const core=require('../snapshot-functions/core');
- await db.collection(core.COLLECTION).doc(core.key(snapshot.sheet,date)).create({date,sheet:snapshot.sheet,capturedAt:storedAt,json:JSON.stringify(saved)});
+ await db.runTransaction(tx=>tx.set(db.collection(core.COLLECTION).doc(core.key(snapshot.sheet,date)),{date,sheet:snapshot.sheet,capturedAt:storedAt,json:JSON.stringify(saved)}));
  const exportsBefore=calls.filter(([url,method])=>url.includes('/macros/')&&method==='POST').length;
+ offline=changed==='offline';
+ const sourceCalls=calls.filter(([url])=>url.includes('/macros/')).length;
  const roster=(await api('batchRoster',{date,audience:'guardian'})).body;
  assert.equal(roster.snapshotAt,storedAt);
  assert.equal(roster.rows.find(r=>r.studentId==='s1').state,'unsent');assert.equal(roster.rows.find(r=>r.name==='다른학생').studentId,null);
@@ -47,19 +49,24 @@ for(const [runtimeRole,changed] of [['ADMIN',false],['STAFF',false],['DESK',fals
  if(changed==='batch'){
   const result=await submit();assert.equal(result.body.results[0].state,'ACCEPTED');
   assert.equal(calls.filter(([u,m])=>u.includes('/macros/')&&m==='POST').length,exportsBefore);
-  assert.equal(calls.filter(([u])=>u.includes('action=version')).length,1);
+  assert.equal(calls.filter(([u])=>u.includes('action=version')).length,0);
   assert.equal(calls.filter(([u])=>u.includes('/send-many/')).length,1);
   return;
  }
  if(changed==='offline'){
   offline=true;
-  assert.deepEqual((await submit()).body,{code:'SOURCE_UNAVAILABLE',beforeDispatch:true});
+  const args={date,audience:'guardian',mode:'unsent',previewId:bulk.previewId,tickets:bulk.items.map(i=>i.ticket)};
+  assert.deepEqual((await api('batchCheck',args)).body,{checked:1});
   assert.equal(calls.filter(([u])=>u.includes('/send-many/')).length,0);
+  assert.equal((await submit()).body.results[0].state,'ACCEPTED');
+  assert.equal(calls.filter(([url])=>url.includes('/macros/')).length,sourceCalls);
+  assert.equal(calls.filter(([u])=>u.includes('/send-many/')).length,1);
   return;
  }
  if(changed){
   snapshot.data.version='content-v1-'+'b'.repeat(64);
   grid[17]=structuredClone(grid[16]);
+  await core.save(db,snapshot,now);
   assert.equal((await api('studentSend',{previewId:studentPreview.previewId})).body.code,'SNAPSHOT_OUTDATED');
   assert.equal((await api('batchSend',{date,audience:'guardian',mode:'unsent',previewId:bulk.previewId,tickets:bulk.items.map(i=>i.ticket),confirmed:true})).body.code,'SNAPSHOT_OUTDATED');
   assert.equal(calls.filter(([u])=>u.includes('/send-many/')).length,0);
