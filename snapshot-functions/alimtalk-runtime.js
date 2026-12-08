@@ -36,8 +36,32 @@ function selectSourceSheet(names,date,now){
 // Keep only sheet names as a hint between requests. Each signed export must
 // independently confirm the choice against the catalog returned with its grid.
 let noticeCatalog={};
-function createNoticeReader(sourceUrl,request,now,readGrid){
- return async(date,signal,sheetHint)=>{
+async function savedPreparationGrid(db,date,sheetHint,version,at,sourceUrl){
+ const [stored,recent]=await Promise.all([
+  db.collection('liveTimetableSnapshotJobs').doc('catalog').get(),
+  db.collection(core.COLLECTION).where('date','==',date).select('sheet','capturedAt').limit(32).get()
+ ]);
+ if(!recent.size || recent.size===32)return null;
+ const savedNames=recent.docs.map(doc=>doc.data()).filter(row=>
+  Number.isFinite(row.capturedAt) && row.capturedAt<=at+60000 && at-row.capturedAt<=86400000
+ ).map(row=>row.sheet);
+ const catalog=stored.data()||{};
+ const latest=noticeCatalog.url===sourceUrl && noticeCatalog.at>=(catalog.capturedAt||0)
+  ? {sheets:noticeCatalog.names,capturedAt:noticeCatalog.at} : catalog;
+ const catalogAge=at-latest.capturedAt;
+ // Use the same operating-sheet rules for saved schedules and fresh exports.
+ const candidate=selectSourceSheet(savedNames,date,at);
+ if(sheetHint && candidate!==sheetHint)return null;
+ if(catalogAge>=0 && catalogAge<=7200000 && selectSourceSheet(latest.sheets,date,at)!==candidate)return null;
+ const record=(await db.collection(core.COLLECTION).doc(core.key(candidate,date)).get()).data();
+ if(record?.sheet!==candidate || record.date!==date)return null;
+ const saved=core.validate(JSON.parse(record.json),at);
+ if(saved.sheet!==candidate || saved.date!==date || saved.capturedAt!==record.capturedAt ||
+    (version && saved.data.version!==version))return null;
+ return {...saved,noticeSnapshotAt:saved.capturedAt};
+}
+function createNoticeReader(sourceUrl,request,now,readGrid,db){
+ return async(date,signal,sheetHint,preparation)=>{
   let names=noticeCatalog.url===sourceUrl?noticeCatalog.names:[];
   async function liveNames(){
    const timeout=AbortSignal.timeout(15000);
@@ -48,8 +72,14 @@ function createNoticeReader(sourceUrl,request,now,readGrid){
     payload=await response.json();
    }catch{fail(signal?.aborted?'ABORTED':timeout.aborted?'SOURCE_TIMEOUT':'SOURCE_UNAVAILABLE');}
    if(payload?.ok!==true||!Array.isArray(payload.sheets))fail('SOURCE_UNAVAILABLE');
-   noticeCatalog={url:sourceUrl,names:payload.sheets};
+   noticeCatalog={url:sourceUrl,names:payload.sheets,at:now()};
    return payload.sheets;
+  }
+  if(preparation && db){
+   try{
+    const saved=await savedPreparationGrid(db,date,sheetHint,preparation.version,now(),sourceUrl);
+    if(saved)return saved;
+   }catch(error){console.warn('noticeSnapshotFallback',{code:String(error.code||'STORAGE').slice(0,40)});}
   }
   let sheet;
   try{
@@ -68,7 +98,7 @@ function createNoticeReader(sourceUrl,request,now,readGrid){
     continue;
    }
    names=snapshot.sourceSheets;
-   noticeCatalog={url:sourceUrl,names};
+   noticeCatalog={url:sourceUrl,names,at:now()};
    const current=selectSourceSheet(names,date,now());
    if(current===sheet)return snapshot;
    sheet=current;
@@ -110,7 +140,7 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   const response=await request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:options.body,signal:options.signal});
   if(!response.ok)fail('SOURCE_UNAVAILABLE');return response.json();
  }});
- const readNotice=createNoticeReader(sourceUrl,request,now,readGrid);
+ const readNotice=createNoticeReader(sourceUrl,request,now,readGrid,db);
  const linkSource=require('./alimtalk-links').createLinkResolver({store:rs,resolveStudent,now,findCandidates:async(name,source,audience)=>{
   const candidates=await searchStudents({academyId:'banpo'},name);
   const usable=candidates.filter(s=>['ACTIVE','RETURNED','INACTIVE','STOPPED','PAUSED','SUSPENDED','중지','휴원','퇴원'].includes(s.status));
@@ -128,10 +158,17 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
  }});
  const loadSource=async(actor,date,signal,audience,options={})=>{
   if(actor.academyId!=='banpo'||!rules.validDate(date))fail('FORBIDDEN');
+  const read=()=>readNotice(date,signal,options.sheetHint,options.preparation);
   const [snapshot,assignments]=await Promise.all([options.roster
-   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint]),()=>readNotice(date,signal,options.sheetHint))
-   :readNotice(date,signal,options.sheetHint),rs.dayAssignments(actor.academyId,date)]);
-  return linkSource(actor,parseSnapshot(snapshot,now(),assignments),audience);
+   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version]),read)
+   :read(),rs.dayAssignments(actor.academyId,date)]);
+  const parsed=parseSnapshot(snapshot,now(),assignments);
+  if(snapshot.noticeSnapshotAt)parsed.snapshotAt=snapshot.noticeSnapshotAt;
+  try{return await linkSource(actor,parsed,audience);}
+  catch(error){
+   if(parsed.snapshotAt && error.code==='SOURCE_CHANGED')return loadSource(actor,date,signal,audience,{sheetHint:options.sheetHint});
+   throw error;
+  }
  };
  const review=createReviewService({authorize,loadSource,resolveStudent,store:rs,now,searchStudents:async(actor,query)=>{
   // Exact-name candidates only; no bootstrap/full roster and never auto choose.
@@ -141,13 +178,13 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   if(!docs.length)docs=await directoryNameDocs(query);
   return docs.filter(d=>{const s=d.data();return !s.isDeleted&&!s.deletedAt&&!s.isAlias&&!s.mergedInto&&s.identityStatus!=='ALIAS';}).map(d=>{const s=d.data();return {id:d.id,name:s.name||'',school:s.school||'',grade:s.grade||'',status:s.status||''};});
  }});
- const mapped=async(actor,date,ids,signal,audience)=>{
+ const mapped=async(actor,date,ids,signal,audience,options)=>{
   if(ids.length!==1)fail('SELECT_ONE_STUDENT');
-  return require('./alimtalk-verified-day').verifiedStudentDay({actor,date,id:ids[0],signal,audience,loadSource,resolveStudent,reviewStore:rs,allowUnchangedCells:true});
+  return require('./alimtalk-verified-day').verifiedStudentDay({actor,date,id:ids[0],signal,audience,loadSource:(...args)=>loadSource(...args,options),resolveStudent,reviewStore:rs,allowUnchangedCells:true});
  };
  function deliveryFor(audience,kind){
   const loadDay=withStudentDirectory({
-   loadMappedDay:(actor,date,ids,signal)=>mapped(actor,date,ids,signal,audience),resolveStudent,readClearance:(actor,id,date)=>rs.clearance(actor.academyId,date,id),readNoticeContacts:(actor,id,date)=>rs.noticeContacts(actor.academyId,date,id),now,audience
+   loadMappedDay:(actor,date,ids,signal,options)=>mapped(actor,date,ids,signal,audience,options),resolveStudent,readClearance:(actor,id,date)=>rs.clearance(actor.academyId,date,id),readNoticeContacts:(actor,id,date)=>rs.noticeContacts(actor.academyId,date,id),now,audience
   });
   return createService({authorize,loadDay,loadDayDeadline:78000,store,provider:templateProvider({apiKey,apiSecret,request,verifiedRecipientSend:true,fallbackFrom}),webhookSecret,now,kind});
  }

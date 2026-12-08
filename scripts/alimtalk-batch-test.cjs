@@ -20,7 +20,7 @@ function setup(count=3,options={}){
  const store=deps.store;store.dayHistory=async(a,d,k)=>[...f.records.values()].filter(r=>r.date===d&&r.academyId===a&&r.kind===k).map(r=>structuredClone(r));
  const provider=deps.provider;let code=()=> '4000';provider.sendOne=async m=>{f.sent.push(structuredClone(m));const n=f.sent.length;return {messageId:'m'+n,groupId:'g'+n,statusCode:code(m,n)};};
  const services={student:createService({...deps,kind:'student-daily-lessons'}),guardian:createService(deps)};
- const b=createBatch({...deps,store,provider,now,services,...options,loadSource:async()=>src,resolveStudent:async id=>people[id],
+ const b=createBatch({...deps,store,provider,now,services,loadSource:async()=>src,...options,resolveStudent:async id=>people[id],
  reviewStore:{mapping:async(a,d,id)=>maps[id],dayAssignments:async()=>assign,clearance:async(a,d,id)=>clear[id]}});
  const base={date,audience:'guardian',mode:'unsent'};
  const preview=(args={})=>b.batchPreview('',{...base,...args});
@@ -356,4 +356,20 @@ test('ordinary roster shows the exact dispatch body without a per-student memo l
  x.f.deps.provider.getTemplate=async()=>{throw Error('unexpected provider request');};
  assert.equal((await x.preview({mode:'changed'})).items.length,0);
  assert.equal(x.f.sent.length,0);
+});
+
+test('an older snapshot cannot present an already delivered current notice as changed',async()=>{
+ let stale,displayReads=0,liveReads=0;
+ const x=setup(1,{loadSource:async(a,date,signal,audience,options)=>{
+  if(options.preparation && stale){displayReads++;return stale;}
+  liveReads++;return x.src;
+ }});
+ const initial=await x.preview();await x.send(initial);
+ stale=structuredClone(x.src);stale.snapshotAt=1;stale.capturedAt=1;
+ stale.entries[0].lesson.teacher='이전강사';
+ const before=liveReads;
+ const reviewed=await x.preview({mode:'changed'});
+ assert.equal(displayReads,1);assert.equal(liveReads,before+1);
+ assert.equal(reviewed.snapshotAt,undefined);assert.equal(reviewed.items.length,0);
+ assert.equal(reviewed.rows[0].state,'sent');assert.equal(x.f.sent.length,1);
 });

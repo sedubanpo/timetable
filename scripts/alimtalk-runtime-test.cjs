@@ -2,9 +2,9 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),{createRuntime,templateProvider,selectSourceSheet}=require('../snapshot-functions/alimtalk-runtime'),R=require('../snapshot-functions/alimtalk-contract');
 global.fetch=()=>{throw Error('OUTBOUND_FORBIDDEN');};
 function memoryDb(seed){const data=new Map(Object.entries(seed));let chain=Promise.resolve();const snap=(id,v)=>({id,exists:v!==undefined,data:()=>structuredClone(v)});const doc=path=>({get:async()=>snap(path.split('/').at(-1),data.get(path)),create:async v=>{assert(!data.has(path));data.set(path,structuredClone(v));},path});
- const query=(c,filters=[],limit=Infinity)=>({doc:id=>doc(c+'/'+id),where:(k,op,v)=>query(c,[...filters,[k,op,v]],limit),limit:n=>query(c,filters,n),get:async()=>{const rows=[...data].filter(([p,v])=>p.startsWith(c+'/')&&filters.every(([k,op,x])=>op==='=='?v[k]===x:op==='array-contains'?(v[k]||[]).includes(x):op==='in'?x.includes(v[k]):false)).slice(0,limit).map(([p,v])=>snap(p.split('/').at(-1),v));return {docs:rows,size:rows.length};}});
+ const query=(c,filters=[],limit=Infinity)=>({doc:id=>doc(c+'/'+id),select:()=>query(c,filters,limit),where:(k,op,v)=>query(c,[...filters,[k,op,v]],limit),limit:n=>query(c,filters,n),get:async()=>{const rows=[...data].filter(([p,v])=>p.startsWith(c+'/')&&filters.every(([k,op,x])=>op==='=='?v[k]===x:op==='array-contains'?(v[k]||[]).includes(x):op==='in'?x.includes(v[k]):false)).slice(0,limit).map(([p,v])=>snap(p.split('/').at(-1),v));return {docs:rows,size:rows.length};}});
  return {collection:c=>query(c),runTransaction:fn=>{const p=chain.then(async()=>{const writes=[];const result=await fn({get:r=>r.get(),set:(r,v)=>writes.push([r.path,v]),create:(r,v)=>{assert(!data.has(r.path));writes.push([r.path,v]);}});for(const [p,v]of writes)data.set(p,structuredClone(v));return result;});chain=p.catch(()=>{});return p;}};}
-for(const runtimeRole of ['ADMIN','STAFF','DESK'])test(runtimeRole+' assembled HTTP runtime: source → mapping → recorded contact → preview; verified recipient with provider-managed SMS fallback',async()=>{
+for(const [runtimeRole,changed] of [['ADMIN',false],['STAFF',false],['DESK',false],['ADMIN',true]])test(runtimeRole+(changed?' changed after snapshot':'')+' assembled HTTP runtime: source → mapping → recorded contact → preview; verified recipient with provider-managed SMS fallback',async()=>{
  const now=Date.parse('2026-10-28T03:00:00Z'),date='2026-10-28',grid={},owners={};for(let h=8;h<=23;h++){grid[h]=[[]];owners[h]=[[]];}grid[16]=[['1:1 수학 가상T','가학생 가상중2 정규','다른학생 가상중1 정규']];const snapshot={schema:1,date,sheet:'10/28(수)',capturedAt:now,data:{headers:['1강의실'],version:'v1',grid},owners,rooms:{rooms:['1강의실'],rows:[]}};
  const db=memoryDb({'users/admin':{status:'ACTIVE',role:runtimeRole},'userAppAccess/admin':{apps:{deskPortal:true,liveTimetable:true}},'intranetStaffScopes/admin':{enabled:true,campusId:'banpo'},'liveTimetableSnapshotJobs/catalog':{sheets:['10/28(수)']},'students/s1':{name:'가학생',school:'가상중',grade:'2',fatherContact:'01000000002',studentContact:'01000000003',status:'ACTIVE',motherContact:'01000000001'}}),calls=[];
  const request=async(url,options)=>{calls.push([url,options.method]);if(url.endsWith('?mode=api&action=sheets')&&options.method==='GET')return {ok:true,json:async()=>({ok:true,sheets:[snapshot.sheet]})};if(url==='https://script.google.com/macros/s/mock/exec'&&options.method==='POST')return {ok:true,json:async()=>({ok:true,sheets:[snapshot.sheet],snapshots:[snapshot]})};if(url==='https://api.solapi.com/kakao/v2/templates/'+R.templateId&&options.method==='GET')return {ok:true,json:async()=>({templateId:R.templateId,channelId:R.pfId,name:R.templateName,status:'APPROVED',content:R.content})};if(url==='https://api.solapi.com/messages/v4/send-many/detail'&&options.method==='POST'){
@@ -23,12 +23,28 @@ for(const runtimeRole of ['ADMIN','STAFF','DESK'])test(runtimeRole+' assembled H
   const held=(await api('preview',{date,targets:[{studentId:'s1',recipientIds:[id]}]})).body;
   assert.equal(held.counts.messages,0);assert.equal((await api('send',{previewId:held.previewId})).body.code,'HELD');
  }
+ const storedAt=now-60000;
+ const saved={...snapshot,capturedAt:storedAt};
+ const core=require('../snapshot-functions/core');
+ await db.collection(core.COLLECTION).doc(core.key(snapshot.sheet,date)).create({date,sheet:snapshot.sheet,capturedAt:storedAt,json:JSON.stringify(saved)});
+ const exportsBefore=calls.filter(([url,method])=>url.includes('/macros/')&&method==='POST').length;
  const roster=(await api('batchRoster',{date,audience:'guardian'})).body;
+ assert.equal(roster.snapshotAt,storedAt);
  assert.equal(roster.rows.find(r=>r.studentId==='s1').state,'unsent');assert.equal(roster.rows.find(r=>r.name==='다른학생').studentId,null);
  const bulk=(await api('batchPreview',{date,audience:'guardian',mode:'unsent'})).body;assert.deepEqual(bulk.items.map(i=>i.relation),['모']);
  assert.equal((await api('batchSend',{date,audience:'student',mode:'unsent',previewId:bulk.previewId,tickets:bulk.items.map(i=>i.ticket),confirmed:true})).body.code,'PREVIEW_EXPIRED');
  const studentPlan=async ids=>(await api('studentPreview',{date,targets:[{studentId:'s1',recipientIds:ids}]})).body;
  const studentPreview=await studentPlan(['student']);
+ assert.equal(studentPreview.snapshotAt,storedAt);
+ assert.equal(bulk.snapshotAt,storedAt);
+ assert.equal(calls.filter(([url,method])=>url.includes('/macros/')&&method==='POST').length,exportsBefore);
+ if(changed){
+  grid[17]=structuredClone(grid[16]);
+  assert.equal((await api('studentSend',{previewId:studentPreview.previewId})).body.requiresNewPreview,true);
+  assert.equal((await api('batchSend',{date,audience:'guardian',mode:'unsent',previewId:bulk.previewId,tickets:bulk.items.map(i=>i.ticket),confirmed:true})).body.code,'BATCH_CHANGED');
+  assert.equal(calls.filter(([u])=>u.includes('/send-many/')).length,0);
+  return;
+ }
  assert.deepEqual(studentPreview.rows[0].choices.map(r=>r.id),['student']);
  assert.equal((await studentPlan(['mother'])).counts.messages,0);
  assert.equal((await api('studentSend',{previewId:p.previewId})).body.code,'PREVIEW_EXPIRED');
@@ -115,4 +131,32 @@ test('overlapping roster source reads share work, and both success and failure r
  assert.deepEqual(await Promise.all([rosterGrid('a',read),rosterGrid('a',read),rosterGrid('b',read)]),[1,1,2]);
  await assert.rejects(rosterGrid('a',async()=>{throw Error('source');}));
  assert.equal(await rosterGrid('a',read),3);
+});
+
+test('notice preparation uses only the valid saved operating sheet and falls back on conflicts or changed display versions',async()=>{
+ const core=require('../snapshot-functions/core'),{createNoticeReader}=require('../snapshot-functions/alimtalk-runtime');
+ const now=Date.UTC(2026,11,8),date='2026-12-08',sheet='12/8(화)_직보',backup=sheet+' 원본';
+ function snapshot(name,at){
+  const hours=Object.fromEntries(Array.from({length:16},(_,i)=>[i+8,[[]]]));
+  return {schema:1,date,sheet:name,capturedAt:at,data:{headers:['1강의실'],grid:hours,version:'v1'},rooms:{},owners:hours};
+ }
+ async function read(records,options={},names){
+  const seed={};
+  for(const record of records){
+   const saved=snapshot(record.name,record.at??now);
+   seed[core.COLLECTION+'/'+core.key(record.name,date)]={date,sheet:record.name,capturedAt:saved.capturedAt,json:record.json??JSON.stringify(saved)};
+  }
+  if(names)seed['liveTimetableSnapshotJobs/catalog']={sheets:names,capturedAt:now};
+  let calls=0;
+  const readNotice=createNoticeReader('https://fixture/'+Math.random(),async()=>{throw Error('unexpected catalog request');},()=>now,async()=>{
+   calls++;return {...snapshot(sheet,now),sourceSheets:[sheet,backup]};
+  },memoryDb(seed));
+  const result=await readNotice(date,undefined,sheet,options);
+  return [result.noticeSnapshotAt,calls];
+ }
+ assert.deepEqual(await read([{name:backup},{name:sheet}]),[now,0]);
+ for(const rows of [[],[{name:backup}],[{name:sheet,at:now-86400001}],[{name:sheet,json:'{}'}],[{name:sheet},{name:'12/08(화)'}]])
+  assert.deepEqual(await read(rows),[undefined,1]);
+ assert.deepEqual(await read([{name:sheet}],{version:'v2'}),[undefined,1]);
+ assert.deepEqual(await read([{name:sheet}],{},[sheet,'12/8(화) 가안']),[undefined,1]);
 });

@@ -50,7 +50,9 @@
     }
     function locked(b){b.disabled=true;b.dataset.locked='true';return b;}
     function draw(p){
-      shell();preview=p;if(p.testMode)host.append(el('p','관리자 테스트 전용 · '+(p.realScheduleTest?'실제 학생 일정':'가상 학생 일정')+' · '+p.testRecipient+' · 실제 학부모에게는 발송하지 않습니다.'));
+      shell();preview=p;
+      if(p.snapshotAt)host.append(el('p',new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 발송 직전 원본 재확인'));
+      if(p.testMode)host.append(el('p','관리자 테스트 전용 · '+(p.realScheduleTest?'실제 학생 일정':'가상 학생 일정')+' · '+p.testRecipient+' · 실제 학부모에게는 발송하지 않습니다.'));
       if(!p.rows?.length){host.append(el('p','확인할 학생이 없습니다.'));return;}
       for(const row of p.rows){
         const section=el('section');section.append(el('h4',(row.name||'학생 ID 미확인')+' · '+(row.date||p.date||'')));

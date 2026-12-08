@@ -59,8 +59,8 @@ function firestoreStudentReader(db){
 // loadMappedDay must verify fresh source completeness and persisted operator mapping.
 // It cannot be a browser-submitted grid or the name/school candidate resolver.
 function withStudentDirectory({loadMappedDay,resolveStudent,readClearance,readNoticeContacts,now=Date.now,audience='guardian'}){
-  return async(actor,date,ids,signal)=>{
-    const day=await loadMappedDay(actor,date,ids,signal);
+  return async(actor,date,ids,signal,options)=>{
+    const day=await loadMappedDay(actor,date,ids,signal,options);
     const students=[];
     for(const id of ids){
       const matches=(day.students||[]).filter(s=>s.id===id);

@@ -45,12 +45,12 @@ function memoScheduleKey(academyId,date,student,c){
 }
 function createService({authorize,loadDay,store,provider,now=Date.now,deadline=8000,loadDayDeadline=deadline,webhookSecret,kind='daily-lessons'}){
   async function auth(session){const a=await bounded(()=>authorize(session),deadline);if(!a?.uid||!['ADMIN','STAFF','DESK'].includes(a.role)||a.active!==true||a.academyId!=='banpo'||a.canSendTimetable!==true)fail('FORBIDDEN');return a;}
-  async function plan(actor,input){
+  async function plan(actor,input,preparing=false){
     if(!rules.validDate(input.date)||!Array.isArray(input.targets)||!input.targets.length||input.targets.length>20)fail('INVALID_REQUEST');
     if(input.targets.some(t=>typeof t.studentId!=='string'||!t.studentId||t.studentId.length>128))fail('STUDENT_ID_REQUIRED');
     if(input.targets.some(t=>t.recipientIds!==undefined&&(!Array.isArray(t.recipientIds)||t.recipientIds.length>10||t.recipientIds.some(id=>typeof id!=='string'||id.length>128))))fail('INVALID_RECIPIENTS');
     if(new Set(input.targets.map(t=>t.studentId)).size!==input.targets.length)fail('DUPLICATE_STUDENT');
-    const day=await bounded(signal=>loadDay(actor,input.date,input.targets.map(t=>t.studentId),signal),loadDayDeadline);
+    const day=await bounded(signal=>loadDay(actor,input.date,input.targets.map(t=>t.studentId),signal,preparing?{preparation:{version:input.gridVersion},sheetHint:input.sheetHint}:undefined),loadDayDeadline);
     if(day.academyId!==actor.academyId||day.date!==input.date||day.complete!==true||!day.revision||!day.mappingRevision)fail('SOURCE_NOT_VERIFIED');
     const selectedFor=(s,t)=>(s.recipients||[]).filter(r=>!t.recipientIds?.length||t.recipientIds.includes(r.id));
     const needsKakao=input.targets.some(t=>!selectedFor(day.students.find(s=>s.id===t.studentId)||{},t).every(r=>r.channel==='LMS'));
@@ -100,11 +100,11 @@ function createService({authorize,loadDay,store,provider,now=Date.now,deadline=8
         choices:(s.recipients||[]).map(r=>({id:r.id,relation:r.relation||'관계 확인 필요',...(r.channel==='LMS'?{channel:'LMS'}:{}),masked:rules.mask(r.phone||'')}))});
     }
     const fingerprint=hash(rows);
-    return {rows,fingerprint,date:input.date,templateVerified};
+    return {rows,fingerprint,date:input.date,templateVerified,...(day.snapshotAt?{snapshotAt:day.snapshotAt}:{})};
   }
   function publicPlan(p){return {...p,rows:p.rows.map(r=>({...r,recipients:r.recipients.map(({phone,...r})=>r)})),counts:{students:p.rows.filter(r=>!r.reasons.length).length,messages:p.rows.filter(r=>!r.reasons.length).reduce((n,r)=>n+r.recipients.length,0),numbers:new Set(p.rows.filter(r=>!r.reasons.length).flatMap(r=>r.recipients.map(x=>x.phone))).size}};}
   function publicRecord(r){if(!r)return null;const {phone,variables,...rest}=r;return {...rest,trackingMissing:!r.messageId||!r.groupId,masked:rules.mask(phone),label:rules.labels[r.state]};}
-  async function preview(session,input){const a=await auth(session);await store.rate(a.uid,'preview',now(),30);const p=await plan(a,input);await auth(session);const id=crypto.randomUUID();await store.savePreview(id,{actor:a.uid,academyId:a.academyId,input,kind,plan:p,expires:now()+300000});await auth(session);return {...publicPlan(p),previewId:id};}
+  async function preview(session,input){const a=await auth(session);await store.rate(a.uid,'preview',now(),30);const p=await plan(a,input,true);await auth(session);const id=crypto.randomUUID();await store.savePreview(id,{actor:a.uid,academyId:a.academyId,input,kind,plan:p,expires:now()+300000});await auth(session);return {...publicPlan(p),previewId:id};}
   async function saveMemoReview(session,{previewId,confirmed}){
     const a=await auth(session);await store.rate(a.uid,'saveMemoReview',now(),20);
     if(confirmed!==true||!['daily-lessons','student-daily-lessons'].includes(kind))fail('INVALID_REQUEST');

@@ -63,7 +63,6 @@ function firestoreReviewStore(db){
      const proof=proofSnap.data(),old=oldSnap.data();
      if(linkSnap.data()&&linkSnap.data().revision!==p.proof.revision)fail('MAPPING_CONFLICT');
      if(!proof||proof.revision!==p.proof.revision||proof.identityRevision!==p.student.identityRevision)fail('MAPPING_CONFLICT');
-     if(old?.sourceCapturedAt>source.capturedAt)fail('SOURCE_CHANGED');
      const entries=p.entries.map(e=>({id:e.id,fingerprint:e.fingerprint}));
      const unchanged=old?.identityRevision===p.student.identityRevision&&old?.entries?.length===entries.length&&entries.every(e=>old.entries.some(x=>x.id===e.id&&x.fingerprint===e.fingerprint)&&assignments[hash(e.id)]?.studentId===p.student.id&&assignments[hash(e.id)]?.revision===old.revision);
      const value={academyId:actor.academyId,date:source.date,studentId:p.student.id,sourceRevision:source.revision,revision:require('node:crypto').randomUUID(),verifiedBy:proof.verifiedBy,verifiedAt:proof.verifiedAt,identityRevision:p.student.identityRevision,entries,sourceCapturedAt:source.capturedAt,syncedAt:at,syncedBy:actor.uid,reusedIdentity:true};
@@ -71,6 +70,7 @@ function firestoreReviewStore(db){
        value.identityLink={name:p.student.name,school:p.student.school,grade:p.student.grade,confirmedSourceSchool:proof.confirmedSourceSchool};
      }
      const sameAlias=(old?.identityLink?.confirmedSourceSchool||null)===(value.identityLink?.confirmedSourceSchool||null);
+     if(old?.sourceCapturedAt>source.capturedAt && !(source.snapshotAt && unchanged && sameAlias))fail('SOURCE_CHANGED');
      return {p,ref,linkRef,old,value,unchanged:unchanged&&sameAlias,link:linkSnap.data()};
     }));
     for(const r of rows)if(!r.unchanged)for(const e of r.old?.entries||[]){

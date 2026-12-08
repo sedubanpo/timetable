@@ -8,7 +8,7 @@ function memoryDb(seed){
  const data=new Map(Object.entries(seed));let chain=Promise.resolve();
  const snap=(id,v)=>({id,exists:v!==undefined,data:()=>structuredClone(v)});
  const doc=path=>({id:path.split('/').at(-1),path,get:async()=>snap(path.split('/').at(-1),data.get(path)),create:async v=>{assert(!data.has(path));data.set(path,structuredClone(v));}});
- const query=(c,filters=[],limit=Infinity)=>({doc:id=>doc(c+'/'+id),where:(k,op,v)=>query(c,[...filters,[k,op,v]],limit),limit:n=>query(c,filters,n),get:async()=>{const docs=[...data].filter(([p,v])=>p.startsWith(c+'/')&&filters.every(([k,op,x])=>op==='=='?v[k]===x:op==='array-contains'?(v[k]||[]).includes(x):op==='in'?x.includes(v[k]):false)).slice(0,limit).map(([p,v])=>snap(p.split('/').at(-1),v));return {docs,size:docs.length};}});
+ const query=(c,filters=[],limit=Infinity)=>({doc:id=>doc(c+'/'+id),select:()=>query(c,filters,limit),where:(k,op,v)=>query(c,[...filters,[k,op,v]],limit),limit:n=>query(c,filters,n),get:async()=>{const docs=[...data].filter(([p,v])=>p.startsWith(c+'/')&&filters.every(([k,op,x])=>op==='=='?v[k]===x:op==='array-contains'?(v[k]||[]).includes(x):op==='in'?x.includes(v[k]):false)).slice(0,limit).map(([p,v])=>snap(p.split('/').at(-1),v));return {docs,size:docs.length};}});
  return {data,collection:c=>query(c),runTransaction:fn=>{const p=chain.then(async()=>{const writes=[];const result=await fn({get:r=>r.get(),update:(r,v)=>writes.push([r.path,{...data.get(r.path),...v}]),set:(r,v)=>writes.push([r.path,v]),create:(r,v)=>{assert(!data.has(r.path));writes.push([r.path,v]);}});for(const [p,v]of writes)data.set(p,structuredClone(v));return result;});chain=p.catch(()=>{});return p;}};
 }
 function fixture({guest=false,missing=false}={}){
@@ -173,6 +173,12 @@ test('staff can select a directory student for an unlabelled day; only unchanged
 for(const [guest,school] of [[false,''],[true,''],[false,'KIS제주2012'],[true,'KIS제주2012']])test('newcomer guardian review '+JSON.stringify({guest,school}),async()=>{
  const f=fixture({guest});f.snapshot.data.grid[19]=[[]];
  for(const hour of [14,15])f.snapshot.data.grid[hour]=[['수학 1:1 검증T',[f.name,school,'신규생'].filter(Boolean).join(' ')]];
+ if(!guest && school==='KIS제주2012'){
+  const otherSchool=await f.form();assert.equal(otherSchool.matches,false);
+  assert.equal((await f.api('saveNoticeContacts',{...otherSchool,confirmRecommended:true})).code,'STUDENT_SCHOOL_MISMATCH');
+  assert.equal(f.sent.length,0);
+  Object.assign(f.db.data.get('students/s1'),{school:'KIS제주',grade:'2012'});
+ }
  const input=await f.form();assert(input.matches);
  const before=await f.api('batchPreview',{date:f.date,audience:'guardian',mode:'unsent'});assert(!before.items?.length);
  input.confirmRecommended=true;if(guest)input.temporary={mother:'01000000004'};
