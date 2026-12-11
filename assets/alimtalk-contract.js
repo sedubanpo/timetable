@@ -27,6 +27,10 @@
   }
   function parseLessonHeader(value){
     const text=String(value||'').trim();
+    // Stored grids may flatten the subject, type and supervisor cells into one string.
+    if (/^(?:자습|자기주도(?:\s*학습)?)(?:\s+자습(?:\s+(?:자습|자기주도(?:\s*학습)?))?)?$/.test(text)) {
+      return {subject:'자기주도학습',type:'자습',teacher:'',note:''};
+    }
     const type=/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담|줌|zoom)$/i;
     // A tab separates original sheet fields. This distinguishes an unlisted
     // subject from a school-less student's name before an attendance status.
@@ -262,10 +266,11 @@
         if(review.some(reason=>!['시간 메모 확인 필요','강사 메모 확인 필요'].includes(reason)))continue;
       }
       const fields=['subject','teacher','building','room','type','sourceId'];
-      if(fields.some(k=>typeof r[k]!=='string'||!r[k].trim())){reasons.push('필수 수업 정보 누락');continue;}
+      const selfStudy=r.subject==='자기주도학습' && r.type==='자습';
+      if(fields.filter(k=>k!=='teacher'||!selfStudy).some(k=>typeof r[k]!=='string'||!r[k].trim())){reasons.push('필수 수업 정보 누락');continue;}
       const start=time(r.start),end=r.end==='24:00'?1440:time(r.end);
       if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){reasons.push('수업 시각 확인 필요');continue;}
-      lessons.push({subject:r.subject.trim(),teacher:r.teacher.trim(),building:r.building.trim(),room:r.room.trim(),type:r.type.trim(),status:scheduleStatus(r.status),timeHeld,arrivals:[...(r.arrivals||[])],timeRanges:[...(r.timeRanges||[])],todayOnly:r.todayOnly===true,start,end,sourceIds:[r.sourceId]});
+      lessons.push({subject:r.subject.trim(),teacher:(r.teacher||'').trim(),building:r.building.trim(),room:r.room.trim(),type:r.type.trim(),status:scheduleStatus(r.status),timeHeld,arrivals:[...(r.arrivals||[])],timeRanges:[...(r.timeRanges||[])],todayOnly:r.todayOnly===true,start,end,sourceIds:[r.sourceId]});
     }
     lessons.sort((a,b)=>a.start-b.start||a.end-b.end||JSON.stringify(a).localeCompare(JSON.stringify(b)));
     const merged=[];
@@ -311,6 +316,9 @@
     const number=index<20?String.fromCharCode(0x2460+index):(index+1)+'.';
     const minutes=l.end-l.start, hours=Math.floor(minutes/60), rest=minutes%60;
     const duration=[hours&&hours+'시간',rest&&rest+'분'].filter(Boolean).join(' ');
+    if(l.subject==='자기주도학습' && l.type==='자습'){
+      return [number+' 자기주도학습(자습) '+clock(l.start)+'–'+clock(l.end),building+' '+l.room].join('\n');
+    }
     const teacher=l.teacher?l.teacher.replace(/(?:\s*(?:선생님|T))+$/iu,'').trimEnd()+'T':'강사 확인 필요';
     return [
       number+' '+[l.subject,lessonStatusLabel(l.status,l.todayOnly)].filter(Boolean).join(' ')+' '+clock(l.start)+'–'+clock(l.end)+(l.end===1440?'(자정)':''),

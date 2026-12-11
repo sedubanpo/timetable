@@ -390,3 +390,23 @@ test('a lesson range and possible arrival remain distinct; staff timing prose is
  assert.match(freeform.text,/영어 정규 16:00–18:00/);assert.doesNotMatch(freeform.text,/통화/);
  assert.ok(preview('4:30-6:30, 7:00-8:00').reasons.includes('시간 메모 확인 필요'));
 });
+
+test('named self-study survives sheet import and separate time slots in the notice',()=>{
+ const s=fixture();
+ const rows=[['','1관-5강의실','','','']];
+ for(const hour of [13,14,21]){
+  const study=hour!==14;
+  rows.push([hour+':00',study?'자기주도학습':'과학',study?'자습':'개별',study?'자기주도학습':'검증T',''],
+   ['','가학생','가상고1',study?'자습':'정규','']);
+ }
+ importRows(s,rows);
+ const parsed=parseSnapshot(s,now);
+ assert.deepEqual(parsed.issues,[]);
+ assert.deepEqual(parsed.entries.map(e=>e.sourceName),Array(3).fill('가학생'));
+ const body=require('../snapshot-functions/alimtalk-contract').compose({id:'s',name:'가학생',mappingVerified:true},s.date,
+  parsed.entries.map(e=>({...e.lesson,studentId:'s'})));
+ assert.deepEqual(body.reasons,[]);
+ assert.equal(body.variables['#{등원시각}'],'13:00');
+ for(const time of ['13:00–14:00','21:00–22:00'])assert(body.text.includes('자기주도학습(자습) '+time));
+ assert(body.text.includes('과학 정규 14:00–15:00'));
+});
