@@ -258,6 +258,8 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
           hour: h,
           status: attendance,
           note: parsed.note || "",
+          // Preview only. Keep the original dates and line breaks separate from the imported note.
+          sourceNotes: forIntranet && parsed.sourceNote?.trim() ? [parsed.sourceNote.trim()] : [],
           lateMarker: normalizeStatusLabel(parsed.status || "") === "지각"
         });
       });
@@ -295,6 +297,9 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
         current.end = next.hour + 1;
         current.lateMarker = current.lateMarker || next.lateMarker;
         current.review = current.review || next.review;
+        if (next.sourceNotes.length && !current.sourceNotes.includes(next.sourceNotes[0])) {
+          current.sourceNotes.push(next.sourceNotes[0]);
+        }
         if (next.status === "지각") current.status = "지각";
         if (next.note && current.notes.indexOf(next.note) === -1) current.notes.push(next.note);
         current.note = current.notes.join(" / ");
@@ -333,7 +338,10 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
       "수업일": dateStr,
       "참고": entry.note || ""
     };
-    if (forIntranet) exportRow.review = entry.review;
+    if (forIntranet) {
+      exportRow.review = entry.review;
+      if (entry.sourceNotes.length) exportRow.sourceNotes = entry.sourceNotes;
+    }
     if (!forIntranet && currentStudent && currentStudent !== entry.student) {
       rows.push({
         "이름": "",

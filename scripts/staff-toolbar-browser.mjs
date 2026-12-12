@@ -187,7 +187,7 @@ try{
  }
  const {fixture,sheet,student}=await import('./hours-setup.cjs').then(mod=>mod.default);
  const f=fixture(),calls=[],downloads=[];
- f.cells[10][0].push('신규학생 예시고1 직보','연습학생 예시고2 정규','미등록학생 예시중2 정규');
+ f.cells[10][0].push('신규학생 예시고1 직보');
  f.cells[11]=[['개별 수학 가상강사T','가상학생 예시고1 정규','신규학생 예시고1 직보']];
  f.cells[17]=[[],['개별 국어 연습강사T','테스트학생 검증고2 정규']];
  f.students.push(student('테스트학생','s4','검증고','2'));
@@ -205,6 +205,7 @@ try{
  await page.evaluate(sheet=>{
    document.body.classList.remove('staff-toolbar-embedded');
    updateClock();
+   setLiveNotice('수업 시간이 변경되면 학생에게 변경 내용을 안내해 주세요.');
    currentSheetName=sheet;
    lastSuccessfulSchedule={sheet,session:getScheduleSessionKey()};
    setSnapshotNotice(null,'');
@@ -214,12 +215,48 @@ try{
  const sendHours=transfer.locator('#hoursPrimary'),dismissHours=transfer.locator('#hoursCancel');
  await page.setViewportSize({width:1440,height:880});
  await page.screenshot({path:out+'/hours-toolbar.png',clip:{x:0,y:0,width:1440,height:310}});
+ // Preview-only check: three adjacent cells should show one literal source note.
+ const sampleNote='12/12(토)확정 수업 시간 변경\n학생 확인 대기 · <확인> & <b>예시</b>';
+ const marked=['개별 사탐 연습강사T','가상학생 예시고1 오늘만 확인필요 '+sampleNote];
+ const savedCell=f.cells[17];
+ for(const hour of [15,16,17])f.cells[hour]=[[],marked];
+ await quickHours.click();await sendHours.waitFor();
+ const memo=transfer.locator('.hours-source-notes');
+ assert.equal(await memo.count(),1);
+ assert.equal(await memo.locator('strong').innerText(),'원본 시간표 메모');
+ assert.equal(await memo.locator('p').textContent(),sampleNote);
+ assert.equal(await memo.locator('b').count(),0);
+ assert.equal(await transfer.locator('li:has(.hours-source-notes)').count(),1);
+ assert.equal(await transfer.locator('.hours-reason + .hours-source-notes').count(),1);
+ assert.equal(f.writes.length,0);
+ await dismissHours.click();
+ marked[1]='가상학생 예시고1 오늘만 확인필요 12/12(토)확정 선생님 요청으로 15~18시로 변경\n학생은 16~19시로 알고 있어 변경 시간 확인 필요';
+ await quickHours.click();await sendHours.waitFor();
+ assert.equal(await memo.locator('p').count(),1);
+ assert.match(await memo.locator('p').innerText(),/15~18시로 변경\n학생은 16~19시/);
+ for(const width of [1440,390,320]) {
+   await page.setViewportSize({width,height:width>640?880:720});
+   assert(await transfer.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   assert(await memo.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   await memo.scrollIntoViewIfNeeded();
+   assert(await memo.locator('p').isVisible());
+   const rect=await sendHours.boundingBox();
+   assert(rect && rect.x>=0 && rect.x+rect.width<=width && rect.y+rect.height<=(width>640?880:720));
+   await page.screenshot({path:out+'/hours-notes-'+width+'.png'});
+ }
+ await dismissHours.click();
+ assert.equal(await memo.count(),0);
+ assert.deepEqual(calls,['preview','preview']);assert.equal(f.writes.length,0);
+ f.cells[10][0].push('연습학생 예시고2 정규','미등록학생 예시중2 정규');
+ delete f.cells[15];delete f.cells[16];f.cells[17]=savedCell;
+ await page.setViewportSize({width:1440,height:880});
  await summary.click();
  await tools.locator('#hoursTransferBtn').click();
  await sendHours.waitFor();
  assert.equal(await sendHours.innerText(),'3건 전송');
  assert.equal(f.writes.length,0);
  assert.equal(await transfer.locator('li').count(),2);
+ assert.equal(await memo.count(),0);
  assert.equal(await transfer.locator('select').count(),1);
  assert.equal(await page.locator('button[onclick="exportScheduleToExcel()"]').count(),0);
  await page.screenshot({path:out+'/hours-preview.png'});

@@ -129,3 +129,59 @@ test('ambiguous attendance and marked segments cannot silently turn into attende
   assert.equal((await f.send(p)).saved,1);
   assert.equal(f.stored[0].end,'11:00');
 });
+
+test('review includes only its own original memos, deduplicated in hour order before normalization',async()=>{
+  const f=fixture();
+  const note='12/12(토)확정 시간 변경\n학생 확인 대기';
+  const marked='가상학생 예시고1 오늘만 확인필요 ';
+  const header='개별 수학 가상강사T';
+  f.cells[10]=[[header,marked+note,'연습학생 예시고1 정규 정상학생의 메모']];
+  f.cells[11]=[[header,marked+note]];
+  f.cells[12]=[[header,marked+'변경 내용 재확인']];
+  f.cells[16]=[[header,marked.trim()]];
+  f.cells[18]=[[header,'가상학생 예시고1 정규 별개 수업의 메모']];
+  const result=await f.call();
+  assert.equal(result.ready,2);
+  assert.equal(result.review.length,2);
+  const [morning,afternoon]=result.review;
+  assert.match(morning.lesson,/10:00–13:00/);
+  assert.match(morning.reason,/확인 표시/);
+  assert.deepEqual(morning.sourceNotes,[note,'변경 내용 재확인']);
+  assert(!Object.hasOwn(afternoon,'sourceNotes'));
+  assert.doesNotMatch(JSON.stringify(result),/정상학생의 메모|별개 수업의 메모/);
+  assert.equal(f.writes.length,0);
+});
+
+test('merged import rows and student matching retain each source memo without exposing it as a lesson field',async()=>{
+  const f=fixture(),header='개별 수학 가상강사T';
+  f.cells[10]=[[header,'가상학생 다른고1 정규 12/12(토)확정 첫 메모']];
+  f.cells[11]=[[],[header,'가상학생 다른고1 정규 두 번째 메모']];
+  const p=await f.call();
+  assert.equal(p.review.length,1);
+  const row=p.review[0];
+  assert.deepEqual(row.sourceNotes,['12/12(토)확정 첫 메모','두 번째 메모']);
+  assert.match(row.lesson,/10:00–12:00/);
+  const choices={[row.key]:row.options[0].key};
+  const linked=await f.call({choices});
+  assert.equal(linked.ready,1);
+  assert.doesNotMatch(JSON.stringify(linked),/메모/);
+  assert.equal(f.writes.length,0);
+  const saved=await f.send(linked,{choices});
+  assert.equal(saved.saved,1);
+  assert.equal(f.stored[0].note,'첫 메모 / 두 번째 메모');
+  assert(!Object.hasOwn(f.stored[0],'sourceNotes'));
+  assert(!Object.hasOwn(f.stored[0],'mergedSourceRows'));
+});
+
+test('a conflicting lesson shows the timetable memo, never private notes from the stored record',async()=>{
+  const f=fixture();
+  f.cells[10][0][1]+=' 시간표 원문';
+  await f.send(await f.call());
+  f.stored[0].note='인트라넷 전용 메모';
+  const preview=await f.call();
+  assert.equal(preview.review.length,1);
+  assert.match(preview.review[0].reason,/기존 수업/);
+  assert.deepEqual(preview.review[0].sourceNotes,['시간표 원문']);
+  assert.doesNotMatch(JSON.stringify(preview),/인트라넷 전용/);
+  assert.equal(f.writes.length,1);
+});

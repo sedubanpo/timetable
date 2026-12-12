@@ -240,6 +240,7 @@ function normalizeImportedRows(rows) {
       const notes = [p?.note, l.note].filter(Boolean).join("\n");
       const previousTimes = p && statedTimes(p.note, p.start, p.end, p.date), nextTimes = statedTimes(l.note, l.start, l.end, l.date);
       if (prev && p && l.teacher && p.end === l.start && p.kind === "regular" && l.kind === "regular" && p.status === l.status && !r.errors.length && !prev.errors.length && p.sourceMinutes === timeSpan(p.start, p.end) && l.sourceMinutes === timeSpan(l.start, l.end) && noteSplit.has(r) && !(previousTimes && nextTimes && String(previousTimes) !== String(nextTimes)) && !separateLessonMemo(notes) && !rescheduledLessonMemo(notes) && !/별개|보충|보강|할인|차감|특강|회차|무료|면제|환불|별도\s*청구|단가|수강료|단축|연장|조퇴/.test(notes) && (!contract || minutes(l.end) - minutes(p.start) <= Number(contract[1]) * 60)) {
+        (prev.mergedSourceRows ??= [p.sourceRow]).push(l.sourceRow);
         p.end = l.end;
         p.sourceMinutes += l.sourceMinutes;
         Object.assign(p, policy(p.kind, p.sourceMinutes));

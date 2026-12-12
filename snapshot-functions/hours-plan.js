@@ -95,6 +95,10 @@ function buildPlan(source,students,stored,choices,opaque) {
     const {student,key,reason,options}=connections.get(row.candidate);
     const problem=validateLesson(row);
     const item={name:row.name,school:row.school,lesson:label(row.lesson)};
+    // Source row numbers include the workbook header. Use exact row links, never a name lookup.
+    const indices=row.mergedSourceRows || [row.lesson.sourceRow];
+    const notes=new Set(indices.flatMap(n=>source.records[n-2].sourceNotes || []));
+    if(notes.size)item.sourceNotes=[...notes];
     if(problem || !student) {
       review.push({...item,reason:problem||reason,...(!problem&&options?.length?{key,options}:{})});
       continue;

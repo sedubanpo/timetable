@@ -2091,6 +2091,15 @@
       .hours-dialog li { padding:12px 2px; border-top:1px solid var(--hours-line); }
       .hours-dialog li p { font-size:13px; color:var(--hours-muted); margin-top:3px; }
       .hours-dialog li p.hours-reason { color:#934011; }
+      .hours-source-notes {
+        margin-top:10px; padding:10px 12px; border-left:3px solid #91abd3;
+        border-radius:0 8px 8px 0; background:#f3f6fb;
+      }
+      .hours-source-notes > strong { font-size:12px; font-weight:700; color:#385881; }
+      .hours-dialog .hours-source-notes p {
+        color:#1e3558; white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.55;
+      }
+      .hours-source-notes p + p { padding-top:7px; margin-top:7px; border-top:1px solid var(--hours-line); }
       .hours-dialog select { margin-top:9px; width:100%; text-overflow:ellipsis; }
       .hours-footer { border-top:1px solid var(--hours-line); justify-content:flex-end; flex-wrap:wrap; padding-block:14px; }
       .hours-footer a { display:inline-flex; align-items:center; border-color:transparent; margin-right:auto; color:#254c8a; padding-inline:0; text-decoration:underline; text-underline-offset:4px; }
@@ -16072,6 +16081,13 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             li.append(el('strong',[row.name,row.school].filter(Boolean).join(' · ')),el('p',row.lesson));
             if(row.existing)li.append(el('p','비교 수업　'+row.existing));
             var why=el('p',row.reason);why.className='hours-reason';li.append(why);
+            if(Array.isArray(row.sourceNotes) && row.sourceNotes.length){
+              var notes=document.createElement('div');
+              notes.className='hours-source-notes';
+              notes.append(el('strong','원본 시간표 메모'));
+              row.sourceNotes.forEach(function(note){ notes.append(el('p',note)); });
+              li.append(notes);
+            }
             if(row.key && row.options?.length){
               var select=document.createElement('select');
               select.setAttribute('aria-label',row.name+' '+row.school+' 인트라넷 학생 연결');
@@ -16289,6 +16305,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 hour: h,
                 status: attendance,
                 note: parsed.note || "",
+                // Preview only. Keep the original dates and line breaks separate from the imported note.
+                sourceNotes: forIntranet && parsed.sourceNote?.trim() ? [parsed.sourceNote.trim()] : [],
                 lateMarker: normalizeStatusLabel(parsed.status || "") === "지각"
               });
             });
@@ -16326,6 +16344,9 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               current.end = next.hour + 1;
               current.lateMarker = current.lateMarker || next.lateMarker;
               current.review = current.review || next.review;
+              if (next.sourceNotes.length && !current.sourceNotes.includes(next.sourceNotes[0])) {
+                current.sourceNotes.push(next.sourceNotes[0]);
+              }
               if (next.status === "지각") current.status = "지각";
               if (next.note && current.notes.indexOf(next.note) === -1) current.notes.push(next.note);
               current.note = current.notes.join(" / ");
@@ -16364,7 +16385,10 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             "수업일": dateStr,
             "참고": entry.note || ""
           };
-          if (forIntranet) exportRow.review = entry.review;
+          if (forIntranet) {
+            exportRow.review = entry.review;
+            if (entry.sourceNotes.length) exportRow.sourceNotes = entry.sourceNotes;
+          }
           if (!forIntranet && currentStudent && currentStudent !== entry.student) {
             rows.push({
               "이름": "",
