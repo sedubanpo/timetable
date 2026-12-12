@@ -85,7 +85,9 @@
       function updateSnapshotSaveAccess() {
         var button=document.getElementById('snapshotSaveBtn'), session=getScheduleSessionKey();
         if (!button) return;
+        var quick=document.getElementById('snapshotQuickSaveBtn');
         button.hidden=true;
+        if(quick) quick.hidden=true;
         var historyButton=document.getElementById("snapshotHistoryBtn");
         if(historyButton) historyButton.hidden=true;
         if (!authState.loggedIn || authState.isLookup) return;
@@ -96,14 +98,25 @@
             if (session!==getScheduleSessionKey() || values[0].currentUser!==user) return;
             var data=doc.exists?doc.data():{};
             button.hidden=!(['ADMIN','STAFF','DESK'].indexOf(String(data.role||'').toUpperCase())!==-1 && data.status==='ACTIVE');
+            if(quick) quick.hidden=button.hidden;
             if(historyButton) historyButton.hidden=button.hidden;
           });
         }).catch(function(){});
       }
       function saveScheduleSnapshot() {
         if (snapshotSaveBusy || !currentSheetName) return;
-        var button=document.getElementById('snapshotSaveBtn'), sheet=currentSheetName, session=getScheduleSessionKey();
-        snapshotSaveBusy=true;button.disabled=true;button.setAttribute('aria-busy','true');
+        var sheet=currentSheetName, session=getScheduleSessionKey();
+        function setSaving(busy) {
+          snapshotSaveBusy=busy;
+          ['snapshotSaveBtn','snapshotQuickSaveBtn'].forEach(function(id){
+            var button=document.getElementById(id);
+            if(!button)return;
+            button.disabled=busy;
+            if(busy)button.setAttribute('aria-busy','true');
+            else button.removeAttribute('aria-busy');
+          });
+        }
+        setSaving(true);
         var successful=typeof lastSuccessfulSchedule!=='undefined' && lastSuccessfulSchedule;
         var receipt=!snapshotView && successful && successful.sheet===sheet && successful.session===session && successful.data && successful.data.snapshotReceipt;
         if(receipt && (!Number.isFinite(receipt.capturedAt) || Date.now()-receipt.capturedAt>7200000 || receipt.capturedAt>Date.now()+60000)) receipt=null;
@@ -118,7 +131,7 @@
           if (session!==getScheduleSessionKey() || sheet!==currentSheetName) return;
           var messages={SAVE_IN_PROGRESS:'다른 저장 작업이 진행 중입니다. 잠시 후 저장 이력을 확인해 주세요.',SOURCE_RATE_LIMIT:'원본 요청이 제한되어 저장하지 못했습니다. 반복 저장을 멈추고 잠시 후 다시 시도해 주세요.',RECEIPT_EXPIRED:'조회한 지 2시간이 지났습니다. 시간표를 새로고침한 뒤 저장해 주세요.',INVALID_RECEIPT:'조회 데이터 검증에 실패했습니다. 시간표를 새로고침한 뒤 저장해 주세요.',UNAUTHORIZED:'로그인이 만료되었습니다. 다시 로그인해 주세요.',FORBIDDEN:'스냅샷을 저장할 관리자·데스크 직원 권한이 없습니다.',AbortError:'저장 결과를 확인하지 못했습니다. 다시 저장하기 전에 저장 이력을 확인해 주세요.'};
           setSnapshotNotice(null, messages[error.name] || messages[error.message] || '저장 결과를 확인하지 못했습니다. 저장 이력을 확인해 주세요.');
-        }).finally(function(){snapshotSaveBusy=false;button.disabled=false;button.removeAttribute('aria-busy');});
+        }).finally(function(){setSaving(false);});
       }
       var snapshotHistorySequence=0, snapshotHistoryFocus=null;
       function snapshotHistoryTime(value) {

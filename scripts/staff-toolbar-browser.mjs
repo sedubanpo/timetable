@@ -74,7 +74,21 @@ try{
   lastData={headers:['1강의실','2강의실'],grid:{10:[['개별 수학 검증강사T','검증학생 검증고3 정규'],[]],11:[[],[]]}};renderTable(lastData,false);setSnapshotNotice(null,'원본 조회 기준 · 자동 갱신');document.getElementById('attendanceWindow').hidden=false;document.getElementById('attendanceWindow').textContent='오늘 접수된 출결 메시지가 없습니다.';
  });
  await page.waitForFunction(()=>!document.getElementById('snapshotSaveBtn').hidden);
- await page.evaluate(()=>setLiveNotice('📢 첫 번째 공지   •   두 번째 공지'));
+ const quickSave=page.locator('#snapshotQuickSaveBtn');
+ await quickSave.waitFor();
+ await page.evaluate(()=>{
+  window.saveCount=0;
+  window.originalSnapshotRequest=snapshotRequest;
+  snapshotRequest=(action,sheet)=>{if(action!=='save')throw Error('unexpected action');window.saveCount++;return new Promise(resolve=>window.resolveSave=()=>resolve({saved:[{sheet}]}));};
+  setLiveNotice('📢 첫 번째 공지   •   두 번째 공지'+' 긴 공지사항'.repeat(80));
+ });
+ await quickSave.click();
+ assert(await page.locator('#snapshotSaveBtn').isDisabled() && await quickSave.isDisabled());
+ await page.evaluate(()=>{saveScheduleSnapshot();window.resolveSave();snapshotRequest=window.originalSnapshotRequest;});
+ assert.equal(await page.evaluate(()=>window.saveCount),1);
+ assert(await quickSave.isEnabled() && await page.locator('#snapshotSaveBtn').isEnabled());
+ assert.match(await page.locator('#snapshotNoticeText').innerText(),/저장 완료/);
+ await page.evaluate(()=>setSnapshotNotice(null,''));
  await page.locator('.ticker-wrap summary').click();
  assert.equal(await page.locator('#noticeText').innerText().then(t=>t.includes('두 번째 공지')),true);
  await page.keyboard.press('Escape');
@@ -161,6 +175,8 @@ try{
   await page.setViewportSize({width,height:900});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert(await page.locator('.staff-controls').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  const refresh=await page.locator('#refreshBtn').boundingBox(),quick=await quickSave.boundingBox();
+  assert(quick && refresh && quick.x>=refresh.x+refresh.width-1 && quick.x+quick.width<=width+1 && Math.abs(quick.y-refresh.y)<3,'snapshot next to refresh at '+width);
   for(const sel of ['#searchInput','#attendanceInboxBtn','#studentImageBtn','#calendarTrigger']) {
     const box=await page.locator(sel).boundingBox();
     assert(box && box.x>=0 && box.x+box.width<=width+1 && box.height>=40,sel+' at '+width);
