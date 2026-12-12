@@ -2076,7 +2076,7 @@
       .hours-heading button { border:0; min-width:42px; display:grid; padding:8px; place-items:center; margin-right:-8px; }
       .hours-heading svg { width:21px; height:21px; }
       .hours-dialog button:disabled { cursor:wait; opacity:.5; }
-      .hours-body { min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 24px 20px; }
+      .hours-body { box-sizing:border-box; min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 24px 20px; }
       #hoursScope { font-weight:650; color:var(--hours-muted); margin-bottom:16px; font-size:14px; }
       .hours-counts { display:grid; grid-template-columns:repeat(3,1fr); background:#f1f5fc; padding:15px 0; border-radius:12px; margin-bottom:16px; }
       .hours-counts > div { text-align:center; color:var(--hours-muted); font-size:13px; }
@@ -2113,20 +2113,20 @@
         .hours-filter { flex-basis:0; }
         #hoursAttendance { width:132px; font-size:14px!important; }
       }
-      #hoursViews {
+      #hoursViews, #hoursCompareViews {
         box-sizing:border-box; flex:1 0 100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
         background:#eef2f8; padding:3px; gap:3px; border-radius:10px;
       }
-      #hoursViews button {
+      #hoursViews button, #hoursCompareViews button {
         display:flex; justify-content:center; align-items:center; align-content:center; flex-wrap:wrap;
         column-gap:6px; min-height:40px; padding:2px; border:0; border-radius:7px;
         font-variant-numeric:tabular-nums; line-height:1.35; background:transparent; color:var(--hours-muted);
       }
-      #hoursViews button:hover { background:#e0e7f2; color:var(--hours-ink); }
-      #hoursViews button[aria-pressed=true] { background:var(--hours-ink); color:white; font-weight:750; }
-      #hoursViews button:focus-visible { outline-offset:0; }
-      #hoursViews button:active { scale:.96; }
-      #hoursViews span { font-size:.94em; }
+      :is(#hoursViews,#hoursCompareViews) button:hover { background:#e0e7f2; color:var(--hours-ink); }
+      :is(#hoursViews,#hoursCompareViews) button[aria-pressed=true] { background:var(--hours-ink); color:white; font-weight:750; }
+      :is(#hoursViews,#hoursCompareViews) button:focus-visible { outline-offset:0; }
+      :is(#hoursViews,#hoursCompareViews) button:active { scale:.96; }
+      :is(#hoursViews,#hoursCompareViews) span { font-size:.94em; }
       .hours-bulk { flex:1 0 100%; display:flex; align-items:center; justify-content:space-between; gap:10px; margin-block:-6px; }
       .hours-bulk label { display:flex; gap:8px; align-items:center; min-height:44px; flex:none; font-weight:700; cursor:pointer; }
       .hours-bulk label:has(:disabled) { cursor:default; color:var(--hours-muted); }
@@ -2221,6 +2221,18 @@
       #hoursStatus[data-tone=success] { color:#116349; font-weight:650; }
       #hoursCompare { margin-top:18px; border-top:1px solid var(--hours-line); }
       #hoursCompare > p { color:var(--hours-muted); font-size:13px; margin-bottom:8px; }
+      #hoursCompareViews {
+        position:sticky; top:0; z-index:1; grid-template-columns:1fr 1fr 1.3fr 1.3fr 1fr;
+        box-shadow:0 0 0 4px #fff;
+      }
+      #hoursCompareViews button { min-width:0; font-size:13px; gap:0 4px; }
+      #hoursCompareViews [data-view=delete]:not([aria-pressed=true]) .has-deletions { color:#a12524; }
+      #hoursCompareRows :is(summary,select) { scroll-margin-top:62px; }
+      #hoursCompare #hoursCompareEmpty { text-align:center; padding:24px 0; margin:0; }
+      @media(max-width:540px) {
+        #hoursCompareViews { gap:2px; }
+        #hoursCompareViews button { flex-direction:column; min-height:48px; font-size:clamp(12px,3.5vw,14px); }
+      }
       #hoursCompare summary { cursor:pointer; padding:11px 4px; font-weight:700; color:var(--hours-ink); }
       #hoursCompare details + details { border-top:1px solid var(--hours-line); }
       #hoursCompare li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; align-items:center; }
@@ -4989,7 +5001,15 @@ root.TimetableNoticeContactsUI={mount};
           <p id="hoursChangeStats" role="status" hidden></p>
           <section id="hoursCompare" aria-labelledby="hoursCompareTitle" hidden>
             <h3 id="hoursCompareTitle">기존 수업 비교</h3>
-            <p>변경하면 기존 기록을 덮어씁니다. 유지하면 기존 기록이 그대로 남습니다. 삭제는 직접 선택한 수업에만 적용됩니다.</p>
+            <p>필터를 바꿔도 전송 대상은 그대로입니다. 적용 유형은 수업별로 선택하세요.</p>
+            <div id="hoursCompareViews" role="group" aria-label="적용 유형 필터">
+              <button type="button" data-view="all" aria-pressed="true" aria-controls="hoursCompareRows">전체 <span>0건</span></button>
+              <button type="button" data-view="edit" aria-pressed="false" aria-controls="hoursCompareRows">변경 <span>0건</span></button>
+              <button type="button" data-view="keep" aria-pressed="false" aria-controls="hoursCompareRows">기존 유지 <span>0건</span></button>
+              <button type="button" data-view="add" aria-pressed="false" aria-controls="hoursCompareRows">별도 추가 <span>0건</span></button>
+              <button type="button" data-view="delete" aria-pressed="false" aria-controls="hoursCompareRows">삭제 <span>0건</span></button>
+            </div>
+            <p id="hoursCompareEmpty" role="status" hidden></p>
             <div id="hoursCompareRows"></div>
           </section>
           <section id="hoursExceptions" aria-labelledby="hoursReviewTitle" hidden>
@@ -16257,6 +16277,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         var find=id=>document.getElementById('hours'+id);
         var primary=find('Primary'),cancel=find('Cancel'),close=find('Close'),status=find('Status');
         var counts=find('Counts'),review=find('Review'),exceptions=find('Exceptions'),link=find('Intranet');
+        var compareViews=find('CompareViews'),compareRows=find('CompareRows'),compareEmpty=find('CompareEmpty');
+        var compareGroups=[],compareView='all';
         var el=function(tag,text=''){var node=document.createElement(tag);node.textContent=text;return node;};
         function valid() {
           return state===activeHoursTransfer && state.session===getScheduleSessionKey() &&
@@ -16285,9 +16307,40 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           var changes=changeCounts();
           return result.ready-state.excluded.size+state.included.size+changes.edit+changes.add;
         }
+        // Filtering is presentation only. Keep every original select in state.changes
+        // so detail checkboxes, the overall totals and deletion confirmation stay in sync.
+        function filterComparison(totals,view=compareView){
+          var active;
+          for(var button of compareViews.children){
+            var key=button.dataset.view,badge=button.querySelector('span');
+            if(key===view)active=button;
+            button.setAttribute('aria-pressed',String(key===view));
+            badge.textContent=(key==='all'?state.changes.size:totals[key])+'건';
+            badge.classList.toggle('has-deletions',key==='delete' && totals.delete>0);
+          }
+          for(var group of compareGroups){
+            var count=0;
+            for(var li of group.list.children){
+              li.hidden=view!=='all' && li.dataset.choice!==view;
+              if(!li.hidden)count++;
+            }
+            if(view!==compareView){
+              if(compareView==='all')group.allOpen=group.section.open;
+              group.section.open=view==='all'?group.allOpen:true;
+            }else if(view!=='all' && group.section.hidden && count)group.section.open=true;
+            group.section.hidden=!count;
+            group.summary.textContent=group.title+' '+count+'건';
+          }
+          compareView=view;
+          compareEmpty.hidden=view==='all' || totals[view]>0;
+          compareEmpty.textContent=compareEmpty.hidden?'':'‘'+active.firstChild.textContent.trim()+'’ 항목이 없습니다.';
+        }
         state.clearComparison=function(){
           state.changes.clear();
-          find('CompareRows').replaceChildren();
+          compareViews.onclick=null;
+          find('Preview').style.flexBasis='';
+          compareGroups.length=0;compareRows.replaceChildren();
+          filterComparison(changeCounts(),'all');
           find('Compare').hidden=find('ChangeStats').hidden=true;
           find('ChangeStats').textContent='';
         };
@@ -16304,12 +16357,27 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           var names={edit:'변경 (덮어쓰기)',keep:'기존 유지',add:'별도 추가',delete:'기존 삭제'};
           var titles={changed:'내용이 달라진 수업',missing:'이번 시간표에서 빠진 수업',same:'동일한 수업'};
           find('Compare').hidden=!result.changes.length;
+          if(!result.changes.length)return;
+          compareViews.onclick=function(event){
+            var button=event.target.closest('button');
+            if(!button || button.dataset.view===compareView || !valid() || state.busy || state.plan!==result)return;
+            // Keep the buttons in place when the filtered list shrinks. Flex shrink
+            // still lets the preview fit a shorter viewport.
+            var preview=find('Preview');
+            if(compareView==='all')preview.style.flexBasis=preview.getBoundingClientRect().height+'px';
+            if(button.dataset.view==='all')preview.style.flexBasis='';
+            // When the sticky strip is pinned, start at the first match in the new view.
+            var offset=compareViews.getBoundingClientRect().bottom-compareRows.getBoundingClientRect().top;
+            if(offset>0)preview.scrollTop-=offset;
+            filterComparison(changeCounts(),button.dataset.view);
+          };
           for(var kind of Object.keys(titles)){
             var items=result.changes.filter(r=>r.kind===kind);
             if(!items.length)continue;
-            var section=el('details'),list=el('ul');
+            var section=el('details'),list=el('ul'),heading=el('summary');
             section.open=kind!=='same';
-            section.append(el('summary',titles[kind]+' '+items.length+'건'),list);
+            section.append(heading,list);
+            compareGroups.push({title:titles[kind],section,list,summary:heading});
             items.forEach(function(item){
               var li=el('li'),choice=el('select'),warning=el('p','기존 수업만 삭제하며 새 수업은 추가하지 않습니다.');
               warning.className='hours-delete-note';
@@ -16330,10 +16398,18 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               setChange(control,item.kind==='changed' && !item.confirmation && !state.heldChanges.has(item.key)?'edit':'keep');
               choice.onchange=function(){
                 if(state.plan!==result || state.busy)return;
+                var visible=compareView!=='all' && document.activeElement===choice?
+                  Array.from(compareRows.querySelectorAll('details[open]:not([hidden]) li:not([hidden]) select')):[];
+                var index=visible.indexOf(choice);
                 setChange(control,choice.value);updatePreview(result);
+                if(li.hidden && index>=0){
+                  var next=visible[index+1]||visible[index-1]||compareViews.querySelector('[aria-pressed=true]');
+                  next.focus({preventScroll:true});
+                  if(next.matches(':focus-visible'))next.scrollIntoView({block:'nearest'});
+                }
               };
             });
-            find('CompareRows').append(section);
+            compareRows.append(section);
           }
         }
         function rowBadge(row,checked){
@@ -16580,11 +16656,12 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           updateCounts(result,false);
           if(state.changes.size){
             var changes=changeCounts(),del=changes.delete,stats=find('ChangeStats');
+            filterComparison(changes);
             stats.hidden=false;stats.dataset.delete=String(del>0);
             stats.textContent='신규 '+(total-changes.edit-changes.add)+'건 · 변경 '+changes.edit+'건 · '+
               (changes.add?'별도 추가 '+changes.add+'건 · ':'')+'유지 '+changes.keep+'건 · 삭제 '+del+'건';
             cancel.textContent=total||del?'취소':'닫기';
-            message(del?'아래에서 삭제할 기존 수업을 확인해 주세요.':!result.total?'이번 시간표에서 수업을 찾지 못했습니다. 날짜와 시간표 버전을 확인해 주세요.':
+            message(del?'‘삭제’ 필터에서 삭제할 기존 수업을 확인해 주세요.':!result.total?'이번 시간표에서 수업을 찾지 못했습니다. 날짜와 시간표 버전을 확인해 주세요.':
               total?'선택한 수업만 인트라넷 출결에 반영합니다.':'반영할 변경이 없습니다. 아래에서 적용 유형을 선택할 수 있습니다.');
             if(del)action((total?'저장 '+total+'건 · ':'')+'삭제 '+del+'건 확인',true);
             else if(total)action(total+'건 전송',true);
