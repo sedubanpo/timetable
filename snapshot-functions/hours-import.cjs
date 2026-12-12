@@ -22,9 +22,12 @@ var stdin_exports = {};
 __export(stdin_exports, {
   attendanceLabels: () => attendanceLabels,
   dailyLesson: () => dailyLesson,
+  dailySavePayload: () => dailySavePayload,
   fingerprint: () => fingerprint,
   importChanged: () => importChanged,
   isNonStudent: () => isNonStudent,
+  mergeCourse: () => mergeCourse,
+  mergeTeacher: () => mergeTeacher,
   readTimesheetRows: () => readTimesheetRows,
   referenceMonth: () => referenceMonth,
   reimportTarget: () => reimportTarget,
@@ -446,6 +449,18 @@ function reimportTarget(incoming, existing, batch) {
 }
 var importChanged = (a, b) => course(a) !== course(b) || ["status", "kind", "start", "end", "sourceMinutes", "note"].some((k) => k === "status" ? attendanceIdentity(a.status) !== attendanceIdentity(b.status) : a[k] !== b[k]);
 
+// src/daily.ts
+function dailySavePayload(l, canonicalId) {
+  const { feeAllocation: _allocation, feeScopeIsolation: _isolation, scopedFee: _scoped, billingDecision: _decision, studentDiscount: _discount, feeProjection, feeGroupId: _feeGroupId, autoBill, ...base } = l;
+  const { sourceType: _sourceType, ...originalFee } = feeProjection || {};
+  return {
+    ...base,
+    ...originalFee,
+    billMinutes: autoBill ? null : l.billMinutes,
+    studentId: canonicalId
+  };
+}
+
 // src/attendanceFilters.ts
 var attendanceLabels = { regular: "출석", special: "특강", late: "지각", cancel: "당일취소", absence: "결석예고", cancelMakeup: "당취보충", absenceMakeup: "결석보강", lateMakeup: "지각보충", free: "무료보충", study: "자습" };
 var attendanceOrder = Object.keys(attendanceLabels);
@@ -537,9 +552,12 @@ function dailyLesson(l, allowHistorical = false) {
 0 && (module.exports = {
   attendanceLabels,
   dailyLesson,
+  dailySavePayload,
   fingerprint,
   importChanged,
   isNonStudent,
+  mergeCourse,
+  mergeTeacher,
   readTimesheetRows,
   referenceMonth,
   reimportTarget,

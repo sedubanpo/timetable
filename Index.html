@@ -2104,6 +2104,15 @@
         color:var(--hours-ink); font:inherit; background:white; border:1px solid #bdcde2;
       }
       .hours-filter input::placeholder { color:var(--hours-muted); }
+      #hoursAttendance {
+        width:142px; min-width:0; flex:none; margin:0; padding:0 6px; height:42px;
+        font-size:14px; font-weight:650; border-color:#bdcde2; font-variant-numeric:tabular-nums;
+      }
+      @media(max-width:650px) {
+        #hoursDetailScope { flex-basis:100%; }
+        .hours-filter { flex-basis:0; }
+        #hoursAttendance { width:132px; font-size:14px!important; }
+      }
       #hoursViews {
         box-sizing:border-box; flex:1 0 100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
         background:#eef2f8; padding:3px; gap:3px; border-radius:10px;
@@ -2189,12 +2198,20 @@
         #hoursDetails .hours-footer p { flex:1; }
       }
       @media(max-height:480px) and (min-width:550px) {
-        #hoursDetailScope { flex:1 1 0; min-width:0; }
-        .hours-filter { flex:0 0 max(146px,27%); }
+        #hoursDetailScope { position:absolute; top:12px; left:155px; right:65px; text-align:right; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+        .hours-filter { flex:1 1 0; }
+        #hoursAttendance { width:130px; font-size:14px!important; }
+        .hours-filter input::placeholder { font-size:14px; }
         .hours-filter svg { width:16px; left:7px; }
         .hours-filter input { padding-inline:28px 5px; }
         #hoursViews { flex:0 0 46%; }
         #hoursViews button { column-gap:3px; }
+      }
+      @media(max-width:380px) {
+        .hours-filter input { padding-inline:26px 4px; }
+        .hours-filter input::placeholder { font-size:14px; }
+        .hours-filter svg { width:15px; left:6px; }
+        #hoursAttendance { width:120px; padding-inline:3px; font-size:13px!important; }
       }
       @media(max-width:359px), (max-height:480px) and (min-width:550px) and (max-width:699px) {
         #hoursViews button { flex-direction:column; }
@@ -2202,6 +2219,19 @@
       .hours-counts .needs-review strong, #hoursStatus[data-tone=warning] { color:#934011; }
       #hoursStatus { color:var(--hours-muted); line-height:1.6; white-space:pre-line; }
       #hoursStatus[data-tone=success] { color:#116349; font-weight:650; }
+      #hoursCompare { margin-top:18px; border-top:1px solid var(--hours-line); }
+      #hoursCompare > p { color:var(--hours-muted); font-size:13px; margin-bottom:8px; }
+      #hoursCompare summary { cursor:pointer; padding:11px 4px; font-weight:700; color:var(--hours-ink); }
+      #hoursCompare details + details { border-top:1px solid var(--hours-line); }
+      #hoursCompare li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; align-items:center; }
+      #hoursCompare li p { grid-column:1/-1; margin:0; overflow-wrap:anywhere; }
+      #hoursCompare li p b { display:inline-block; min-width:38px; color:var(--hours-muted); }
+      #hoursCompare li select { margin:0; width:auto; max-width:100%; padding-inline:8px; font-size:14px; }
+      #hoursCompare [data-choice=edit] select, #hoursCompare [data-choice=add] select { color:#154d9e; background:#eef5ff; border-color:#a6bee6; }
+      #hoursCompare [data-choice=delete] select, #hoursCompare .hours-delete-note { color:#982320; background:#fff3f1; border-color:#ddaba8; }
+      #hoursCompare .hours-delete-note { padding:6px 8px; border-radius:6px; font-weight:650; }
+      #hoursChangeStats { margin-top:10px; font-weight:700; font-variant-numeric:tabular-nums; }
+      #hoursChangeStats[data-delete=true] { color:#982320; }
       #hoursStatus[data-tone=loading]::before { content:""; display:inline-block; width:14px; height:14px; margin-right:9px; vertical-align:-3px; border-radius:50%; border:2px solid #cad5e8; border-top-color:#2459ac; animation:hours-export-spin .8s linear infinite; }
       @media(prefers-reduced-motion:reduce) { #hoursStatus[data-tone=loading]::before { animation:none; } }
       .hours-dialog ul { list-style:none; margin:0; padding:0; }
@@ -4956,6 +4986,12 @@ root.TimetableNoticeContactsUI={mount};
           <p id="hoursScope"></p>
           <div id="hoursCounts" class="hours-counts" hidden></div>
           <p id="hoursStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+          <p id="hoursChangeStats" role="status" hidden></p>
+          <section id="hoursCompare" aria-labelledby="hoursCompareTitle" hidden>
+            <h3 id="hoursCompareTitle">기존 수업 비교</h3>
+            <p>변경하면 기존 기록을 덮어씁니다. 유지하면 기존 기록이 그대로 남습니다. 삭제는 직접 선택한 수업에만 적용됩니다.</p>
+            <div id="hoursCompareRows"></div>
+          </section>
           <section id="hoursExceptions" aria-labelledby="hoursReviewTitle" hidden>
             <h3 id="hoursReviewTitle">확인이 필요한 수업</h3>
             <ul id="hoursReview"></ul>
@@ -4973,6 +5009,7 @@ root.TimetableNoticeContactsUI={mount};
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
               <input id="hoursFilter" type="search" aria-label="저장 예정 강사 또는 학생 검색" placeholder="강사·학생 검색" autocomplete="off">
             </label>
+            <select id="hoursAttendance" aria-label="출결 상태 필터" aria-controls="hoursGroups" autocomplete="off"></select>
             <div id="hoursViews" role="group" aria-label="전송 여부 필터">
               <button type="button" data-view="all" aria-pressed="true" aria-controls="hoursGroups">전체 수업 <span>0건</span></button>
               <button type="button" data-view="included" aria-pressed="false" aria-controls="hoursGroups">전송 포함 <span>0건</span></button>
@@ -16143,22 +16180,34 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
       // Only the scope and opaque student/lesson choices leave this page. The server reads both systems.
       var activeHoursTransfer=null;
       function validHoursDetails(result) {
-        if(!Array.isArray(result.details))return false;
+        if(!Array.isArray(result.details) || !Array.isArray(result.changes))return false;
+        var changes=new Set(),editable=new Set();
+        for(var item of result.changes){
+          if(!item || !/^[\w-]{43}$/.test(item.key) || changes.has(item.key) ||
+            !['changed','missing','same'].includes(item.kind) || !item.name || !item.before ||
+            !Array.isArray(item.actions) || !item.actions.includes('keep') ||
+            item.actions.some(a=>!['keep','delete','edit','add'].includes(a)) ||
+            (item.kind==='changed'?!item.actions.includes('edit')||!item.after:item.actions.some(a=>a==='edit'||a==='add')))return false;
+          changes.add(item.key);
+          if(item.kind==='changed')editable.add(item.key);
+        }
         var pending=new Set(result.review.filter(row=>row.includeKey).map(row=>row.includeKey));
         var ready=new Set();
         for(var row of result.details) {
           if(!row || !['teacher','name','start','end','status'].every(k=>typeof row[k]==='string' && row[k]) ||
              !Number.isInteger(row.minutes) || row.minutes<0 || row.minutes>1440)return false;
-          var key=row.includeKey||row.readyKey;
+          var key=row.includeKey||row.readyKey||row.changeKey;
           if(typeof key!=='string' || !/^[\w-]{43}$/.test(key))return false;
-          if(row.includeKey) {
+          if(row.changeKey){
+            if(row.readyKey || row.includeKey || !editable.delete(key))return false;
+          } else if(row.includeKey) {
             if(row.readyKey || !pending.delete(key))return false;
           } else {
             if(ready.has(key))return false;
             ready.add(key);
           }
         }
-        return ready.size===result.ready && pending.size===0;
+        return ready.size===result.ready && pending.size===0 && editable.size===0;
       }
       function hoursDuration(minutes) {
         var hours=Math.floor(minutes/60),rest=minutes%60;
@@ -16168,6 +16217,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         var state=activeHoursTransfer;
         if(!state || (state.sending && !force))return;
         if(state.closeDetails)state.closeDetails(false);
+        state.clearComparison();
         activeHoursTransfer=null;
         if(state.controller)state.controller.abort();
         var dialog=document.getElementById('hoursTransferDialog');
@@ -16184,7 +16234,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         var state=activeHoursTransfer={
           sheet:currentSheetName,teacher:getActiveTeacherName(),session:getScheduleSessionKey(),login:timetableLoginSequence,
           focus:trigger?.closest('details')?.querySelector('summary')||trigger,choices:{},busy:false,sending:false,
-          excluded:new Set(),reviewChecks:new Map()
+          excluded:new Set(),reviewChecks:new Map(),changes:new Map(),heldChanges:new Set()
         };
         var find=id=>document.getElementById('hours'+id);
         var primary=find('Primary'),cancel=find('Cancel'),close=find('Close'),status=find('Status');
@@ -16201,10 +16251,76 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           primary.onclick=label?function(){run(send);}:null;
         }
         function selected(row) {
+          if(row.changeKey)return ['edit','add'].includes(state.changes.get(row.changeKey).choice.value);
           return row.includeKey?state.included.has(row.includeKey):!state.excluded.has(row.readyKey);
         }
+        function changeCounts() {
+          var totals={keep:0,edit:0,add:0,delete:0,deletedSame:0,pending:0};
+          for(var {item,choice} of state.changes.values()){
+            totals[choice.value]++;
+            if(item.kind==='same' && choice.value==='delete')totals.deletedSame++;
+            if(item.kind==='changed' && item.confirmation && choice.value==='keep')totals.pending++;
+          }
+          return totals;
+        }
         function plannedCount(result) {
-          return result.ready-state.excluded.size+state.included.size;
+          var changes=changeCounts();
+          return result.ready-state.excluded.size+state.included.size+changes.edit+changes.add;
+        }
+        state.clearComparison=function(){
+          state.changes.clear();
+          find('CompareRows').replaceChildren();
+          find('Compare').hidden=find('ChangeStats').hidden=true;
+          find('ChangeStats').textContent='';
+        };
+        function setChange(control,value){
+          if(value==='edit'||value==='add')control.preferred=value;
+          // Never turn an explicit hold, separate addition or deletion into an
+          // overwrite when a student link causes a fresh comparison in this dialog.
+          if(value==='edit')state.heldChanges.delete(control.item.key);
+          else state.heldChanges.add(control.item.key);
+          control.choice.value=control.li.dataset.choice=value;
+          control.warning.hidden=value!=='delete';
+        }
+        function renderComparison(result){
+          var names={edit:'변경 (덮어쓰기)',keep:'기존 유지',add:'별도 추가',delete:'기존 삭제'};
+          var titles={changed:'내용이 달라진 수업',missing:'이번 시간표에서 빠진 수업',same:'동일한 수업'};
+          find('Compare').hidden=!result.changes.length;
+          for(var kind of Object.keys(titles)){
+            var items=result.changes.filter(r=>r.kind===kind);
+            if(!items.length)continue;
+            var section=el('details'),list=el('ul');
+            section.open=kind!=='same';
+            section.append(el('summary',titles[kind]+' '+items.length+'건'),list);
+            items.forEach(function(item){
+              var li=el('li'),choice=el('select'),warning=el('p','기존 수업만 삭제하며 새 수업은 추가하지 않습니다.');
+              warning.className='hours-delete-note';
+              choice.setAttribute('aria-label',item.name+' '+item.before+' 적용 유형');
+              item.actions.forEach(a=>choice.add(new Option(names[a],a)));
+              li.append(el('strong',[item.name,item.school].filter(Boolean).join(' · ')),choice);
+              function line(title,text){var p=el('p');p.append(el('b',title),text);li.append(p);}
+              line('기존',item.before);
+              if(item.kind==='changed')line('이번',item.after);
+              if(item.noteChanged)line('메모','기존 기록과 다릅니다. 변경하면 시간표 메모를 적용합니다.');
+              if(item.sourceNotes?.length)line('원본',item.sourceNotes.join(' / '));
+              if(item.confirmation && item.kind==='changed'){
+                var note=el('p','확인 필요 · '+item.confirmation);note.className='hours-reason';li.append(note);
+              }
+              li.append(warning);list.append(li);
+              var control={item,li,choice,warning,preferred:'edit'};
+              state.changes.set(item.key,control);
+              setChange(control,item.kind==='changed' && !item.confirmation && !state.heldChanges.has(item.key)?'edit':'keep');
+              choice.onchange=function(){
+                if(state.plan!==result || state.busy)return;
+                setChange(control,choice.value);updatePreview(result);
+              };
+            });
+            find('CompareRows').append(section);
+          }
+        }
+        function rowBadge(row,checked){
+          if(row.changeKey)return checked?(state.changes.get(row.changeKey).choice.value==='add'?'별도 추가':'변경'):'기존 유지';
+          return row.includeKey?(checked?'직접 포함':'확인 필요'):'';
         }
         function setReviewed(key,checked) {
           if(checked)state.included.add(key);
@@ -16219,9 +16335,22 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           var views=find('Views'),activeView=views.querySelector('[aria-pressed=true]');
           var view=activeView.dataset.view,filtered=view!=='all';
           // The counters share a search scope. Only the current subset is editable in bulk.
-          var matches=rows.filter(row=>!filter || row.name.toLocaleLowerCase('ko').includes(filter) ||
+          var attendance=find('Attendance'),statusFilter=attendance.value;
+          var searched=rows.filter(row=>!filter || row.name.toLocaleLowerCase('ko').includes(filter) ||
             row.teacher.toLocaleLowerCase('ko').includes(filter));
-          var visible=filtered?matches.filter(row=>selected(row)===(view==='included')):matches;
+          var statusCounts=new Map([['',0]]);
+          rows.forEach(row=>statusCounts.set(row.status,0));
+          var inView=row=>!filtered || selected(row)===(view==='included');
+          for(var row of searched){
+            if(!inView(row))continue;
+            statusCounts.set('',statusCounts.get('')+1);
+            statusCounts.set(row.status,statusCounts.get(row.status)+1);
+          }
+          attendance.replaceChildren();
+          for(var [status,n] of statusCounts)attendance.add(new Option((status||'전체 출결')+' '+n+'건',status));
+          attendance.value=statusFilter;
+          var matches=searched.filter(row=>!statusFilter || row.status===statusFilter);
+          var visible=matches.filter(inView);
           var total=visible.length;
           visible.forEach(function(row){
             if(!byTeacher.has(row.teacher))byTeacher.set(row.teacher,{rows:[],summary:el('span'),toggle:el('input')});
@@ -16231,14 +16360,17 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             if(!valid() || !state.plan || !state.closeDetails || state.busy)return;
             lessons.forEach(function(row){
               if(selected(row)===checked)return;
-              if(row.includeKey)setReviewed(row.includeKey,checked);
+              if(row.changeKey){
+                var action=state.changes.get(row.changeKey);
+                setChange(action,checked?action.preferred:'keep');
+              } else if(row.includeKey)setReviewed(row.includeKey,checked);
               else if(checked)state.excluded.delete(row.readyKey);
               else state.excluded.add(row.readyKey);
               if(filtered)return;
               var control=controls.get(row);
               control.check.checked=checked;
               control.tr.classList.toggle('is-excluded',!checked);
-              if(control.badge)control.badge.textContent=checked?'직접 포함':'확인 필요';
+              if(control.badge)control.badge.textContent=rowBadge(row,checked);
             });
             if(filtered)refreshFilteredList();
             else updateTotals();
@@ -16265,7 +16397,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             toggle.indeterminate=count>0 && count<size;
             toggle.parentElement.title=size?size+'건 모두 '+(toggle.checked?'선택 해제':'선택'):'선택할 수업이 없습니다.';
           }
-          var scope=filter?'검색 결과':filtered?'목록':'';
+          var scope=filter?'검색 결과':filtered||statusFilter?'목록':'';
           find('SelectLabel').textContent=scope?scope+' 전체 선택':'전체 선택';
           selectAll.onchange=function(){selectLessons(visible,selectAll.checked);};
           // Keep the row and keyboard focus in place while updating visible subtotals.
@@ -16289,8 +16421,9 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             var summary=view==='excluded'?'제외 '+total:view==='included'?'포함 '+total:'선택 '+count+' / '+total;
             find('DetailStats').replaceChildren(filter?'':'강사 '+byTeacher.size+'명 · ',
               el('span',summary+'건'),' · ',el('span',(view==='excluded'?'제외 시수 ':'합계 ')+hoursDuration(minutes)));
-            var all=plannedCount(state.plan);
-            find('SelectionNote').textContent=all?'미리보기에서 ‘'+all+'건 전송’을 눌러야 저장됩니다.':'전송할 수업을 선택해 주세요.';
+            var all=plannedCount(state.plan),removed=changeCounts().delete;
+            find('SelectionNote').textContent=removed?'저장 '+all+'건 · 삭제 '+removed+'건을 미리보기에서 확인해 주세요.':
+              all?'미리보기에서 ‘'+all+'건 전송’을 눌러야 저장됩니다.':'전송할 수업을 선택해 주세요.';
           }
           var fragment=document.createDocumentFragment();
           byTeacher.forEach(function(group,teacher){
@@ -16318,7 +16451,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               check.checked=selected(row);
               tr.classList.toggle('is-excluded',!check.checked);
               label.append(check);cell.append(label);
-              var badge=row.includeKey?el('small',check.checked?'직접 포함':'확인 필요'):null;
+              var badge=row.includeKey||row.changeKey?el('small',rowBadge(row,check.checked)):null;
               if(badge)student.append(badge);
               controls.set(row,{tr,check,badge});
               check.onchange=function(){selectLessons([row],check.checked);};
@@ -16330,14 +16463,22 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           updateTotals();
           if(!total){
             var empty=view==='included'?'전송에 포함된 수업이 없습니다.':'전송에서 제외한 수업이 없습니다.';
-            fragment.append(el('p',matches.length?(filter?'검색 결과 중 ':'')+empty:'일치하는 강사나 학생이 없습니다.'));
+            if(!searched.length)empty='일치하는 강사나 학생이 없습니다.';
+            else if(statusFilter)empty='현재 조건에 맞는 '+statusFilter+' 수업이 없습니다.';
+            else if(filter)empty='검색 결과 중 '+empty;
+            fragment.append(el('p',empty));
           }
           groups.replaceChildren(fragment);groups.scrollTop=0;
+        }
+        function availableDetail(row){
+          if(!row.changeKey)return !row.includeKey || state.included.has(row.includeKey);
+          var control=state.changes.get(row.changeKey);
+          return !!control && control.choice.value!=='delete' && (!control.item.confirmation || selected(row));
         }
         function showDetails() {
           if(!valid() || state.busy || !state.plan || state.closeDetails)return;
           // Keep unchecked regular lessons available for re-selection, even at zero.
-          var rows=state.plan.details.filter(row=>!row.includeKey || state.included.has(row.includeKey));
+          var rows=state.plan.details.filter(availableDetail);
           if(!rows.length)return;
           rows.sort((a,b)=>a.teacher.localeCompare(b.teacher,'ko') || a.start.localeCompare(b.start) ||
             a.end.localeCompare(b.end) || a.name.localeCompare(b.name,'ko'));
@@ -16358,6 +16499,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             renderLessonGroups(rows);
           }
           filter.oninput=refreshList;
+          find('Attendance').onchange=refreshList;
           views.onclick=function(event){
             var button=event.target.closest('button');
             if(!button || button.getAttribute('aria-pressed')==='true')return;
@@ -16368,6 +16510,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             state.closeDetails=null;
             var selectAll=find('SelectAll');
             selectAll.onchange=filter.oninput=views.onclick=find('Back').onclick=null;
+            find('Attendance').onchange=null;
+            find('Attendance').replaceChildren();
             for(var button of views.children){
               button.setAttribute('aria-pressed',String(button.dataset.view==='all'));
               button.querySelector('span').textContent='0건';
@@ -16393,7 +16537,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         }
         function summary(label,value,warning,drillDown) {
           var cell=el('div'),target=cell;
-          if(drillDown && (value>0 || state.excluded.size)) {
+          if(drillDown && state.plan.details.some(availableDetail)) {
             cell.className='hours-ready';
             target=el('button');target.id='hoursReady';target.type='button';
             target.title='강사별 수업 내역 보기';
@@ -16406,16 +16550,29 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           counts.append(cell);
         }
         function updateCounts(result,sent) {
-          var added=state.included.size,held=result.review.length-added;
+          var changes=changeCounts(),added=state.included.size,held=result.review.length-added+changes.pending;
           counts.replaceChildren();
-          summary(sent?'저장 완료':'저장 예정',sent?result.saved:plannedCount(result),false,!sent && state.plan===result);
-          summary('중복 제외',result.duplicate);
+          summary(sent?(result.deleted?'반영 완료':'저장 완료'):'저장 예정',sent?result.saved+(result.deleted||0):plannedCount(result),false,!sent && state.plan===result);
+          summary('중복 제외',result.duplicate-changes.deletedSame);
           summary('확인 필요',held,held>0);
           counts.hidden=false;
         }
         function updatePreview(result) {
           var added=state.included.size,excluded=state.excluded.size,total=plannedCount(result);
           updateCounts(result,false);
+          if(state.changes.size){
+            var changes=changeCounts(),del=changes.delete,stats=find('ChangeStats');
+            stats.hidden=false;stats.dataset.delete=String(del>0);
+            stats.textContent='신규 '+(total-changes.edit-changes.add)+'건 · 변경 '+changes.edit+'건 · '+
+              (changes.add?'별도 추가 '+changes.add+'건 · ':'')+'유지 '+changes.keep+'건 · 삭제 '+del+'건';
+            cancel.textContent=total||del?'취소':'닫기';
+            message(del?'아래에서 삭제할 기존 수업을 확인해 주세요.':!result.total?'이번 시간표에서 수업을 찾지 못했습니다. 날짜와 시간표 버전을 확인해 주세요.':
+              total?'선택한 수업만 인트라넷 출결에 반영합니다.':'반영할 변경이 없습니다. 아래에서 적용 유형을 선택할 수 있습니다.');
+            if(del)action((total?'저장 '+total+'건 · ':'')+'삭제 '+del+'건 확인',true);
+            else if(total)action(total+'건 전송',true);
+            else action(result.review.length?'다시 확인':'',false);
+            return;
+          }
           cancel.textContent=total?'취소':'닫기';
           if(excluded && !total) {
             message('전송할 수업을 모두 해제했습니다. ‘저장 예정 0건’을 눌러 다시 선택할 수 있습니다.');
@@ -16445,6 +16602,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             updateCounts(result,true);
             cancel.textContent='닫기';
             var details=['인트라넷 출결에 '+result.saved+'건을 저장했습니다.'];
+            if(result.edited || result.deleted)details[0]='신규 '+(result.saved-result.edited)+'건 · 변경 '+result.edited+'건 · 삭제 '+result.deleted+'건을 반영했습니다.';
             if(result.excluded)details.push('직접 제외한 일반 수업 '+result.excluded+'건은 전송하지 않았습니다.');
             if(result.uncertain)details.push(result.uncertain+'건은 응답을 받지 못했습니다. 저장 여부를 다시 확인해 주세요.');
             if(result.remaining)details.push(result.remaining+'건은 아직 전송하지 않았습니다.');
@@ -16452,7 +16610,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             if(result.review.length)details.push('아래 수업은 전송에서 제외했습니다. 남은 수업을 검토하려면 ‘다시 확인’을 눌러 주세요.');
             message(details.join('\n'),result.stop?'warning':'success');
             action(result.stop||result.review.length?'다시 확인':'',false);
-          } else updatePreview(result);
+          } else {renderComparison(result);updatePreview(result);}
           review.replaceChildren();exceptions.hidden=!result.review.length;
           var optionGroups=new Map();
           result.review.forEach(function(row,index){
@@ -16496,6 +16654,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 else delete state.choices[row.key];
                 optionGroups.get(row.key).forEach(function(other){other.value=select.value;});
                 state.plan=null;
+                state.clearComparison();
                 state.included.clear();
                 review.querySelectorAll('.hours-include input').forEach(function(box){
                   box.checked=false;box.disabled=true;
@@ -16520,9 +16679,17 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           if(send){
             input.proof=state.plan.proof;input.expires=state.plan.expires;
             input.readyKeys=state.plan.details.filter(row=>row.readyKey && selected(row)).map(row=>row.readyKey);
-            if(!input.readyKeys.length && !state.included.size)return;
+            input.changes={};
+            var deletions=[];
+            for(var {item,choice} of state.changes.values()){
+              if(choice.value!=='keep')input.changes[item.key]=choice.value;
+              if(choice.value==='delete')deletions.push(item.name+' · '+item.before);
+            }
+            if(!input.readyKeys.length && !state.included.size && !Object.keys(input.changes).length)return;
+            if(deletions.length && !window.confirm(state.sheet+' 인트라넷 기존 수업 '+deletions.length+'건을 삭제합니다.\n'+
+              deletions.join('\n')+'\n\n삭제 대상은 새로 저장하지 않습니다. 나머지 선택한 수업 '+plannedCount(state.plan)+'건과 함께 반영할까요?'))return;
             if(state.included.size)input.include=Array.from(state.included);
-          } else input.withDetails='selectable';
+          } else input.withDetails='reconcile';
           state.busy=true;state.sending=send;
           var controller=state.controller=new AbortController(),timer;
           var posted=false;
@@ -16531,6 +16698,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           dialog.querySelector('.hours-body').scrollTop=0;
           message(send?'최신 시간표를 대조하고 인트라넷에 저장하고 있습니다.':'최신 시간표와 인트라넷 수업을 대조하고 있습니다.','loading');
           state.plan=null;
+          state.clearComparison();
           state.reviewChecks.clear();
           async function request() {
             var auth=await getLiveFirebaseAuth(),user=auth.currentUser;

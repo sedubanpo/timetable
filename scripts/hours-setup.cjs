@@ -13,7 +13,7 @@ function fixture(){
     instant:Date.parse(date+'T03:00:00Z'),who:staff,
     students:[student('가상학생','s1'),student('연습학생','s2'),student('신규학생','s3')],
     actor:{uid:'test',scope:{enabled:true,sendHours:true,campusId:'banpo'}},
-    sheets:[sheet,'12/12(토)_원본'],stored:[],requests:[],writes:[],locks:new Map(),cells:{}
+    sheets:[sheet,'12/12(토)_원본'],stored:[],requests:[],writes:[],changes:[],locks:new Map(),cells:{}
   };
   const now=()=>f.instant;
   const db={
@@ -44,6 +44,19 @@ function fixture(){
     assert.equal(options.redirect,'error');
     if(url===endpoint+'/bootstrap')return result({actor:f.actor,students:f.students});
     if(url.startsWith(endpoint+'/daily?month='))return result({lessons:f.stored.filter(l=>l.date.startsWith(url.split('=').pop()))});
+    if(url===endpoint+'/daily-change'){
+      const body=JSON.parse(options.body),{action,lesson,reason}=body;
+      f.changes.push(body);
+      const old=f.stored.find(l=>l.studentId===lesson.studentId && l.id===lesson.id && l.date===lesson.date);
+      if(f.rejected || !old || old.deletedAt || !reason || (old.draftRevision||0)!==lesson.draftRevision)
+        return result({error:'conflict'},f.rejected||409);
+      assert(['edit','delete'].includes(action));
+      if(action==='delete')Object.assign(old,{deletedAt:new Date(now()).toISOString(),deletionReason:reason});
+      else Object.assign(old,lesson,{reason,reviewed:false,teacherReviewed:false});
+      old.draftRevision=lesson.draftRevision+1;
+      if(f.lost)throw Error('response interrupted');
+      return result({ok:true,lesson:old,draftRevision:old.draftRevision});
+    }
     assert.equal(url,endpoint+'/daily-save');
     const {lessons}=JSON.parse(options.body);
     f.writes.push(lessons);

@@ -199,7 +199,7 @@ try{
    assert.equal(body.sheet,sheet);
    assert(!JSON.stringify(body).includes('학생'));
    if(body.action==='preview'){
-     assert.equal(body.withDetails,'selectable');
+     assert.equal(body.withDetails,'reconcile');
      assert(!Object.hasOwn(body,'readyKeys'));
    } else {
      assert(!Object.hasOwn(body,'withDetails'));
@@ -239,6 +239,7 @@ try{
  const toggleState=box=>box.evaluate(e=>e.indeterminate?'mixed':e.checked);
  const detailData=row=>row.locator('td:not(:first-child)').allTextContents();
  const findLesson=transfer.getByRole('searchbox',{name:'저장 예정 강사 또는 학생 검색'});
+ const attendance=transfer.getByRole('combobox',{name:'출결 상태 필터'});
  const backToPlan=transfer.getByRole('button',{name:'미리보기로 돌아가기'});
  await page.setViewportSize({width:1440,height:880});
  await page.screenshot({path:out+'/hours-toolbar.png',clip:{x:0,y:0,width:1440,height:310}});
@@ -274,6 +275,25 @@ try{
  assert.deepEqual(await firstTeacher.locator('thead tr:last-child th').allTextContents(),['전송','학생명','수업 시간','출결 상태','시수']);
  assert.deepEqual(await detailData(detailRows.first()),['가상학생','10:00–12:00','출석','2시간']);
  assert.deepEqual(await detailData(detailRows.last()),['테스트학생','18:00–19:00','당일취소','0분']);
+ assert.deepEqual(await attendance.locator('option').allTextContents(),['전체 출결 3건','출석 2건','당일취소 1건']);
+ await attendance.selectOption({value:'당일취소'});
+ assert.equal(await detailRows.count(),1);
+ assert.equal(await detailRows.locator('td').nth(3).innerText(),'당일취소');
+ assert.deepEqual(await viewCounts(),['1건','1건','0건']);
+ await filteredBulk.uncheck();
+ await includedView.click();
+ assert.equal(await attendance.inputValue(),'당일취소');
+ assert.equal(await detailRows.count(),0);
+ assert(await filteredBulk.isDisabled());
+ assert(await transfer.getByText('현재 조건에 맞는 당일취소 수업이 없습니다.').isVisible());
+ assert.match(await transfer.locator('#hoursSelectionNote').innerText(),/‘2건 전송’/);
+ await excludedView.click();await findLesson.fill('테스트');
+ assert.deepEqual(await checkStates(),[false]);
+ await searchBulk.click();
+ assert.equal(await detailRows.count(),0);
+ await findLesson.fill('');await viewAll.click();
+ await attendance.selectOption({value:''});
+ assert.deepEqual(await checkStates(),[true,true,true]);
  // Viewing a subset never opts in an unresolved lesson or changes the preview.
  assert.equal(await viewAll.getAttribute('aria-pressed'),'true');
  assert.deepEqual(await viewCounts(),['3건','3건','0건']);
@@ -433,6 +453,12 @@ try{
    const backHit=await backToPlan.boundingBox();
    assert(backHit && backHit.y>=0 && backHit.y+backHit.height<=(width>640?880:720));
    await page.screenshot({path:out+'/hours-details-'+width+'.png'});
+   await attendance.selectOption({value:'출석'});
+   assert.equal(await detailRows.count(),3);
+   assert(await transfer.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+   assert(await attendance.evaluate(e=>e.offsetHeight>=40 && e.scrollWidth<=e.clientWidth+1));
+   await page.screenshot({path:out+'/hours-attendance-'+width+'.png'});
+   await attendance.selectOption({value:''});
    await bulkA.uncheck();
    assert.deepEqual(await checkStates(),[false,false,true,true]);
    assert.equal(await toggleState(bulk),'mixed');
@@ -509,7 +535,7 @@ try{
  assert.equal(f.writes.length,0);
  assert.equal(await transfer.locator('li').count(),2);
  assert.equal(await memo.count(),0);
- assert.equal(await transfer.locator('select').count(),1);
+ assert.equal(await transfer.locator('#hoursReview select').count(),1);
  assert.equal(await optIn.count(),0);
  assert.equal(await page.locator('button[onclick="exportScheduleToExcel()"]').count(),0);
  await page.screenshot({path:out+'/hours-preview.png'});
@@ -521,7 +547,7 @@ try{
  await sendHours.click();
  await transfer.getByText(/바뀌었거나/).waitFor();
  assert.equal(f.writes.length,0);
- await sendHours.click();await transfer.locator('select').waitFor();
+ await sendHours.click();await transfer.locator('#hoursReview select').waitFor();
  for(const width of [320,375,390]){
    await page.setViewportSize({width,height:720});
    assert(await transfer.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
@@ -529,7 +555,7 @@ try{
    assert(box && box.x>=0 && box.x+box.width<=width && box.y+box.height<=720);
  }
  await page.screenshot({path:out+'/hours-mobile.png'});
- await transfer.locator('select').selectOption({index:1});
+ await transfer.locator('#hoursReview select').selectOption({index:1});
  assert.equal(await sendHours.innerText(),'학생 연결 확인');
  assert.equal(await readyHours.count(),0);
  await sendHours.click();await sendHours.waitFor();
@@ -577,7 +603,7 @@ try{
  await evening.check();
  assert.equal(await evening.isChecked(),true);
  assert.equal(f.writes.length,1);
- await transfer.locator('select').selectOption({index:1});
+ await transfer.locator('#hoursReview select').selectOption({index:1});
  assert.equal(await evening.isChecked(),false);
  assert(await evening.isDisabled());
  assert.equal(await sendHours.innerText(),'학생 연결 확인');
@@ -607,7 +633,7 @@ try{
  assert(await morning.isChecked());
  await morning.uncheck();
  await backToPlan.click();
- await transfer.locator('select').selectOption({index:1});
+ await transfer.locator('#hoursReview select').selectOption({index:1});
  await sendHours.click();await optIn.waitFor();
  assert.equal(await sendHours.innerText(),'2건 전송');
  assert.equal(await optIn.isChecked(),false);
@@ -653,6 +679,71 @@ try{
  assert.deepEqual(f.stored.map(l=>l.studentId+' '+l.start).sort(),['s2 10:00','s3 15:00']);
  await dismissHours.click();
  console.log('PASS teacher selection through isolated handler with mixed regular and reviewed lessons');
+
+ // Compare synthetic, previously imported lessons. The change and save routes are in memory only.
+ f.stored=[];
+ f.cells={10:[['개별 수학 가상강사T','가상학생 예시고1 정규','신규학생 예시고1 정규','연습학생 예시고1 정규']]};
+ const original=await f.call({withDetails:'reconcile'});
+ await f.send(original,{changes:{},readyKeys:original.details.map(r=>r.readyKey)});
+ f.cells={10:[['개별 수학 가상강사T','신규학생 예시고1 정규']],15:[[],['개별 수학 연습강사T','가상학생 예시고1 결석예고']]};
+ const compare=transfer.locator('#hoursCompare');
+ const choiceFor=name=>compare.getByRole('combobox',{name:new RegExp('^'+name)});
+ const changed=choiceFor('가상학생'),removed=choiceFor('연습학생');
+ // Refreshing a student mapping must not silently re-enable a held change or a deletion.
+ f.cells[10][0][1]='신규학생 다른고1 정규';
+ await quickHours.click();await changed.waitFor();
+ await changed.selectOption('keep');await removed.selectOption('delete');
+ await transfer.locator('#hoursReview select').selectOption({index:1});
+ assert.equal(await sendHours.innerText(),'학생 연결 확인');
+ await sendHours.click();await changed.waitFor();
+ assert.equal(await changed.inputValue(),'keep');assert.equal(await removed.inputValue(),'keep');
+ assert.equal(f.changes.length,0);
+ await dismissHours.click();
+ f.cells[10][0][1]='신규학생 예시고1 정규';
+ await quickHours.click();await changed.waitFor();
+ assert.equal(await changed.inputValue(),'edit');
+ assert.equal(await removed.inputValue(),'keep');
+ assert.deepEqual(await counts(),['1건','1건','0건']);
+ assert.equal(await sendHours.innerText(),'1건 전송');
+ for(const width of [1440,390,320]){
+   await page.setViewportSize({width,height:width===1440?880:740});
+   assert(await transfer.evaluate(e=>[e,e.querySelector('#hoursCompare')].every(t=>t.scrollWidth<=t.clientWidth+1)));
+   await page.screenshot({path:out+'/hours-reconcile-'+width+'.png'});
+ }
+ await changed.selectOption({value:'keep'});assert.equal(await sendHours.isVisible(),false);
+ await changed.selectOption({value:'add'});
+ await readyHours.click();assert.equal(await attendance.inputValue(),'');
+ assert.equal(await detailRows.locator('small').innerText(),'별도 추가');
+ await detailChecks.uncheck();await backToPlan.click();
+ assert.equal(await changed.inputValue(),'keep');
+ await readyHours.click();await detailChecks.check();await backToPlan.click();
+ assert.equal(await changed.inputValue(),'add');
+ await changed.selectOption({value:'edit'});
+ await removed.selectOption({value:'delete'});
+ assert.equal(await sendHours.innerText(),'저장 1건 · 삭제 1건 확인');
+ await readyHours.click();
+ assert.equal(await detailRows.count(),1);
+ assert.match(await transfer.locator('#hoursSelectionNote').innerText(),/저장 1건 · 삭제 1건/);
+ await backToPlan.click();
+ const beforeCancel=calls.length;
+ page.once('dialog',async d=>{assert.match(d.message(),/기존 수업 1건.*\n연습학생/);await d.dismiss();});
+ await sendHours.click();
+ assert.equal(calls.length,beforeCancel);assert.equal(f.changes.length,0);
+ await removed.selectOption({value:'keep'});
+ await sendHours.click();
+ await transfer.getByText(/신규 0건 · 변경 1건 · 삭제 0건/).waitFor();
+ assert.equal(f.changes.length,1);assert.equal(f.changes[0].action,'edit');
+ assert.equal(f.stored.length,3);assert.equal(f.stored.filter(r=>r.deletedAt).length,0);
+ await dismissHours.click();
+ await quickHours.click();await removed.waitFor();
+ assert.equal(await removed.inputValue(),'keep');assert.equal(await sendHours.isVisible(),false);
+ await removed.selectOption({value:'delete'});
+ page.once('dialog',d=>d.accept());
+ await sendHours.click();await transfer.getByText(/신규 0건 · 변경 0건 · 삭제 1건/).waitFor();
+ assert.deepEqual(await counts(),['1건','2건','0건']);
+ assert.equal(f.changes.length,2);assert.equal(f.stored.filter(r=>r.deletedAt).length,1);
+ await dismissHours.click();
+ console.log('PASS attendance and transfer filters, scoping, comparison defaults and explicit changes in the isolated fixture');
 
  // A full day scrolls inside the detail pane. No extra request is needed to browse it.
  const roster=['한가람','나예시','다누리','강하늘','가온별','송으뜸','신가람','은다온','오가람','유하늘'];

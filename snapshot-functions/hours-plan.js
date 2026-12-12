@@ -3,6 +3,7 @@ const crypto=require('node:crypto');
 const core=require('./core');
 const {studentNameKey,directorySchoolKey,isBackupSheet}=require('./alimtalk-contract');
 const {buildScheduleHoursRows}=require('./hours-grid');
+const {reconciliation,planActions,sameCourse}=require('./hours-reconcile');
 const {
   readTimesheetRows,resolveStoredOrigins,referenceMonth,reimportTarget,importChanged,
   fingerprint,timeSpan,dailyLesson,isNonStudent,attendanceLabels
@@ -24,7 +25,7 @@ function conflict(a,b) {
   return a.studentId===b.studentId && a.date===b.date && overlaps(a,b) &&
     ((!absent(a)&&!absent(b)) || (a.teacher===b.teacher && a.className===b.className));
 }
-function sourceRows(snapshot,teacher,now) {
+function sourceRows(snapshot,teacher,now,compare=false) {
   const {sheet,date}=snapshot;
   if(!snapshot.sourceSheets?.includes(sheet))fail('SOURCE_INCOMPLETE');
   if(isBackupSheet(sheet) && snapshot.sourceSheets.some(name=>{
@@ -33,7 +34,8 @@ function sourceRows(snapshot,teacher,now) {
   }))fail('ORIGINAL_HIDDEN');
   const source=core.project(snapshot,{full:true},teacher,false,now);
   const records=buildScheduleHoursRows(source.data,sheet,true).filter(r=>!isNonStudent(r['이름']));
-  if(!records.length)fail('NO_LESSONS');
+  if(!records.length && (!compare || teacher))fail('NO_LESSONS');
+  if(!records.length)return {sheet,date,teacher,records,rows:[],dayRows:[],months:[date.slice(0,7)]};
   if(records.length>2000)fail('TOO_MANY_ROWS');
   // The existing /daily-save overlap and session guards identify imports by source suffix.
   // This is an origin label only. Neither transport nor storage uses an Excel file.
@@ -48,7 +50,8 @@ function sourceRows(snapshot,teacher,now) {
   }
   const months=[...new Set([date.slice(0,7),...parsed.rows.map(referenceMonth).filter(Boolean)])];
   if(months.length>6)fail('SOURCE_INCOMPLETE');
-  return {sheet,date,teacher,records,rows:parsed.rows,months};
+  const dayRows=compare && teacher?sourceRows(snapshot,'',now).rows:parsed.rows;
+  return {sheet,date,teacher,records,rows:parsed.rows,months,dayRows};
 }
 
 function connection(row,students,choice,opaque) {
@@ -79,7 +82,7 @@ function validateLesson(row) {
     l.warnings.some(w=>/보강 유형|비고 시간과|원본 시수 불일치/.test(w)))return '출결 유형과 원수업을 확인해 주세요.';
   return '';
 }
-function buildPlan(source,students,stored,choices,opaque,expires) {
+function buildPlan(source,students,stored,choices,opaque,expires,compare=false) {
   const {date,rows}=source;
   const byName=new Map();
   for(const s of students) {
@@ -88,7 +91,7 @@ function buildPlan(source,students,stored,choices,opaque,expires) {
     byName.get(name).push(s);
   }
   const connections=new Map(), ids=Object.create(null);
-  for(const row of rows) {
+  for(const row of (compare && source.teacher?rows.concat(source.dayRows):rows)) {
     if(connections.has(row.candidate))continue;
     const key=opaque([row.candidate]);
     const entry=connection(row,byName.get(studentNameKey(row.name))||[],choices[key],opaque);
@@ -126,6 +129,7 @@ function buildPlan(source,students,stored,choices,opaque,expires) {
   const incoming=batch.map(b=>b.lesson);
   // If the same lesson occurs twice, its unmarked copy cannot bypass confirmation.
   const seen=new Set();
+  const reconciler=compare?reconciliation({source,day,students,ids,batch,opaque,conflict,review}):null;
   batch.sort((a,b)=>Number(!!b.confirmation)-Number(!!a.confirmation));
   for(const {item,lesson:l,confirmation} of batch) {
     const other=incoming.find(b=>b!==l && conflict(l,b) && (!sameAssignment(l,b)||importChanged(l,b)));
@@ -133,50 +137,67 @@ function buildPlan(source,students,stored,choices,opaque,expires) {
       review.push({...item,reason:'시간표 안에서 수업이 겹칩니다.',existing:label(other)});continue;
     }
     if(seen.has(l.id)) { duplicate++;continue; }
-    const prior=day.filter(b=>b.studentId===l.studentId);
-    const target=reimportTarget(l,prior,incoming);
-    const deleted=prior.find(b=>b.deletedAt && (b.id===l.id || conflict(l,b)));
-    const collision=prior.find(b=>b!==target && (b.id===l.id || conflict(l,b)));
-    if(target==='ambiguous'||deleted||collision||target) {
-      if(target && target!=='ambiguous' && !deleted && !collision && !importChanged(target,l)){
-        duplicate++;continue;
+    if(reconciler){
+      seen.add(l.id);
+      const match=reconciler.match({item,lesson:l,confirmation});
+      if(match==='same')duplicate++;
+      if(match!=='new')continue;
+    } else {
+      const prior=day.filter(b=>b.studentId===l.studentId);
+      const target=reimportTarget(l,prior,incoming);
+      const deleted=prior.find(b=>b.deletedAt && (b.id===l.id || conflict(l,b)));
+      const collision=prior.find(b=>b!==target && (b.id===l.id || conflict(l,b)));
+      if(target==='ambiguous'||deleted||collision||target) {
+        if(target && target!=='ambiguous' && !deleted && !collision && !importChanged(target,l)){
+          duplicate++;continue;
+        }
+        const old=deleted||collision||(target!=='ambiguous'&&target);
+        review.push({...item,reason:deleted?'삭제 이력이 있어 복원하지 않았습니다.':
+          '기존 수업과 시간 또는 내용이 다릅니다.',...(old?{existing:label(old)}:{})});
+        continue;
       }
-      const old=deleted||collision||(target!=='ambiguous'&&target);
-      review.push({...item,reason:deleted?'삭제 이력이 있어 복원하지 않았습니다.':
-        '기존 수업과 시간 또는 내용이 다릅니다.',...(old?{existing:label(old)}:{})});
-      continue;
+      // Older clients cannot explicitly distinguish an extra slot from a moved lesson.
+      if(prior.some(b=>!b.deletedAt && sameCourse(l,b)) && incoming.filter(b=>sameCourse(l,b)).length===1){
+        review.push({...item,reason:'기존 수업이 있습니다. 최신 시간표에서 변경 여부를 선택해 주세요.'});continue;
+      }
+      seen.add(l.id);
     }
-    seen.add(l.id);
     if(confirmation) {
       const includeKey=opaque(['include',expires,l,item,confirmation]);
       review.push({...item,reason:confirmation,includeKey});
       selectable.push({item,lesson:l,includeKey});
     } else ready.push({item,lesson:l});
   }
-  return {ready,review,selectable,duplicate,total:resolved.length};
+  const changes=reconciler?.finish();
+  if(changes && !resolved.length && !changes.length)fail('NO_LESSONS');
+  if(changes?.length>2000)fail('TOO_MANY_ROWS');
+  return {ready,review,selectable,duplicate,total:resolved.length,...(changes?{changes}:{})};
 }
 
 // Display the same per-student duration and status as the intranet daily workspace.
 // Do not serialize internal IDs, notes or billing fields for the drill-down.
 function previewLessons(plan) {
-  return plan.ready.concat(plan.selectable).map(({item,lesson,includeKey,readyKey})=>({
+  const edits=(plan.changes||[]).filter(r=>r.display.kind==='changed').map(r=>({...r,changeKey:r.display.key}));
+  return plan.ready.concat(plan.selectable,edits).map(({item,lesson,includeKey,readyKey,changeKey})=>({
     teacher:lesson.teacher,name:item.name,start:lesson.start,end:lesson.end,
     status:attendanceLabels[lesson.kind] || lesson.status,
     minutes:absent(lesson)?0:lesson.sourceMinutes,
     ...(readyKey?{readyKey}:{}),
+    ...(changeKey?{changeKey}:{}),
     ...(includeKey?{includeKey}:{})
   }));
 }
 
 // Only server-validated rows can be selected. Older previews have no readyKeys.
-function applySelections(plan,include,readyKeys) {
+function applySelections(plan,include,readyKeys,choices) {
+  const {added,updates,deletions}=planActions(plan,choices,fail);
   const allowed=readyKeys===undefined?null:new Set(readyKeys);
   const ready=allowed?plan.ready.filter(row=>allowed.has(row.readyKey)):plan.ready;
   const keys=new Set(include);
   const selected=plan.selectable.filter(row=>keys.has(row.includeKey));
   if((allowed && ready.length!==readyKeys.length) || selected.length!==include.length ||
-    (!ready.length && !selected.length))fail('PLAN_CHANGED');
+    (!ready.length && !selected.length && !added.length && !updates.length && !deletions.length))fail('PLAN_CHANGED');
   const review=plan.review.filter(row=>!keys.has(row.includeKey));
-  return {...plan,ready:ready.concat(selected),review,excluded:plan.ready.length-ready.length};
+  return {...plan,ready:ready.concat(selected,added),updates,deletions,review,excluded:plan.ready.length-ready.length};
 }
 module.exports={sourceRows,buildPlan,previewLessons,applySelections,hash,fail};
