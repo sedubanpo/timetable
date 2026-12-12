@@ -239,7 +239,6 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
           if (/^(자습|자기주도학습|자율학습)$/.test(subject) || parsed.status === "자습") return;
           if (ambiguousHeader) review = "수업 정보가 한 칸에 여러 개 있습니다.";
           else if (!teacherName || !subjectName) review = "과목이나 강사를 확인해 주세요.";
-          else if (/확인필요/.test(rawText)) review = "시간표에 확인 표시가 있습니다.";
           else if (attendance === "출석" && /(?:^|\s)(결석|취소|프리|결석보강|무료)(?=\s|$)/.test(rawText)) {
             review = "출결과 수업 유형을 확인해 주세요.";
           }
@@ -251,6 +250,8 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
           student: parsed.name,
           school: schoolName,
           review: review,
+          // A manual check must never mask a real attendance or header error.
+          marked: forIntranet && /확인필요/.test(rawText),
           subject: subject,
           teacher: teacherName,
           type: classType,
@@ -297,6 +298,7 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
         current.end = next.hour + 1;
         current.lateMarker = current.lateMarker || next.lateMarker;
         current.review = current.review || next.review;
+        current.marked = current.marked || next.marked;
         if (next.sourceNotes.length && !current.sourceNotes.includes(next.sourceNotes[0])) {
           current.sourceNotes.push(next.sourceNotes[0]);
         }
@@ -340,6 +342,7 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
     };
     if (forIntranet) {
       exportRow.review = entry.review;
+      if (entry.marked) exportRow.marked = true;
       if (entry.sourceNotes.length) exportRow.sourceNotes = entry.sourceNotes;
     }
     if (!forIntranet && currentStudent && currentStudent !== entry.student) {

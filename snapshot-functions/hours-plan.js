@@ -38,7 +38,14 @@ function sourceRows(snapshot,teacher,now) {
   // The existing /daily-save overlap and session guards identify imports by source suffix.
   // This is an origin label only. Neither transport nor storage uses an Excel file.
   const origin='라이브 시간표_'+date+'.xlsx';
-  const parsed=readTimesheetRows(records.length,(i,k)=>k==='수업일'?date:records[i][k],origin,Number(date.slice(0,4)),sheet,i=>records[i].review);
+  // Keep marked segments separate during import. Only this marker can be resolved
+  // by the operator. All actual parser errors must still block the lesson.
+  const marker='TIMETABLE_CONFIRMATION';
+  const parsed=readTimesheetRows(records.length,(i,k)=>k==='수업일'?date:records[i][k],origin,Number(date.slice(0,4)),sheet,
+    i=>records[i].review || (records[i].marked ? marker : ''));
+  for(const row of parsed.rows) {
+    if(row.errors[0]===marker)row.errors.shift();
+  }
   const months=[...new Set([date.slice(0,7),...parsed.rows.map(referenceMonth).filter(Boolean)])];
   if(months.length>6)fail('SOURCE_INCOMPLETE');
   return {sheet,date,teacher,records,rows:parsed.rows,months};
@@ -57,7 +64,7 @@ function connection(row,students,choice,opaque) {
   }));
   const distinct=options.filter(o=>options.filter(p=>p.label===o.label).length===1);
   const chosen=options.findIndex(o=>o.key===choice && distinct.includes(o));
-  if(chosen!==-1)return {student:active[chosen]};
+  if(chosen!==-1)return {student:active[chosen],linked:options[chosen].label};
   const reason=!matches.length?'이름이 일치하는 학생이 없습니다.':
     !active.length?'재원 상태를 확인해 주세요.':
     same.length>1?'이름과 학교가 같은 학생이 여러 명입니다.':'학교와 학년을 확인해 주세요.';
@@ -72,7 +79,7 @@ function validateLesson(row) {
     l.warnings.some(w=>/보강 유형|비고 시간과|원본 시수 불일치/.test(w)))return '출결 유형과 원수업을 확인해 주세요.';
   return '';
 }
-function buildPlan(source,students,stored,choices,opaque) {
+function buildPlan(source,students,stored,choices,opaque,expires) {
   const {date,rows}=source;
   const byName=new Map();
   for(const s of students) {
@@ -89,14 +96,15 @@ function buildPlan(source,students,stored,choices,opaque) {
     if(entry.student)ids[row.candidate]=entry.student.id;
   }
   const resolved=resolveStoredOrigins(rows,ids,stored,students);
-  const review=[], ready=[], batch=[];
+  const review=[], ready=[], selectable=[], batch=[];
   let duplicate=0;
   for(const row of resolved) {
-    const {student,key,reason,options}=connections.get(row.candidate);
+    const {student,key,reason,options,linked}=connections.get(row.candidate);
     const problem=validateLesson(row);
     const item={name:row.name,school:row.school,lesson:label(row.lesson)};
     // Source row numbers include the workbook header. Use exact row links, never a name lookup.
     const indices=row.mergedSourceRows || [row.lesson.sourceRow];
+    const marked=indices.some(n=>source.records[n-2].marked);
     const notes=new Set(indices.flatMap(n=>source.records[n-2].sourceNotes || []));
     if(notes.size)item.sourceNotes=[...notes];
     if(problem || !student) {
@@ -110,17 +118,21 @@ function buildPlan(source,students,stored,choices,opaque) {
     // Stable across new tabs, retry, sheet version, notes, changed duration and teacher filters.
     const id='live-'+hash(['banpo',student.id,date,l.start,l.className,l.teacher]);
     const lesson={...l,id,studentId:student.id,fingerprint:fingerprint(l,student.id)};
-    try{batch.push({item,lesson:dailyLesson(lesson)});}
+    const confirmation=[marked && '시간표에 확인 표시가 있습니다.',linked && '직접 연결한 학생 · '+linked].filter(Boolean).join(' ');
+    try{batch.push({item,lesson:dailyLesson(lesson),confirmation});}
     catch{review.push({...item,reason:'반명·강사·시간 또는 비고를 확인해 주세요.'});}
   }
   const day=stored.filter(l=>l.date===date);
   const incoming=batch.map(b=>b.lesson);
-  for(const {item,lesson:l} of batch) {
+  // If the same lesson occurs twice, its unmarked copy cannot bypass confirmation.
+  const seen=new Set();
+  batch.sort((a,b)=>Number(!!b.confirmation)-Number(!!a.confirmation));
+  for(const {item,lesson:l,confirmation} of batch) {
     const other=incoming.find(b=>b!==l && conflict(l,b) && (!sameAssignment(l,b)||importChanged(l,b)));
     if(other) {
       review.push({...item,reason:'시간표 안에서 수업이 겹칩니다.',existing:label(other)});continue;
     }
-    if(ready.some(r=>r.lesson.id===l.id)) { duplicate++;continue; }
+    if(seen.has(l.id)) { duplicate++;continue; }
     const prior=day.filter(b=>b.studentId===l.studentId);
     const target=reimportTarget(l,prior,incoming);
     const deleted=prior.find(b=>b.deletedAt && (b.id===l.id || conflict(l,b)));
@@ -134,8 +146,22 @@ function buildPlan(source,students,stored,choices,opaque) {
         '기존 수업과 시간 또는 내용이 다릅니다.',...(old?{existing:label(old)}:{})});
       continue;
     }
-    ready.push({item,lesson:l});
+    seen.add(l.id);
+    if(confirmation) {
+      const includeKey=opaque(['include',expires,l,item,confirmation]);
+      review.push({...item,reason:confirmation,includeKey});
+      selectable.push({item,lesson:l,includeKey});
+    } else ready.push({item,lesson:l});
   }
-  return {ready,review,duplicate,total:resolved.length};
+  return {ready,review,selectable,duplicate,total:resolved.length};
 }
-module.exports={sourceRows,buildPlan,hash,fail};
+
+// Only promote server-validated lessons from this exact, rechecked preview.
+function applySelections(plan,include) {
+  const keys=new Set(include);
+  const selected=plan.selectable.filter(row=>keys.has(row.includeKey));
+  if(selected.length!==include.length || (!plan.ready.length && !selected.length))fail('PLAN_CHANGED');
+  const review=plan.review.filter(row=>!keys.has(row.includeKey));
+  return {...plan,ready:plan.ready.concat(selected),review};
+}
+module.exports={sourceRows,buildPlan,applySelections,hash,fail};

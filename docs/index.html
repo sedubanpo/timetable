@@ -2100,6 +2100,16 @@
         color:#1e3558; white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.55;
       }
       .hours-source-notes p + p { padding-top:7px; margin-top:7px; border-top:1px solid var(--hours-line); }
+      .hours-include {
+        display:flex; align-items:center; gap:9px; min-height:44px; padding:0 12px; margin-top:10px;
+        cursor:pointer; font-weight:650; border:1px solid #cfdaea; border-radius:9px;
+      }
+      .hours-include input { margin:0; width:18px; height:18px; accent-color:var(--hours-ink); cursor:inherit; }
+      .hours-include strong { margin-left:auto; font-size:13px; color:var(--hours-muted); }
+      .hours-include:has(:checked) { background:#edf4ff; border-color:#7396ca; }
+      .hours-include:has(:checked) strong { color:#174994; }
+      .hours-include:has(:disabled) { cursor:default; color:var(--hours-muted); background:#f6f8fa; }
+      .hours-dialog li .hours-blocked { font-weight:650; margin-top:8px; }
       .hours-dialog select { margin-top:9px; width:100%; text-overflow:ellipsis; }
       .hours-footer { border-top:1px solid var(--hours-line); justify-content:flex-end; flex-wrap:wrap; padding-block:14px; }
       .hours-footer a { display:inline-flex; align-items:center; border-color:transparent; margin-right:auto; color:#254c8a; padding-inline:0; text-decoration:underline; text-underline-offset:4px; }
@@ -16008,7 +16018,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           itemDiv.innerHTML = "<span class='student-info'><button type='button' class='student-name-button' aria-pressed='false' aria-label='" + escapeHtml(studentName + " 같은 날 수업 강조") + "'>" + escapeHtml(studentName) + "</button>" + schoolText + "</span>" + noteButton + firstLessonButton(studentName,parsed.school,statusLabel,itemDiv.dataset.scheduleSubject,itemDiv.dataset.scheduleTeacher) + allBadges;
         } 
       }
-      // Only the chosen scope and opaque student choices leave this page. The server reads both systems.
+      // Only the scope and opaque student/lesson choices leave this page. The server reads both systems.
       var activeHoursTransfer=null;
       function closeHoursTransfer(force) {
         var state=activeHoursTransfer;
@@ -16049,46 +16059,78 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           if(warning)cell.className='needs-review';
           counts.append(cell);
         }
+        function updateCounts(result,sent) {
+          var added=state.included.size,held=result.review.length-added;
+          counts.replaceChildren();
+          summary(sent?'저장 완료':'저장 예정',sent?result.saved:result.ready+added);
+          summary('중복 제외',result.duplicate);
+          summary('확인 필요',held,held>0);
+          counts.hidden=false;
+        }
+        function updatePreview(result) {
+          var added=state.included.size,total=result.ready+added;
+          updateCounts(result,false);
+          cancel.textContent=total?'취소':'닫기';
+          if(result.review.some(row=>row.includeKey)) {
+            var detail=total?'확인 필요 수업은 선택한 건만 전송합니다.':'아래에서 전송할 수업을 선택해 주세요.';
+            if(added)detail=result.ready?'선택한 '+added+'건을 포함해 총 '+total+'건을 전송합니다.':'선택한 '+added+'건만 전송합니다.';
+            message('인트라넷 출결에만 저장합니다. 강사 포털로는 보내지 않습니다.\n'+detail);
+          } else if(total) {
+            message('전송하면 '+total+'건을 인트라넷 출결에 저장합니다. 강사 포털로는 보내지 않습니다.');
+          } else {
+            message(result.review.length?'지금 전송할 수 있는 수업이 없습니다. 아래 항목을 확인해 주세요.':'모든 수업이 이미 인트라넷에 저장돼 있습니다.',result.review.length?'warning':'success');
+            link.hidden=false;
+          }
+          action(total?total+'건 전송':'다시 확인',total>0);
+        }
         function showResult(result,sent) {
           state.plan=sent?null:result;
-          counts.replaceChildren();
-          summary(sent?'저장 완료':'저장 예정',sent?result.saved:result.ready);
-          summary('중복 제외',result.duplicate);
-          summary('확인 필요',result.review.length,result.review.length>0);
-          counts.hidden=false;
-          cancel.textContent=sent||!result.ready?'닫기':'취소';
+          state.included=new Set();
           link.hidden=!sent && !result.review.length;
           if(sent) {
+            updateCounts(result,true);
+            cancel.textContent='닫기';
             var details=['인트라넷 출결에 '+result.saved+'건을 저장했습니다.'];
             if(result.uncertain)details.push(result.uncertain+'건은 응답을 받지 못했습니다. 저장 여부를 다시 확인해 주세요.');
             if(result.remaining)details.push(result.remaining+'건은 아직 전송하지 않았습니다.');
             if(result.stop==='INTRANET_DENIED')details.push('인트라넷 시수 입력 권한을 확인해 주세요.');
-            if(result.review.length)details.push('아래 수업은 제외했습니다. 필요한 항목을 수정한 후 다시 확인해 주세요.');
+            if(result.review.length)details.push('아래 수업은 전송에서 제외했습니다. 남은 수업을 검토하려면 ‘다시 확인’을 눌러 주세요.');
             message(details.join('\n'),result.stop?'warning':'success');
             action(result.stop||result.review.length?'다시 확인':'',false);
-          } else if(result.ready) {
-            message('전송하면 '+result.ready+'건을 인트라넷 출결에 저장합니다. 강사 포털로는 보내지 않습니다.'+
-              (result.review.length?'\n아래 수업은 제외하고 전송할 수 있습니다.':''));
-            action(result.ready+'건 전송',true);
-          } else {
-            message(result.review.length?'바로 저장할 수업이 없습니다. 아래 항목을 확인해 주세요.':'모든 수업이 이미 인트라넷에 저장돼 있습니다.',result.review.length?'warning':'success');
-            link.hidden=false;action('다시 확인',false);
-          }
+          } else updatePreview(result);
           review.replaceChildren();exceptions.hidden=!result.review.length;
           var optionGroups=new Map();
-          result.review.forEach(function(row){
-            var li=document.createElement('li');
+          result.review.forEach(function(row,index){
+            var li=document.createElement('li'),notes=null;
             li.append(el('strong',[row.name,row.school].filter(Boolean).join(' · ')),el('p',row.lesson));
             if(row.existing)li.append(el('p','비교 수업　'+row.existing));
             var why=el('p',row.reason);why.className='hours-reason';li.append(why);
+            why.id='hoursReason'+index;
             if(Array.isArray(row.sourceNotes) && row.sourceNotes.length){
-              var notes=document.createElement('div');
+              notes=document.createElement('div');
               notes.className='hours-source-notes';
+              notes.id='hoursNotes'+index;
               notes.append(el('strong','원본 시간표 메모'));
               row.sourceNotes.forEach(function(note){ notes.append(el('p',note)); });
               li.append(notes);
             }
-            if(row.key && row.options?.length){
+            if(!sent && row.includeKey){
+              var label=document.createElement('label'),check=document.createElement('input');
+              var outcome=el('strong','전송 제외');
+              label.className='hours-include';
+              check.type='checkbox';check.autocomplete='off';check.checked=false;
+              check.setAttribute('aria-label',[row.name,row.school,row.lesson,'이번 전송에 포함'].filter(Boolean).join(' '));
+              check.setAttribute('aria-describedby',why.id+(notes?' '+notes.id:''));
+              check.onchange=function(){
+                if(state.plan!==result || state.busy)return;
+                if(check.checked)state.included.add(row.includeKey);
+                else state.included.delete(row.includeKey);
+                outcome.textContent=check.checked?'전송 예정':'전송 제외';
+                updatePreview(result);
+              };
+              label.append(check,el('span','이번 전송에 포함'),outcome);
+              li.append(label);
+            } else if(!sent && row.key && row.options?.length){
               var select=document.createElement('select');
               select.setAttribute('aria-label',row.name+' '+row.school+' 인트라넷 학생 연결');
               select.add(new Option('학생 선택 · 미선택 시 제외',''));
@@ -16100,10 +16142,19 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 else delete state.choices[row.key];
                 optionGroups.get(row.key).forEach(function(other){other.value=select.value;});
                 state.plan=null;
-                message('선택한 학생의 기존 수업과 중복 여부를 다시 확인해 주세요.');
+                state.included.clear();
+                review.querySelectorAll('.hours-include input').forEach(function(box){
+                  box.checked=false;box.disabled=true;
+                  box.parentElement.querySelector('strong').textContent='전송 제외';
+                });
+                updateCounts(result,false);
+                message('학생 연결과 중복 여부를 확인한 뒤 전송할 수업을 다시 선택해 주세요.');
                 action('학생 연결 확인',false);
               };
               li.append(select);
+            } else if(!sent) {
+              var blocked=el('p','전송 제외 · 위 사유를 해결한 뒤 다시 확인해 주세요.');
+              blocked.className='hours-blocked';li.append(blocked);
             }
             review.append(li);
           });
@@ -16119,7 +16170,10 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           dialog.querySelector('.hours-body').scrollTop=0;
           message(send?'최신 시간표를 대조하고 인트라넷에 저장하고 있습니다.':'최신 시간표와 인트라넷 수업을 대조하고 있습니다.','loading');
           var input={action:send?'send':'preview',sheet:state.sheet,teacher:state.teacher,choices:state.choices};
-          if(send){input.proof=state.plan.proof;input.expires=state.plan.expires;}
+          if(send){
+            input.proof=state.plan.proof;input.expires=state.plan.expires;
+            if(state.included.size)input.include=Array.from(state.included);
+          }
           state.plan=null;
           async function request() {
             var auth=await getLiveFirebaseAuth(),user=auth.currentUser;
@@ -16286,7 +16340,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 if (/^(자습|자기주도학습|자율학습)$/.test(subject) || parsed.status === "자습") return;
                 if (ambiguousHeader) review = "수업 정보가 한 칸에 여러 개 있습니다.";
                 else if (!teacherName || !subjectName) review = "과목이나 강사를 확인해 주세요.";
-                else if (/확인필요/.test(rawText)) review = "시간표에 확인 표시가 있습니다.";
                 else if (attendance === "출석" && /(?:^|\s)(결석|취소|프리|결석보강|무료)(?=\s|$)/.test(rawText)) {
                   review = "출결과 수업 유형을 확인해 주세요.";
                 }
@@ -16298,6 +16351,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 student: parsed.name,
                 school: schoolName,
                 review: review,
+                // A manual check must never mask a real attendance or header error.
+                marked: forIntranet && /확인필요/.test(rawText),
                 subject: subject,
                 teacher: teacherName,
                 type: classType,
@@ -16344,6 +16399,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               current.end = next.hour + 1;
               current.lateMarker = current.lateMarker || next.lateMarker;
               current.review = current.review || next.review;
+              current.marked = current.marked || next.marked;
               if (next.sourceNotes.length && !current.sourceNotes.includes(next.sourceNotes[0])) {
                 current.sourceNotes.push(next.sourceNotes[0]);
               }
@@ -16387,6 +16443,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           };
           if (forIntranet) {
             exportRow.review = entry.review;
+            if (entry.marked) exportRow.marked = true;
             if (entry.sourceNotes.length) exportRow.sourceNotes = entry.sourceNotes;
           }
           if (!forIntranet && currentStudent && currentStudent !== entry.student) {
