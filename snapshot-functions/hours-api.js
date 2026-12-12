@@ -1,0 +1,156 @@
+'use strict';
+const crypto=require('node:crypto');
+const core=require('./core');
+const {createSourceReader}=require('./alimtalk-source');
+const {buildPlan,sourceRows,hash,fail}=require('./hours-plan');
+const ORIGIN='https://sedubanpo.github.io';
+const INTRANET='https://sedu-intranet-prod.web.app/api/v1';
+const opaquePattern=/^[\w-]{43}$/;
+const errors={
+  BAD_REQUEST:400, INVALID_SHEET:400, UNAUTHORIZED:401, FORBIDDEN:403, INTRANET_DENIED:403,
+  ORIGINAL_HIDDEN:409, PLAN_CHANGED:409, IN_PROGRESS:409, NO_LESSONS:422, TOO_MANY_ROWS:422,
+  SOURCE_UNAVAILABLE:503,SOURCE_INCOMPLETE:503,SOURCE_TIMEOUT:504,INTRANET_UNAVAILABLE:503
+};
+const sign=(key,value)=>crypto.createHmac('sha256',key).update(JSON.stringify(value)).digest('base64url');
+
+// These are the same authenticated operations as the intranet's attendance workspace.
+// Targets cannot be supplied by callers. Never forward the bearer token to the timetable source.
+function intranetClient(request,authorization) {
+  async function call(path,body) {
+    let response,data;
+    try {
+      response=await request(INTRANET+path,{method:body?'POST':'GET',redirect:'error',
+        cache:'no-store',headers:{'Content-Type':'application/json',Authorization:authorization},
+        signal:AbortSignal.timeout(body?55000:25000),...(body?{body:JSON.stringify(body)}:{})});
+      if(response.status===401 || response.status===403)fail('INTRANET_DENIED');
+      data=await response.json();
+    }catch(err){fail(err.code==='INTRANET_DENIED'?err.code:'INTRANET_UNAVAILABLE');}
+    if(!response.ok) {
+      if(body && [400,404,409].includes(response.status) && typeof data?.error==='string')fail('ROW_CONFLICT');
+      fail('INTRANET_UNAVAILABLE');
+    }
+    return data;
+  }
+  return {
+    async roster(uid) {
+      const {actor,students}=await call('/bootstrap');
+      if(actor?.uid!==uid || actor.scope?.enabled!==true || actor.scope.campusId!=='banpo' || actor.scope.sendHours!==true)fail('INTRANET_DENIED');
+      if(!Array.isArray(students)||!students.every(s=>s && typeof s.id==='string' && typeof s.name==='string'))fail('INTRANET_UNAVAILABLE');
+      return students;
+    },
+    async month(month) {
+      if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month))fail('BAD_REQUEST');
+      const data=await call('/daily?month='+month);
+      if(!Array.isArray(data?.lessons))fail('INTRANET_UNAVAILABLE');
+      return data.lessons;
+    },
+    async save(lessons) {
+      const data=await call('/daily-save',{lessons});
+      if(data?.ok!==true)fail('INTRANET_UNAVAILABLE');
+    }
+  };
+}
+
+async function withDayLock(db,date,fn) {
+  const ref=db.collection('liveTimetableSnapshotJobs').doc('hours-'+date);
+  const owner=crypto.randomUUID();
+  await db.runTransaction(async tx=>{
+    if((await tx.get(ref)).data()?.until>Date.now())fail('IN_PROGRESS');
+    tx.set(ref,{owner,until:Date.now()+310000});
+  });
+  try{return await fn();}
+  finally {
+    // Failure to release does not undo an acknowledged write. Lease expiration permits recovery.
+    try{await db.runTransaction(async tx=>{if((await tx.get(ref)).data()?.owner===owner)tx.delete(ref);});}
+    catch{console.warn('hoursLockReleaseFailed');}
+  }
+}
+async function saveReady(client,plan,remaining) {
+  let saved=0,uncertain=0,stop='',splits=0;
+  const review=plan.review.slice();
+  async function send(batch) {
+    if(stop)return;
+    if(remaining()<58000){stop='TIME_LIMIT';return;}
+    try{
+      await client.save(batch.map(r=>r.lesson));
+      saved+=batch.length;
+    }catch(error) {
+      // A rejected transaction wrote no lessons. Isolate a conflicting row without
+      // replaying a batch for which the server never returned a definitive answer.
+      if(error.code==='ROW_CONFLICT') {
+        if(batch.length>1 && splits++<10){
+          const mid=Math.floor(batch.length/2);
+          await send(batch.slice(0,mid));
+          await send(batch.slice(mid));
+          return;
+        }
+        for(const r of batch)review.push({...r.item,reason:'인트라넷에서 저장을 거절했습니다. 기존 수업과 포털 전송 상태를 확인해 주세요.'});
+        return;
+      }
+      if(error.code==='INTRANET_DENIED')stop='INTRANET_DENIED';
+      else{uncertain=batch.length;stop='RESULT_UNKNOWN';}
+    }
+  }
+  for(let n=0;!stop && n<plan.ready.length;n+=60)await send(plan.ready.slice(n,n+60));
+  return {saved,review,uncertain,stop,remaining:plan.total-plan.duplicate-review.length-saved-uncertain};
+}
+function validateInput(body) {
+  if(!body || Object.keys(body).some(k=>!['action','sheet','teacher','choices','expires','proof'].includes(k)))fail('BAD_REQUEST');
+  const {action,sheet,teacher='',choices={},expires,proof}=body;
+  if(!['preview','send'].includes(action)||typeof sheet!=='string'||typeof teacher!=='string'||
+      teacher.length>80 || /[\r\n]/.test(sheet+teacher) || !choices || typeof choices!=='object'||Array.isArray(choices) ||
+      Object.keys(choices).length>200 || Object.entries(choices).some(([k,v])=>!opaquePattern.test(k)||typeof v!=='string'||!opaquePattern.test(v)))fail('BAD_REQUEST');
+  if(action==='send' && (!Number.isSafeInteger(expires)||typeof proof!=='string'||!opaquePattern.test(proof)))fail('BAD_REQUEST');
+  return {action,sheet,teacher,choices,expires,proof};
+}
+function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date.now}) {
+  const readSource=createSourceReader({sourceUrl,secret,deadline:45000,now,request:async(url,options)=>{
+    const response=await request(url,{...options,method:'POST',headers:{'Content-Type':'application/json'}});
+    if(!response.ok)fail('SOURCE_UNAVAILABLE');
+    return response.json();
+  }});
+  return async function handle(req,res) {
+    res.set('Cache-Control','no-store');
+    res.set('Vary','Origin');
+    if(req.headers.origin && req.headers.origin!==ORIGIN)return res.status(403).json({code:'FORBIDDEN'});
+    res.set('Access-Control-Allow-Origin',ORIGIN);
+    res.set('Access-Control-Allow-Headers','Authorization, Content-Type');
+    res.set('Access-Control-Allow-Methods','POST, OPTIONS');
+    if(req.method==='OPTIONS')return res.status(204).end();
+    if(req.method!=='POST')return res.status(405).json({code:'METHOD_NOT_ALLOWED'});
+    if(!req.headers['content-type']?.startsWith('application/json'))return res.status(415).json({code:'BAD_REQUEST'});
+    const started=now();
+    try{
+      const {action,sheet,teacher,choices,expires,proof}=validateInput(req.body);
+      if(!/^Bearer \S+$/.test(req.headers.authorization||''))fail('UNAUTHORIZED');
+      const who=await authenticate(req);
+      if(!who.uid || !who.full || !['ADMIN','STAFF'].includes(who.role))fail('FORBIDDEN');
+      const date=core.dateForSheet(sheet,now());
+      const client=intranetClient(request,req.headers.authorization);
+      const students=await client.roster(who.uid);
+      const sending=action==='send';
+      if(sending && (expires<=now() || expires>now()+300000))fail('PLAN_CHANGED');
+      async function execute() {
+        let snapshot;
+        try{snapshot=await readSource({sheet,date});}
+        catch(error){fail(error.code==='SOURCE_TIMEOUT'?'SOURCE_TIMEOUT':'SOURCE_UNAVAILABLE');}
+        const source=sourceRows(snapshot,teacher,now());
+        const existing=(await Promise.all(source.months.map(client.month))).flat();
+        const scope=['hours-v1',who.uid,date,sheet,teacher];
+        const plan=buildPlan(source,students,existing,choices,value=>sign(secret,['choice',scope,value]));
+        const until=sending?expires:now()+300000;
+        const expected=sign(secret,['plan',scope,until,hash(source.records),hash(plan)]);
+        const counts={date,sheet,teacher,total:plan.total,duplicate:plan.duplicate};
+        if(!sending)return {...counts,ready:plan.ready.length,review:plan.review,proof:expected,expires:until};
+        if(now()>=until || !plan.ready.length || !crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(proof)))fail('PLAN_CHANGED');
+        return {...counts,...await saveReady(client,plan,()=>270000-(now()-started))};
+      }
+      const result=sending?await withDayLock(db,date,execute):await execute();
+      return res.json({ok:true,...result});
+    }catch(error) {
+      const code=Object.hasOwn(errors,error.code)?error.code:'INTRANET_UNAVAILABLE';
+      return res.status(errors[code]).json({ok:false,code});
+    }
+  };
+}
+module.exports={createHoursApi,saveReady};

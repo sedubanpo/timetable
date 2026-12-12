@@ -150,3 +150,12 @@ exports.timetableAlimtalkApi=onRequest({region:'asia-northeast3',timeoutSeconds:
     return await handler(req,res);
   }catch{res.status(503).json({code:'ALIMTALK_UNAVAILABLE'});}
 });
+
+// Separate deployment and permissions. No scheduled invocation or messaging provider.
+exports.timetableHoursApi=onRequest({
+  region:'asia-northeast3',timeoutSeconds:300,memory:'512MiB',maxInstances:3,
+  concurrency:4,cors:false,secrets:[secret]
+},async(req,res)=>{
+  const {createHoursApi}=require('./hours-api');
+  return createHoursApi({authenticate,db:getFirestore(),sourceUrl:source,secret:secret.value()})(req,res);
+});

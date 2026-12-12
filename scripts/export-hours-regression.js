@@ -20,7 +20,7 @@ const context={TimetableAlimtalk:require('../assets/alimtalk-contract.js'),SCHED
   XLSX:{utils:{json_to_sheet:value=>{rows=value;return {'!ref':'A1:J9'};},book_new:()=>({}),book_append_sheet:()=>{}},writeFile:()=>{}}
 };
 vm.createContext(context);
-for(const name of ['normalizeSchoolNameForExport','normalizeExportClassType','mapExportAttendanceStatus','buildExportClassName','getExportTimeRange','formatTime','writeScheduleToExcel'])vm.runInContext(extract(name),context);
+for(const name of ['normalizeSchoolNameForExport','normalizeExportClassType','mapExportAttendanceStatus','buildExportClassName','getExportTimeRange','formatTime','buildScheduleHoursRows','writeScheduleToExcel'])vm.runInContext(extract(name),context);
 function run(entries){
   const rooms=[...new Set(entries.map(e=>e.room||'1강의실'))];const grid={};
   for(const e of entries){const hour=e.hour;grid[hour]??=rooms.map(()=>[]);const cell=grid[hour][rooms.indexOf(e.room||'1강의실')];cell.push(`T|${e.teacher||'검증강사'}|${e.subject||'수학'}|${e.type||'개별'}`,`${e.name||'검증학생'}|${e.school||'검증중2'}|${e.status||'출석'}|${e.note||''}`);}

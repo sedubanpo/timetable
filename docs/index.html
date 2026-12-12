@@ -501,8 +501,8 @@
       .nav-btn:hover { background: #f3f4f6; border-color: var(--primary); color: var(--primary); }
       .nav-btn-today { color: var(--accent); border-color: var(--accent); }
       .action-group { display: flex; gap: 6px; margin-left: auto; }
-      .fullscreen-btn, .msg-gen-btn, .msg-simple-btn, .capture-btn, .empty-btn, .review-btn, .excel-btn, .absence-notice-btn, .attendance-report-btn, .operation-memo-btn { border: none; padding: 8px 14px; min-height: 40px; border-radius: 6px; font-size: 0.9rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; transition-property: transform, opacity, background-color, box-shadow; transition-duration: 0.2s; transition-timing-function: ease; }
-      .nav-btn:not(:disabled):active, .refresh-btn:not(:disabled):active, .fullscreen-btn:not(:disabled):active, .msg-gen-btn:not(:disabled):active, .msg-simple-btn:not(:disabled):active, .capture-btn:not(:disabled):active, .empty-btn:not(:disabled):active, .review-btn:not(:disabled):active, .excel-btn:not(:disabled):active, .absence-notice-btn:not(:disabled):active, .attendance-report-btn:not(:disabled):active, .operation-memo-btn:not(:disabled):active { transform: scale(var(--press-scale)); }
+      .fullscreen-btn, .msg-gen-btn, .msg-simple-btn, .capture-btn, .empty-btn, .review-btn, .hours-transfer-btn, .absence-notice-btn, .attendance-report-btn, .operation-memo-btn { border: none; padding: 8px 14px; min-height: 40px; border-radius: 6px; font-size: 0.9rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; transition-property: transform, opacity, background-color, box-shadow; transition-duration: 0.2s; transition-timing-function: ease; }
+      .nav-btn:not(:disabled):active, .refresh-btn:not(:disabled):active, .fullscreen-btn:not(:disabled):active, .msg-gen-btn:not(:disabled):active, .msg-simple-btn:not(:disabled):active, .capture-btn:not(:disabled):active, .empty-btn:not(:disabled):active, .review-btn:not(:disabled):active, .hours-transfer-btn:not(:disabled):active, .absence-notice-btn:not(:disabled):active, .attendance-report-btn:not(:disabled):active, .operation-memo-btn:not(:disabled):active { transform: scale(var(--press-scale)); }
       .admin-toolbar-hidden { display:none !important; }
       .fullscreen-btn { background: #333; color: white; }
       .msg-gen-btn { background: var(--accent); color: white; }
@@ -510,7 +510,7 @@
       .capture-btn { background: #e91e63; color: white; }
       .empty-btn { background: #ff9800; color: white; }
       .review-btn { background: #673ab7; color: white; }
-      .excel-btn { background: #107c41; color: white; } /* 엑셀 녹색 */
+      .hours-transfer-btn { background:#142958; color:white; }
       .absence-notice-btn { background: #334155; color: #fff; }
       .attendance-report-btn { background: #0f766e; color: #fff; }
       .operation-memo-btn { background:#be123c; color:#fff; }
@@ -1623,7 +1623,7 @@
         th, td, .student-item { font-size: 0.75rem !important; letter-spacing: -0.05em !important; }
         .student-item { padding: 2px 2px; }
         .nav-btn { padding: 6px 8px; font-size: 0.8rem; }
-        .msg-gen-btn span, .fullscreen-btn span, .msg-simple-btn span, .capture-btn span, .empty-btn span, .review-btn span, .excel-btn span, .absence-notice-btn span, .attendance-report-btn span, .operation-memo-btn span { display: none; }
+        .msg-gen-btn span, .fullscreen-btn span, .msg-simple-btn span, .capture-btn span, .empty-btn span, .review-btn span, .hours-transfer-btn span, .absence-notice-btn span, .attendance-report-btn span, .operation-memo-btn span { display: none; }
         .digital-clock { font-size: 0.9rem; margin: 0 5px; flex-direction: column; align-items: flex-end; gap: 0; }
         .clock-date { font-size: 0.7rem; display: none; }
         .clock-time { font-size: 1.0rem; }
@@ -2051,8 +2051,63 @@
 }
       /* TEACHER_DASHBOARD_CSS_END */
 
-      .excel-btn .hours-export-spinner { display:inline-block; width:16px; height:16px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:hours-export-spin .75s linear infinite; flex-shrink:0; }
-      .excel-btn [role="status"] { display:inline; }
+      .hours-dialog {
+        --hours-ink:#142958; --hours-muted:#50617c; --hours-line:#dce5ef;
+        box-sizing:border-box; width:min(560px,calc(100vw - 28px)); max-height:min(85dvh,780px);
+        border:0; border-radius:18px; padding:0; color:var(--hours-ink); background:#fff;
+        box-shadow:0 18px 65px #06173933; font:500 14px/1.5 "SEDU Pretendard",Pretendard,sans-serif;
+        word-break:keep-all; overflow-wrap:anywhere; text-align:left; margin:auto; letter-spacing:-.015em;
+      }
+      .hours-dialog[open] { display:flex; flex-direction:column; }
+      .hours-dialog::backdrop { background:rgba(8,22,51,.48); }
+      .hours-dialog [hidden] { display:none!important; }
+      .hours-dialog h2,.hours-dialog h3,.hours-dialog p { margin:0; }
+      .hours-dialog h2 { font-size:21px; font-weight:750; }
+      .hours-dialog h3 { font-size:15px; margin:18px 0 6px; }
+      .hours-heading, .hours-footer { display:flex; align-items:center; gap:10px; padding:18px 24px; flex:none; }
+      .hours-heading { justify-content:space-between; padding-bottom:10px; }
+      .hours-dialog button, .hours-dialog select, .hours-dialog a {
+        font:inherit; color:var(--hours-ink); background:#fff; box-sizing:border-box;
+        cursor:pointer; border:1px solid #ccd8e7; border-radius:9px; min-height:42px; padding:8px 14px;
+      }
+      .hours-dialog button,.hours-dialog a { font-weight:650; white-space:nowrap; }
+      .hours-dialog :is(a,button):hover { background:#f0f5fd; }
+      .hours-dialog :focus-visible { outline:3px solid #3672c9; outline-offset:2px; }
+      .hours-heading button { border:0; min-width:42px; display:grid; padding:8px; place-items:center; margin-right:-8px; }
+      .hours-heading svg { width:21px; height:21px; }
+      .hours-dialog button:disabled { cursor:wait; opacity:.5; }
+      .hours-body { min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 24px 20px; }
+      #hoursScope { font-weight:650; color:var(--hours-muted); margin-bottom:16px; font-size:14px; }
+      .hours-counts { display:grid; grid-template-columns:repeat(3,1fr); background:#f1f5fc; padding:15px 0; border-radius:12px; margin-bottom:16px; }
+      .hours-counts > div { text-align:center; color:var(--hours-muted); font-size:13px; }
+      .hours-counts > div + div { border-left:1px solid #d5e0ef; }
+      .hours-counts strong { display:block; color:var(--hours-ink); font-size:21px; line-height:1.4; font-variant-numeric:tabular-nums; }
+      .hours-counts .needs-review strong, #hoursStatus[data-tone=warning] { color:#934011; }
+      #hoursStatus { color:var(--hours-muted); line-height:1.6; white-space:pre-line; }
+      #hoursStatus[data-tone=success] { color:#116349; font-weight:650; }
+      #hoursStatus[data-tone=loading]::before { content:""; display:inline-block; width:14px; height:14px; margin-right:9px; vertical-align:-3px; border-radius:50%; border:2px solid #cad5e8; border-top-color:#2459ac; animation:hours-export-spin .8s linear infinite; }
+      @media(prefers-reduced-motion:reduce) { #hoursStatus[data-tone=loading]::before { animation:none; } }
+      .hours-dialog ul { list-style:none; margin:0; padding:0; }
+      .hours-dialog li { padding:12px 2px; border-top:1px solid var(--hours-line); }
+      .hours-dialog li p { font-size:13px; color:var(--hours-muted); margin-top:3px; }
+      .hours-dialog li p.hours-reason { color:#934011; }
+      .hours-dialog select { margin-top:9px; width:100%; text-overflow:ellipsis; }
+      .hours-footer { border-top:1px solid var(--hours-line); justify-content:flex-end; flex-wrap:wrap; padding-block:14px; }
+      .hours-footer a { display:inline-flex; align-items:center; border-color:transparent; margin-right:auto; color:#254c8a; padding-inline:0; text-decoration:underline; text-underline-offset:4px; }
+      .hours-footer #hoursPrimary { background:#142958; border-color:#142958; color:#fff; }
+      .hours-footer #hoursPrimary:hover { background:#22447d; }
+      @media(max-width:540px),(max-height:480px) {
+        .hours-dialog { max-height:calc(100dvh - 22px); }
+        .hours-heading,.hours-footer { padding:10px 16px; }
+        .hours-heading h2 { font-size:19px; }
+        .hours-body { padding:0 16px 16px; }
+        .hours-footer { gap:6px; }
+        .hours-footer button { padding-inline:10px; }
+        .hours-dialog select { font-size:16px; }
+      }
+
+      .hours-transfer-btn .hours-export-spinner { display:inline-block; width:16px; height:16px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:hours-export-spin .75s linear infinite; flex-shrink:0; }
+      .hours-transfer-btn [role="status"] { display:inline; }
       @keyframes hours-export-spin { to { transform:rotate(360deg); } }
       @media(prefers-reduced-motion:reduce) { .hours-export-spinner { animation:none; } }
 
@@ -2285,22 +2340,24 @@
       .staff-status .attendance-window-chip { height:32px; border-radius:6px; }
       .staff-status .attendance-window-empty { padding:0; font-size:12px; color:#536582; }
       .staff-status .staff-refresh-actions { display:flex; align-items:center; gap:3px; margin-left:auto; flex:none; }
-      .staff-status #snapshotNotice:not([hidden]) + .staff-refresh-actions { margin-left:0; }
+      @media (max-width:374px) {
+        .staff-status .staff-refresh-actions #hoursTransferQuickBtn svg { display:none; }
+      }
       .staff-status #snapshotQuickSaveBtn:disabled { opacity:.6; cursor:progress; }
       .staff-status .refresh-container { margin:0!important; }
       .staff-status #snapshotNotice { margin:0 0 0 auto; padding:0; background:transparent; border:0; min-height:32px; gap:6px; font-size:12px; }
       .staff-status #snapshotNoticeText { flex:0 1 auto; }
       .staff-status #snapshotNotice[data-source=live] #snapshotNoticeText { color:#536582; }
-      .staff-status :is(#snapshotNotice button,.attendance-message-refresh,#refreshBtn,#snapshotQuickSaveBtn) {
+      .staff-status :is(#snapshotNotice button,.attendance-message-refresh,#refreshBtn,#snapshotQuickSaveBtn,#hoursTransferQuickBtn) {
         display:inline-flex; align-items:center; justify-content:center; flex-direction:row; gap:5px; height:auto; width:auto;
         min-height:32px; min-width:32px; padding:5px 8px; border:1px solid transparent; border-radius:6px; background:transparent;
         color:#22477d; font:600 12px/1.3 "SEDU Pretendard",Pretendard,sans-serif; white-space:nowrap; cursor:pointer;
       }
       .staff-status .attendance-message-refresh span { font:inherit; }
-      .staff-status :is(#snapshotNotice button,.attendance-message-refresh,#refreshBtn,#snapshotQuickSaveBtn):hover { background:#e5edfb; }
+      .staff-status :is(#snapshotNotice button,.attendance-message-refresh,#refreshBtn,#snapshotQuickSaveBtn,#hoursTransferQuickBtn):hover { background:#e5edfb; }
       .staff-status #refreshBtn.attendance-refresh-recommended { background:#fff1f2; border-color:#fb7185; color:#9f1239; }
       .staff-status #snapshotNotice .snapshot-history-icon { padding:4px; }
-      .staff-status :is(#refreshBtn,#snapshotQuickSaveBtn,.attendance-message-refresh,.snapshot-history-icon) svg { width:16px; height:16px; }
+      .staff-status :is(#refreshBtn,#snapshotQuickSaveBtn,#hoursTransferQuickBtn,.attendance-message-refresh,.snapshot-history-icon) svg { width:16px; height:16px; }
       @media(max-width:1239px) {
         .staff-context,.staff-controls,.staff-status { gap:8px; padding-inline:12px; }
         .staff-toolbar .staff-controls :is(.staff-date>.nav-btn,#calendarTrigger,#teacherPickerTrigger,#roomOverviewBtn,.staff-primary>button,.mobile-toolbar-toggle,.staff-menu summary) { font-size:13px; padding-inline:8px; }
@@ -2355,7 +2412,7 @@
         .staff-status .attendance-window { min-width:0; flex-basis:calc(100% - 104px); }
         .staff-status .attendance-window:has(span.attendance-window-empty) { display:none; }
         .staff-status #snapshotNotice { gap:2px; font-size:11px; }
-        .staff-status :is(.attendance-message-refresh,#refreshBtn,#snapshotQuickSaveBtn,#snapshotNotice button) { min-height:40px; min-width:40px; padding-inline:5px; }
+        .staff-status :is(.attendance-message-refresh,#refreshBtn,#snapshotQuickSaveBtn,#hoursTransferQuickBtn,#snapshotNotice button) { min-height:40px; min-width:40px; padding-inline:5px; }
         .staff-status #attendanceMessagesRefreshResult:not(:empty) { left:0; right:auto; }
         .staff-toolbar .staff-controls #searchInput { padding-left:32px; font-size:16px; }
         .staff-toolbar .staff-controls #searchInput::placeholder { font-size:13px; }
@@ -4651,8 +4708,8 @@ root.TimetableNoticeContactsUI={mount};
         <label id="hide9Control" class="toggle-wrapper" style="margin-left:5px;" title="9시 선생님 요약표 숨기기"><input type="checkbox" id="hide9amToggle" class="toggle-input" checked onchange="toggle9am()"><div class="toggle-switch"></div><span>9시 OFF</span></label>
         
         <div class="refresh-container"><button id="refreshBtn" class="refresh-btn" onclick="refreshData()" title="원본에서 시간표 다시 불러오기"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg><span>시간표 갱신</span></button><div class="update-alert-dot" id="updateAlert"></div><div class="update-tooltip" id="updateText" role="status" aria-live="polite" onclick="refreshData()" style="cursor:pointer">업데이트 확인됨!</div></div><div class="primary-actions">
-          <button class="excel-btn" onclick="exportScheduleToExcel()" title="시수 저장 (엑셀)">
-            <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" /></svg><span>시수 저장 (엑셀)</span>
+          <button id="hoursTransferBtn" class="hours-transfer-btn" type="button" onclick="openHoursTransfer(this)" aria-haspopup="dialog" aria-controls="hoursTransferDialog" title="선택한 수업일의 인트라넷 시수 전송 내역 확인">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>시수 전송 · 인트라넷</span>
           </button>
           <button id="studentImageBtn" class="img-student-btn" onclick="openStudentImageModal()" title="시간표 발송" aria-haspopup="dialog">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2.5 15 21.7 10.8 13 2 8.9l19.5-6.4ZM11 13 21 3"/></svg>
@@ -4751,6 +4808,29 @@ root.TimetableNoticeContactsUI={mount};
         </div>
       </div>
       <div id="snapshotNotice" class="snapshot-notice" hidden role="status" aria-live="polite"><strong id="snapshotSourceLabel"></strong><button id="snapshotHistoryBtn" type="button" class="snapshot-history-icon" hidden onclick="openSnapshotHistory()" aria-label="스냅샷 저장 이력 조회" title="스냅샷 저장 이력 조회"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M10 7v3l2 2"/></svg></button><span id="snapshotNoticeText"></span><button id="snapshotRetryBtn" type="button" class="nav-btn" onclick="refreshData()">최신 시간표 재시도</button></div>
+
+      <dialog id="hoursTransferDialog" class="hours-dialog" aria-labelledby="hoursTitle" aria-describedby="hoursScope">
+        <div class="hours-heading">
+          <h2 id="hoursTitle">인트라넷 시수 전송</h2>
+          <button type="button" id="hoursClose" aria-label="시수 전송 창 닫기" autofocus>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div class="hours-body">
+          <p id="hoursScope"></p>
+          <div id="hoursCounts" class="hours-counts" hidden></div>
+          <p id="hoursStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+          <section id="hoursExceptions" aria-labelledby="hoursReviewTitle" hidden>
+            <h3 id="hoursReviewTitle">확인이 필요한 수업</h3>
+            <ul id="hoursReview"></ul>
+          </section>
+        </div>
+        <div class="hours-footer">
+          <a id="hoursIntranet" href="https://sedu-intranet-prod.web.app/" target="_blank" rel="noopener noreferrer" hidden>인트라넷 열기</a>
+          <button type="button" id="hoursCancel">취소</button>
+          <button type="button" id="hoursPrimary" hidden></button>
+        </div>
+      </dialog>
 
       <dialog id="snapshotHistoryDialog" class="snapshot-history-dialog" aria-labelledby="snapshotHistoryTitle" aria-describedby="snapshotHistoryHelp">
         <div class="snapshot-history-heading"><h2 id="snapshotHistoryTitle">스냅샷 저장 이력</h2><button type="button" onclick="closeSnapshotHistory()" autofocus>닫기</button></div>
@@ -7936,6 +8016,7 @@ window.SeduHubAdapter={
         });
       }
       function logoutTeacher() {
+        if(activeHoursTransfer)closeHoursTransfer(true);
         document.getElementById('classroomGuideDialog')?.close?.();
         closeSnapshotHistory();
         timetableLoginSequence++;timetableStartupSequence++;timetableStartup=null;teacherCalendarRequestId++;
@@ -8261,7 +8342,7 @@ window.SeduHubAdapter={
         }
         group('출결',['#absenceNoticeBtn','#attendanceReportBtn']);
         group('시간표 운영',['#operationMemoBtn','button[onclick="runScheduleReview()"]','#teacherViewLogBtn','#timetableHandoffBtn']);
-        group('저장',['.excel-btn','#snapshotSaveBtn']);
+        group('저장 및 전송',['#hoursTransferBtn','#snapshotSaveBtn']);
         group('방문 화면 관리',['#visitorBannerAdminBtn']);
         move('.kakao-wrapper',tools);
         ['privacyToggle','timelineToggle','dimmingToggle','hide9amToggle'].forEach(function(id){move('label:has(#'+id+')',view);});
@@ -8278,6 +8359,13 @@ window.SeduHubAdapter={
         quickSave.className='';
         quickSave.hidden=true;
         shortcuts.appendChild(quickSave);
+        var hoursShortcut=document.getElementById('hoursTransferBtn').cloneNode(true);
+        hoursShortcut.id='hoursTransferQuickBtn';
+        hoursShortcut.className='';
+        hoursShortcut.style.removeProperty('display');
+        hoursShortcut.querySelector('span').textContent='시수 전송';
+        hoursShortcut.hidden=true;
+        shortcuts.appendChild(hoursShortcut);
         tools.addEventListener('click',function(e){if(e.target.closest('button,a'))tools.parentElement.open=false;});
       }
       document.addEventListener('click',function(e){if(staffToolbarRoot)staffToolbarRoot.querySelectorAll('details[open]').forEach(function(d){if(!d.contains(e.target))d.open=false;});});
@@ -8297,6 +8385,9 @@ window.SeduHubAdapter={
       });
       function applyRoleUi() {
         syncStaffToolbar();
+        var quickHours=document.getElementById('hoursTransferQuickBtn');
+        if(quickHours)quickHours.hidden=!(authState.loggedIn&&authState.isMaster&&!authState.isLookup);
+        if(activeHoursTransfer && activeHoursTransfer.session!==getScheduleSessionKey())closeHoursTransfer(true);
         document.getElementById('visitorBannerAdminBtn').hidden=!(authState.loggedIn&&authState.isMaster&&!authState.isLookup);
         var introLogin=document.querySelector(".intro-login-btn");
         if(introLogin){introLogin.disabled=false;introLogin.textContent=authState.loggedIn?"로그아웃":"강사 로그인";introLogin.onclick=authState.loggedIn?logoutTeacher:openAuthModal;}
@@ -8325,7 +8416,7 @@ window.SeduHubAdapter={
         var hide9Control = document.getElementById('hide9Control');
         var studentImageBtn = document.getElementById('studentImageBtn');
         var reviewBtn = document.querySelector('button[onclick="runScheduleReview()"]');
-        var excelBtn = document.querySelector('.excel-btn');
+        var hoursBtn = document.getElementById('hoursTransferBtn');
         var msgGenBtn = document.querySelector('.msg-gen-btn');
         var msgSimpleBtn = document.querySelector('.msg-simple-btn');
         var emptyBtn = document.querySelector('.empty-btn');
@@ -8353,7 +8444,7 @@ window.SeduHubAdapter={
           logoutBtn.style.display = 'none';
           searchInput.placeholder = "학생·강사 검색";
           setToolbarButtonDisplay(reviewBtn, '');
-          setToolbarButtonDisplay(excelBtn, '');
+          setToolbarButtonDisplay(hoursBtn, '');
           setToolbarButtonDisplay(msgGenBtn, '');
           setToolbarButtonDisplay(msgSimpleBtn, '');
           setToolbarButtonDisplay(emptyBtn, '');
@@ -8400,7 +8491,7 @@ window.SeduHubAdapter={
           teacherSel.style.display = 'none';
           logoutBtn.style.display = 'none';
           setToolbarButtonDisplay(reviewBtn, 'none');
-          setToolbarButtonDisplay(excelBtn, 'none');
+          setToolbarButtonDisplay(hoursBtn, 'none');
           setToolbarButtonDisplay(msgGenBtn, 'none');
           setToolbarButtonDisplay(msgSimpleBtn, 'none');
           setToolbarButtonDisplay(emptyBtn, 'none');
@@ -8453,7 +8544,7 @@ window.SeduHubAdapter={
           populateTeacherSelector();
           teacherSel.style.display = '';
           setToolbarButtonDisplay(reviewBtn, '');
-          setToolbarButtonDisplay(excelBtn, '');
+          setToolbarButtonDisplay(hoursBtn, '');
           setToolbarButtonDisplay(msgGenBtn, '');
           setToolbarButtonDisplay(msgSimpleBtn, '');
           setToolbarButtonDisplay(emptyBtn, '');
@@ -8466,7 +8557,7 @@ window.SeduHubAdapter={
           roleBadge.textContent = "강사 모드: " + authState.teacherName;
           teacherSel.style.display = 'none';
           setToolbarButtonDisplay(reviewBtn, 'none');
-          setToolbarButtonDisplay(excelBtn, 'none');
+          setToolbarButtonDisplay(hoursBtn, 'none');
           setToolbarButtonDisplay(msgGenBtn, 'none');
           setToolbarButtonDisplay(msgSimpleBtn, 'none');
           setToolbarButtonDisplay(emptyBtn, 'none');
@@ -9077,6 +9168,7 @@ window.SeduHubAdapter={
         });
       }
       function loadData(n,r,requestOptions){
+        if(activeHoursTransfer && (activeHoursTransfer.sheet!==n || activeHoursTransfer.session!==getScheduleSessionKey()))closeHoursTransfer(true);
         var forceOrigin=!!r && !(requestOptions && requestOptions.preferServerCache);
         var sessionKey = getScheduleSessionKey();
         if (scheduleInFlight && (!forceOrigin || scheduleInFlight.force) && scheduleInFlight.sheet === n && scheduleInFlight.session === sessionKey && scheduleInFlight.requestId === scheduleLoadSequence) {
@@ -15907,7 +15999,178 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           itemDiv.innerHTML = "<span class='student-info'><button type='button' class='student-name-button' aria-pressed='false' aria-label='" + escapeHtml(studentName + " 같은 날 수업 강조") + "'>" + escapeHtml(studentName) + "</button>" + schoolText + "</span>" + noteButton + firstLessonButton(studentName,parsed.school,statusLabel,itemDiv.dataset.scheduleSubject,itemDiv.dataset.scheduleTeacher) + allBadges;
         } 
       }
-      // [Excel Export Logic]
+      // Only the chosen scope and opaque student choices leave this page. The server reads both systems.
+      var activeHoursTransfer=null;
+      function closeHoursTransfer(force) {
+        var state=activeHoursTransfer;
+        if(!state || (state.sending && !force))return;
+        activeHoursTransfer=null;
+        if(state.controller)state.controller.abort();
+        var dialog=document.getElementById('hoursTransferDialog');
+        if(dialog.open)dialog.close();
+        ['hoursScope','hoursCounts','hoursStatus','hoursReview'].forEach(function(id){document.getElementById(id).replaceChildren();});
+        ['hoursPrimary','hoursCancel','hoursClose'].forEach(function(id){document.getElementById(id).onclick=null;});
+        dialog.oncancel=null;
+        if(!force && state.focus?.isConnected)state.focus.focus();
+      }
+      function openHoursTransfer(trigger) {
+        if(activeHoursTransfer || !authState.loggedIn || !authState.isMaster || authState.isLookup)return;
+        if(!currentSheetName){alert('전송할 수업일을 선택해 주세요.');return;}
+        var dialog=document.getElementById('hoursTransferDialog');
+        var state=activeHoursTransfer={
+          sheet:currentSheetName,teacher:getActiveTeacherName(),session:getScheduleSessionKey(),login:timetableLoginSequence,
+          focus:trigger?.closest('details')?.querySelector('summary')||trigger,choices:{},busy:false,sending:false
+        };
+        var find=id=>document.getElementById('hours'+id);
+        var primary=find('Primary'),cancel=find('Cancel'),close=find('Close'),status=find('Status');
+        var counts=find('Counts'),review=find('Review'),exceptions=find('Exceptions'),link=find('Intranet');
+        var el=function(tag,text){var node=document.createElement(tag);node.textContent=text;return node;};
+        function valid() {
+          return state===activeHoursTransfer && state.session===getScheduleSessionKey() &&
+            state.login===timetableLoginSequence && state.sheet===currentSheetName && state.teacher===getActiveTeacherName() &&
+            authState.loggedIn && authState.isMaster && !authState.isLookup;
+        }
+        function message(text,tone) {status.textContent=text;status.dataset.tone=tone||'';}
+        function action(label,send) {
+          primary.hidden=!label;primary.textContent=label||'';
+          primary.onclick=label?function(){run(send);}:null;
+        }
+        function summary(label,value,warning) {
+          var cell=el('div',label); cell.append(el('strong',value+'건'));
+          if(warning)cell.className='needs-review';
+          counts.append(cell);
+        }
+        function showResult(result,sent) {
+          state.plan=sent?null:result;
+          counts.replaceChildren();
+          summary(sent?'저장 완료':'저장 예정',sent?result.saved:result.ready);
+          summary('중복 제외',result.duplicate);
+          summary('확인 필요',result.review.length,result.review.length>0);
+          counts.hidden=false;
+          cancel.textContent=sent||!result.ready?'닫기':'취소';
+          link.hidden=!sent && !result.review.length;
+          if(sent) {
+            var details=['인트라넷 출결에 '+result.saved+'건을 저장했습니다.'];
+            if(result.uncertain)details.push(result.uncertain+'건은 응답을 받지 못했습니다. 저장 여부를 다시 확인해 주세요.');
+            if(result.remaining)details.push(result.remaining+'건은 아직 전송하지 않았습니다.');
+            if(result.stop==='INTRANET_DENIED')details.push('인트라넷 시수 입력 권한을 확인해 주세요.');
+            if(result.review.length)details.push('아래 수업은 제외했습니다. 필요한 항목을 수정한 후 다시 확인해 주세요.');
+            message(details.join('\n'),result.stop?'warning':'success');
+            action(result.stop||result.review.length?'다시 확인':'',false);
+          } else if(result.ready) {
+            message('전송하면 '+result.ready+'건을 인트라넷 출결에 저장합니다. 강사 포털로는 보내지 않습니다.'+
+              (result.review.length?'\n아래 수업은 제외하고 전송할 수 있습니다.':''));
+            action(result.ready+'건 전송',true);
+          } else {
+            message(result.review.length?'바로 저장할 수업이 없습니다. 아래 항목을 확인해 주세요.':'모든 수업이 이미 인트라넷에 저장돼 있습니다.',result.review.length?'warning':'success');
+            link.hidden=false;action('다시 확인',false);
+          }
+          review.replaceChildren();exceptions.hidden=!result.review.length;
+          var optionGroups=new Map();
+          result.review.forEach(function(row){
+            var li=document.createElement('li');
+            li.append(el('strong',[row.name,row.school].filter(Boolean).join(' · ')),el('p',row.lesson));
+            if(row.existing)li.append(el('p','비교 수업　'+row.existing));
+            var why=el('p',row.reason);why.className='hours-reason';li.append(why);
+            if(row.key && row.options?.length){
+              var select=document.createElement('select');
+              select.setAttribute('aria-label',row.name+' '+row.school+' 인트라넷 학생 연결');
+              select.add(new Option('학생 선택 · 미선택 시 제외',''));
+              row.options.forEach(function(o){select.add(new Option(o.label,o.key));});
+              if(!optionGroups.has(row.key))optionGroups.set(row.key,[]);
+              optionGroups.get(row.key).push(select);
+              select.onchange=function(){
+                if(select.value)state.choices[row.key]=select.value;
+                else delete state.choices[row.key];
+                optionGroups.get(row.key).forEach(function(other){other.value=select.value;});
+                state.plan=null;
+                message('선택한 학생의 기존 수업과 중복 여부를 다시 확인해 주세요.');
+                action('학생 연결 확인',false);
+              };
+              li.append(select);
+            }
+            review.append(li);
+          });
+        }
+        async function run(send) {
+          if(state.busy || (send&&!state.plan))return;
+          if(!valid()){closeHoursTransfer(true);return;}
+          state.busy=true;state.sending=send;
+          var controller=state.controller=new AbortController(),timer;
+          var posted=false;
+          primary.hidden=true;close.disabled=cancel.disabled=send;cancel.textContent=send?'전송 중…':'취소';
+          link.hidden=counts.hidden=exceptions.hidden=true;review.replaceChildren();
+          dialog.querySelector('.hours-body').scrollTop=0;
+          message(send?'최신 시간표를 대조하고 인트라넷에 저장하고 있습니다.':'최신 시간표와 인트라넷 수업을 대조하고 있습니다.','loading');
+          var input={action:send?'send':'preview',sheet:state.sheet,teacher:state.teacher,choices:state.choices};
+          if(send){input.proof=state.plan.proof;input.expires=state.plan.expires;}
+          state.plan=null;
+          async function request() {
+            var auth=await getLiveFirebaseAuth(),user=auth.currentUser;
+            if(!user || (state.uid && state.uid!==user.uid))throw Error('UNAUTHORIZED');
+            state.uid=user.uid;
+            var token=await user.getIdToken();
+            if(!valid()||controller.signal.aborted||auth.currentUser?.uid!==state.uid)throw Error('UNAUTHORIZED');
+            posted=true;
+            var response=await fetch('https://asia-northeast3-fir-lms-prod.cloudfunctions.net/timetableHoursApi',{
+              method:'POST',cache:'no-store',redirect:'error',signal:controller.signal,
+              headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(input)
+            });
+            var result=await response.json();
+            if(auth.currentUser?.uid!==state.uid){if(state===activeHoursTransfer)closeHoursTransfer(true);return;}
+            if(!response.ok||result.ok!==true)throw Error(result.code||'UNKNOWN');
+            if(result.sheet!==state.sheet || result.teacher!==state.teacher || !Array.isArray(result.review) ||
+               !Number.isInteger(result.duplicate) || !Number.isInteger(send?result.saved:result.ready) ||
+               (!send && (!result.proof||!result.expires)))throw Error('UNKNOWN');
+            return result;
+          }
+          try{
+            var timeout=new Promise(function(_,reject){timer=setTimeout(function(){
+              controller.abort();reject(Error('TIMEOUT'));
+            },send?305000:105000);});
+            var result=await Promise.race([request(),timeout]);
+            if(valid())showResult(result,send);
+          }catch(error){
+            if(!valid())return;
+            var messages={
+              UNAUTHORIZED:'로그인 시간이 지났습니다. 다시 로그인해 주세요.',
+              FORBIDDEN:'시간표 관리 권한이 필요합니다.',
+              INTRANET_DENIED:'인트라넷 시수 입력 권한을 확인해 주세요.',
+              PLAN_CHANGED:'시간표나 인트라넷 내역이 바뀌었거나 확인 시간이 지났습니다. 다시 확인해 주세요.',
+              ORIGINAL_HIDDEN:'이 날짜에는 다른 시간표가 있습니다. 날짜를 다시 선택해 주세요.',
+              IN_PROGRESS:'같은 날짜의 전송이 진행 중입니다. 잠시 후 다시 확인해 주세요.',
+              SOURCE_INCOMPLETE:'시간표를 모두 확인하지 못했습니다. 다시 확인해 주세요.',
+              SOURCE_UNAVAILABLE:'최신 시간표를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.',
+              SOURCE_TIMEOUT:'시간표 조회가 지연되고 있습니다. 잠시 후 다시 확인해 주세요.',
+              INVALID_SHEET:'날짜가 있는 시간표를 선택해 주세요.',
+              NO_LESSONS:'전송할 수업이 없습니다. 자습과 휴강은 시수에서 제외됩니다.',
+              TOO_MANY_ROWS:'한 번에 처리할 수 있는 수업 수를 넘었습니다. 강사를 선택해 다시 확인해 주세요.'
+            };
+            message(messages[error.message] || (posted&&send?
+              '저장 결과를 확인하지 못했습니다. 다시 확인하면 이미 저장된 수업은 제외됩니다.':
+              '인트라넷에 연결하지 못했습니다. 잠시 후 다시 확인해 주세요.'),'warning');
+            cancel.textContent='닫기';link.hidden=!send;counts.hidden=exceptions.hidden=true;
+            action(['UNAUTHORIZED','FORBIDDEN','INTRANET_DENIED','INVALID_SHEET','ORIGINAL_HIDDEN'].includes(error.message)?'':'다시 확인',false);
+          }finally{
+            clearTimeout(timer);
+            if(activeHoursTransfer===state) {
+              if(!valid())closeHoursTransfer(true);
+              else{
+                close.disabled=cancel.disabled=state.busy=state.sending=false;
+                if(dialog.open && (document.activeElement===document.body || document.activeElement===dialog))close.focus();
+              }
+            }
+          }
+        }
+        find('Scope').textContent=state.sheet.replace(/_/g,' · ')+'　/　'+(state.teacher?state.teacher+' 강사':'전체 강사');
+        close.onclick=cancel.onclick=function(){closeHoursTransfer(false);};
+        dialog.oncancel=function(event){event.preventDefault();closeHoursTransfer(false);};
+        dialog.showModal();
+        run(false);
+      }
+
+
+      // Shared timetable hours rules and legacy file conversion.
       function normalizeSchoolNameForExport(schoolText) {
         var school = String(schoolText || "").trim();
         if (!school) return "";
@@ -15966,7 +16229,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         });
         return scheduleExportPending;
       }
-      function writeScheduleToExcel(sourceData, sheetName) {
+      function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
         var dateMatch = sheetName.match(/(\d+\/\d+\([가-힣]\))/);
         var dateStr = dateMatch ? dateMatch[1] : sheetName;
         var rawEntries = [];
@@ -15986,6 +16249,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             });
             var teacherName = teacherItem ? extractTeacherName(teacherItem) : "";
             var subjectName = teacherItem ? getSubjectName(teacherItem) : "";
+            var ambiguousHeader = forIntranet && items.filter(isTeacherHeader).length > 1;
             var typeInfo = normalizeExportClassType(teacherItem ? getTypeBadgeText(teacherItem) : "", subjectName);
             if (!subjectName && /자습|자기주도/.test(items.join(" "))) subjectName = "자습";
 
@@ -16001,10 +16265,23 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               var sourceStatus = normalizeStatusLabel(detectStudentStatusFromTokens(rawText.split(/\s+/).slice(1)));
               var attendance = mapExportAttendanceStatus(sourceStatus === "보충" || sourceStatus === "보강" ? sourceStatus : parsed.status);
               var schoolName = normalizeSchoolNameForExport(parsed.school || parsed.full);
+              var review = "";
+              if (forIntranet) {
+                if (/^(자습|자기주도학습|자율학습)$/.test(subject) || parsed.status === "자습") return;
+                if (ambiguousHeader) review = "수업 정보가 한 칸에 여러 개 있습니다.";
+                else if (!teacherName || !subjectName) review = "과목이나 강사를 확인해 주세요.";
+                else if (/확인필요/.test(rawText)) review = "시간표에 확인 표시가 있습니다.";
+                else if (attendance === "출석" && /(?:^|\s)(결석|취소|프리|결석보강|무료)(?=\s|$)/.test(rawText)) {
+                  review = "출결과 수업 유형을 확인해 주세요.";
+                }
+                // Preserve the grade, including international school years, until student matching.
+                schoolName = parsed.school || "";
+              }
 
               rawEntries.push({
                 student: parsed.name,
                 school: schoolName,
+                review: review,
                 subject: subject,
                 teacher: teacherName,
                 type: classType,
@@ -16048,6 +16325,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             if (shouldMerge) {
               current.end = next.hour + 1;
               current.lateMarker = current.lateMarker || next.lateMarker;
+              current.review = current.review || next.review;
               if (next.status === "지각") current.status = "지각";
               if (next.note && current.notes.indexOf(next.note) === -1) current.notes.push(next.note);
               current.note = current.notes.join(" / ");
@@ -16059,7 +16337,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           mergedData.push(current);
         }
 
-        if (!mergedData.length) { alert("저장할 데이터가 없습니다."); return; }
+        if (!mergedData.length) return [];
 
         mergedData.sort(function(a, b) {
           if (a.student !== b.student) return a.student.localeCompare(b.student, "ko");
@@ -16086,7 +16364,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             "수업일": dateStr,
             "참고": entry.note || ""
           };
-          if (currentStudent && currentStudent !== entry.student) {
+          if (forIntranet) exportRow.review = entry.review;
+          if (!forIntranet && currentStudent && currentStudent !== entry.student) {
             rows.push({
               "이름": "",
               "학교": "",
@@ -16104,6 +16383,12 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           currentStudent = entry.student;
         });
 
+        return rows;
+      }
+      function writeScheduleToExcel(sourceData, sheetName) {
+        var rows=buildScheduleHoursRows(sourceData,sheetName,false);
+        if (!rows.length) { alert("저장할 데이터가 없습니다."); return; }
+        var dateStr=rows[0]["수업일"];
         var worksheet = XLSX.utils.json_to_sheet(rows, {
           header: ["이름", "학교", "반명", "출결", "TR", "시작", "종료", "시간", "수업일", "참고"]
         });

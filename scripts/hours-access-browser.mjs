@@ -9,7 +9,7 @@ const evidence=path.resolve(root,process.env.HOURS_EVIDENCE_DIR||'.superloopy/se
 fs.mkdirSync(evidence,{recursive:true});
 const server=http.createServer((req,res)=>{if(req.url!=='/'){res.writeHead(404);res.end();return;}res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync(path.join(root,'docs/index.html')));});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-const browser=await playwright.chromium.launch({headless:true});
+const browser=await playwright.chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL||undefined});
 const results={browser:browser.version(),cases:{},errors:[],diagnostics:{}};
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1000},locale:'ko-KR',timezoneId:'Asia/Seoul',reducedMotion:'reduce'});
@@ -44,8 +44,11 @@ try{
   const key=`${admin?'admin':'teacher'}${width}`;
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   results.cases[key+'SearchBounds']=await page.locator('#searchInput').evaluate(e=>{const b=e.getBoundingClientRect();return b.width>=100&&b.left>=0&&b.right<=innerWidth;});
+  const toggle=page.locator('.mobile-toolbar-toggle');
+  if(await toggle.isVisible() && await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
+  results.cases[key+'HoursShortcut']=await page.locator('#hoursTransferQuickBtn').isVisible()===admin;
   if(admin){await page.locator('#teacherPickerTrigger').click();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));results.cases[key+'PickerInputBounds']=await page.locator('#teacherPickerSearch').evaluate(e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth;});results.diagnostics[key]=await page.evaluate(()=>({panel:document.getElementById('teacherPickerPanel').getBoundingClientRect().toJSON(),input:document.getElementById('teacherPickerSearch').getBoundingClientRect().toJSON(),left:document.getElementById('teacherPickerPanel').style.left}));results.cases[key+'NoHorizontalScroll']=await page.evaluate(()=>scrollX===0);await page.locator('#teacherPickerSearch').fill('박');await page.screenshot({path:path.join(evidence,`${key}.png`)});await page.keyboard.press('Escape');}
-  else {results.cases[key+'PickerHidden']=await page.locator('#teacherPicker').isHidden();await page.evaluate(()=>toggleTeacherPicker());results.cases[key+'CannotOpen']=await page.locator('#teacherPickerPanel').isHidden();const menuChecks=[];for(const selector of ['.excel-btn','button[onclick="runScheduleReview()"]','#teacherViewLogBtn','#absenceNoticeBtn','#attendanceReportBtn'])menuChecks.push({selector,visible:await page.locator(selector).isVisible()});results.diagnostics[key]=menuChecks;results.cases[key+'AdminMenusHidden']=menuChecks.every(e=>!e.visible);await page.screenshot({path:path.join(evidence,`${key}.png`)});}
+  else {results.cases[key+'PickerHidden']=await page.locator('#teacherPicker').isHidden();await page.evaluate(()=>toggleTeacherPicker());results.cases[key+'CannotOpen']=await page.locator('#teacherPickerPanel').isHidden();const menuChecks=[];for(const selector of ['#hoursTransferBtn','#hoursTransferQuickBtn','button[onclick="runScheduleReview()"]','#teacherViewLogBtn','#absenceNoticeBtn','#attendanceReportBtn'])menuChecks.push({selector,visible:await page.locator(selector).isVisible()});results.diagnostics[key]=menuChecks;results.cases[key+'AdminMenusHidden']=menuChecks.every(e=>!e.visible);await page.screenshot({path:path.join(evidence,`${key}.png`)});}
  }
  results.cases.noPageErrors=results.errors.length===0;
  fs.writeFileSync(path.join(evidence,'picker-browser-results.json'),JSON.stringify(results,null,2));console.log(JSON.stringify(results,null,2));

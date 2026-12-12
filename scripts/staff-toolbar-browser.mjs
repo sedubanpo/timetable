@@ -135,7 +135,7 @@ try{
   if(width===390)await page.locator('.mobile-toolbar-toggle').click();
   await summary.press('Enter');
   assert(await tools.getByRole('link',{name:'카카오톡 문의하기'}).isVisible());
-  assert(await tools.locator('.excel-btn').isVisible());
+  assert(await tools.locator('#hoursTransferBtn').isVisible());
   assert(await tools.locator('#snapshotSaveBtn').isVisible());
   await page.keyboard.press('Tab');
   assert(await tools.locator('#absenceNoticeBtn').evaluate(el=>el===document.activeElement));
@@ -176,6 +176,8 @@ try{
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert(await page.locator('.staff-controls').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   const refresh=await page.locator('#refreshBtn').boundingBox(),quick=await quickSave.boundingBox();
+  const h=await page.locator('#hoursTransferQuickBtn').boundingBox();
+  assert(h && h.x>=quick.x+quick.width-1 && h.x+h.width<=width+1 && Math.abs(h.y-quick.y)<3,'hours next to snapshot at '+width);
   assert(quick && refresh && quick.x>=refresh.x+refresh.width-1 && quick.x+quick.width<=width+1 && Math.abs(quick.y-refresh.y)<3,'snapshot next to refresh at '+width);
   for(const sel of ['#searchInput','#attendanceInboxBtn','#studentImageBtn','#calendarTrigger']) {
     const box=await page.locator(sel).boundingBox();
@@ -183,8 +185,83 @@ try{
   }
   if([1920,1440,390].includes(width))await page.screenshot({path:out+'/staff-'+width+'.png'});
  }
+ const {fixture,sheet,student}=await import('./hours-setup.cjs').then(mod=>mod.default);
+ const f=fixture(),calls=[],downloads=[];
+ f.cells[10][0].push('신규학생 예시고1 직보','연습학생 예시고2 정규','미등록학생 예시중2 정규');
+ f.cells[11]=[['개별 수학 가상강사T','가상학생 예시고1 정규','신규학생 예시고1 직보']];
+ f.cells[17]=[[],['개별 국어 연습강사T','테스트학생 검증고2 정규']];
+ f.students.push(student('테스트학생','s4','검증고','2'));
+ page.on('download',d=>downloads.push(d.suggestedFilename()));
+ await page.route('**/timetableHoursApi',async route=>{
+   const request=route.request(),body=request.postDataJSON();
+   assert.equal(request.headers().authorization,'Bearer fixture-token');
+   assert.equal(body.sheet,sheet);
+   assert(!JSON.stringify(body).includes('학생'));
+   calls.push(body.action);
+   const {status,...response}=await f.call(body);
+   await route.fulfill({status,json:response,headers:{'Access-Control-Allow-Origin':'*'}});
+ });
+ await page.clock.setSystemTime(new Date('2026-12-12T10:15:30+09:00'));
+ await page.evaluate(sheet=>{
+   document.body.classList.remove('staff-toolbar-embedded');
+   updateClock();
+   currentSheetName=sheet;
+   lastSuccessfulSchedule={sheet,session:getScheduleSessionKey()};
+   setSnapshotNotice(null,'');
+   document.getElementById('calendarTrigger').textContent=sheet+' ▾';
+ },sheet);
+ const transfer=page.locator('#hoursTransferDialog'),quickHours=page.locator('#hoursTransferQuickBtn');
+ const sendHours=transfer.locator('#hoursPrimary'),dismissHours=transfer.locator('#hoursCancel');
+ await page.setViewportSize({width:1440,height:880});
+ await page.screenshot({path:out+'/hours-toolbar.png',clip:{x:0,y:0,width:1440,height:310}});
+ await summary.click();
+ await tools.locator('#hoursTransferBtn').click();
+ await sendHours.waitFor();
+ assert.equal(await sendHours.innerText(),'3건 전송');
+ assert.equal(f.writes.length,0);
+ assert.equal(await transfer.locator('li').count(),2);
+ assert.equal(await transfer.locator('select').count(),1);
+ assert.equal(await page.locator('button[onclick="exportScheduleToExcel()"]').count(),0);
+ await page.screenshot({path:out+'/hours-preview.png'});
+ await page.keyboard.press('Escape');
+ assert.equal(await transfer.isVisible(),false);
+ assert(await summary.evaluate(e=>e===document.activeElement));
+ await quickHours.click();await sendHours.waitFor();
+ f.cells[10][0][1]+=' 메모';
+ await sendHours.click();
+ await transfer.getByText(/바뀌었거나/).waitFor();
+ assert.equal(f.writes.length,0);
+ await sendHours.click();await transfer.locator('select').waitFor();
+ for(const width of [320,375,390]){
+   await page.setViewportSize({width,height:720});
+   assert(await transfer.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+   const box=await sendHours.boundingBox();
+   assert(box && box.x>=0 && box.x+box.width<=width && box.y+box.height<=720);
+ }
+ await page.screenshot({path:out+'/hours-mobile.png'});
+ await transfer.locator('select').selectOption({index:1});
+ assert.equal(await sendHours.innerText(),'학생 연결 확인');
+ await sendHours.click();await sendHours.waitFor();
+ assert.equal(await sendHours.innerText(),'4건 전송');
+ assert.equal(f.writes.length,0);
+ await sendHours.evaluate(b=>{b.click();b.click();});
+ await transfer.getByText(/4건을 저장했습니다/).waitFor();
+ assert.equal(f.writes.length,1);
+ assert.equal(f.writes[0].length,4);
+ assert.equal(await transfer.locator('li').count(),1);
+ await page.screenshot({path:out+'/hours-saved.png'});
+ await dismissHours.click();
+ await quickHours.click();await sendHours.waitFor();
+ assert.equal(await sendHours.innerText(),'다시 확인');
+ await dismissHours.click();
+ assert.deepEqual(downloads,[]);
+ assert.equal(calls.filter(c=>c==='send').length,2);
+ assert.equal(await transfer.locator('li').count(),0);
+ console.log('PASS synthetic timetable → signed preview → student review → explicit intranet save; source changes, double click, retries, focus and no download');
+
  await page.evaluate(()=>{authState.isMaster=false;authState.role='TEACHER';accessMode='teacher';applyRoleUi();});
  assert.equal(await dispatch.isVisible(),false);
+ assert.equal(await quickHours.isVisible(),false);
  assert(await page.locator('#attendanceInboxBtn').isVisible());
  await page.evaluate(()=>{authState.isMaster=false;authState.isLookup=true;syncStaffToolbar();});
  assert.equal(await page.locator('.staff-toolbar').count(),0);
