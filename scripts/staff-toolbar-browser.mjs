@@ -225,6 +225,12 @@ try{
  const readyHours=transfer.getByRole('button',{name:/저장 예정 .*건 · 강사별 수업 내역 보기/});
  const detailRows=transfer.locator('#hoursGroups tbody tr'),detailStats=transfer.locator('#hoursDetailStats');
  const detailChecks=detailRows.getByRole('checkbox');
+ const viewGroup=transfer.getByRole('group',{name:'전송 여부 필터'});
+ const viewAll=viewGroup.getByRole('button',{name:/^전체 수업/});
+ const includedView=viewGroup.getByRole('button',{name:/^전송 포함/});
+ const excludedView=viewGroup.getByRole('button',{name:/^전송 제외/});
+ const viewCounts=()=>viewGroup.locator('button span').allTextContents();
+ const filteredBulk=transfer.getByRole('checkbox',{name:'목록 전체 선택',exact:true});
  const bulk=transfer.getByRole('checkbox',{name:'전체 선택',exact:true});
  const searchBulk=transfer.getByRole('checkbox',{name:'검색 결과 전체 선택',exact:true});
  const teacherBulk=name=>transfer.getByRole('checkbox',{name:name+' 강사 수업 전체 선택',exact:true});
@@ -268,6 +274,51 @@ try{
  assert.deepEqual(await firstTeacher.locator('thead tr:last-child th').allTextContents(),['전송','학생명','수업 시간','출결 상태','시수']);
  assert.deepEqual(await detailData(detailRows.first()),['가상학생','10:00–12:00','출석','2시간']);
  assert.deepEqual(await detailData(detailRows.last()),['테스트학생','18:00–19:00','당일취소','0분']);
+ // Viewing a subset never opts in an unresolved lesson or changes the preview.
+ assert.equal(await viewAll.getAttribute('aria-pressed'),'true');
+ assert.deepEqual(await viewCounts(),['3건','3건','0건']);
+ await excludedView.press('Enter');
+ assert(await transfer.getByText('전송에서 제외한 수업이 없습니다.').isVisible());
+ assert.equal(await detailRows.count(),0);
+ assert(await filteredBulk.isDisabled());
+ assert.equal(await excludedView.getAttribute('aria-pressed'),'true');
+ await includedView.click();
+ assert.deepEqual(await checkStates(),[true,true,true]);
+ await detailChecks.first().press('Space');
+ assert.equal(await detailRows.count(),2);
+ assert(await detailChecks.first().evaluate(el=>el===document.activeElement));
+ assert.deepEqual(await viewCounts(),['3건','2건','1건']);
+ assert.equal(await detailStats.innerText(),'강사 2명 · 포함 2건 · 합계 2시간');
+ await excludedView.click();
+ assert.deepEqual(await checkStates(),[false]);
+ assert.deepEqual(await detailData(detailRows.first()),['가상학생','10:00–12:00','출석','2시간']);
+ assert.equal(await detailStats.innerText(),'강사 1명 · 제외 1건 · 제외 시수 2시간');
+ assert.equal(await firstTeacher.locator('thead span').innerText(),'제외 1건 · 2시간');
+ await findLesson.fill('신규');
+ assert.deepEqual(await viewCounts(),['1건','1건','0건']);
+ assert(await searchBulk.isDisabled());
+ assert(await transfer.getByText('검색 결과 중 전송에서 제외한 수업이 없습니다.').isVisible());
+ await includedView.click();
+ assert.equal(await findLesson.inputValue(),'신규');
+ await searchBulk.uncheck();
+ assert.deepEqual(await viewCounts(),['1건','0건','1건']);
+ assert.equal(await detailRows.count(),0);
+ assert(await includedView.evaluate(el=>el===document.activeElement));
+ assert.match(await transfer.locator('#hoursSelectionNote').innerText(),/‘1건 전송’/);
+ await excludedView.click();
+ // Rows leave a filtered view immediately, so assert the resulting list after each click.
+ await transfer.getByRole('checkbox',{name:'가상강사 강사 검색 결과 전체 선택',exact:true}).click();
+ assert.equal(await detailRows.count(),0);
+ await findLesson.fill('');
+ assert.deepEqual(await viewCounts(),['3건','2건','1건']);
+ assert.equal(await detailRows.count(),1);
+ await filteredBulk.click();
+ assert.equal(await detailRows.count(),0);
+ assert(await filteredBulk.isDisabled());
+ await viewAll.click();
+ assert.deepEqual(await checkStates(),[true,true,true]);
+ assert.deepEqual(calls,['preview']);
+ assert.equal(f.writes.length,0);
  // The master checkbox must not opt in a pending review, even after deselect/reselect.
  assert.equal(await toggleState(bulk),true);
  assert.equal(await toggleState(bulkA),true);
@@ -325,10 +376,18 @@ try{
  await detailChecks.last().uncheck();
  assert.equal(await detailStats.innerText(),'강사 2명 · 선택 0 / 3건 · 합계 0분');
  assert.equal(await transfer.locator('#hoursSelectionNote').innerText(),'전송할 수업을 선택해 주세요.');
+ await includedView.click();
+ assert.deepEqual(await viewCounts(),['3건','0건','3건']);
+ assert(await transfer.getByText('전송에 포함된 수업이 없습니다.').isVisible());
+ assert(await filteredBulk.isDisabled());
+ await excludedView.click();
+ assert.deepEqual(await checkStates(),[false,false,false]);
  await backToPlan.click();
  assert.deepEqual(await counts(),['0건','0건','1건']);
  assert.equal(await sendHours.isVisible(),false);
  await readyHours.click();
+ assert.equal(await viewAll.getAttribute('aria-pressed'),'true');
+ assert.deepEqual(await viewCounts(),['3건','0건','3건']);
  await bulk.check();
  assert.deepEqual(await checkStates(),[true,true,true]);
  await backToPlan.click();
@@ -379,6 +438,18 @@ try{
    assert.equal(await toggleState(bulk),'mixed');
    assert.equal(await detailStats.innerText(),'강사 2명 · 선택 2 / 4건 · 합계 3시간');
    await page.screenshot({path:out+'/hours-bulk-'+width+'.png'});
+   for(const view of [excludedView,includedView]){
+     await view.click();
+     assert.deepEqual(await viewCounts(),['4건','2건','2건']);
+     assert.deepEqual(await checkStates(),Array(2).fill(view===includedView));
+     assert.equal(await transfer.locator('#hoursGroups table').count(),1);
+     assert.equal(await viewGroup.locator('[aria-pressed=true]').count(),1);
+     assert(await viewGroup.evaluate(e=>[...e.children].every(b=>b.scrollWidth<=b.clientWidth+1 && b.offsetHeight>=40)));
+     assert(await transfer.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+     assert.match(await transfer.locator('#hoursSelectionNote').innerText(),/‘2건 전송’/);
+     await page.screenshot({path:out+'/hours-view-'+(view===includedView?'included':'excluded')+'-'+width+'.png'});
+   }
+   await viewAll.click();
    await bulkB.uncheck();
    assert.equal(await toggleState(bulk),false);
    assert.equal(await detailRows.nth(2).locator('small').innerText(),'확인 필요');
@@ -397,6 +468,16 @@ try{
    assert.equal(await detailStats.innerText(),'선택 1 / 2건 · 합계 2시간');
    assert(await transfer.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
    await page.screenshot({path:out+'/hours-bulk-search-'+width+'.png'});
+   await excludedView.click();
+   assert.deepEqual(await viewCounts(),['2건','1건','1건']);
+   assert.equal(await detailRows.locator('small').innerText(),'확인 필요');
+   await searchBulk.click();
+   assert.equal(await detailRows.count(),0);
+   await includedView.click();
+   assert.equal(await detailRows.locator('small').innerText(),'직접 포함');
+   await detailRows.filter({hasText:'직접 포함'}).getByRole('checkbox').click();
+   assert.deepEqual(await viewCounts(),['2건','1건','1건']);
+   await viewAll.click();
    await findLesson.fill('');
    assert.deepEqual(await detailChecks.evaluateAll(es=>es.map(e=>e.checked)),[true,false,false,true]);
    assert.equal(await detailRows.nth(2).locator('small').innerText(),'확인 필요');
@@ -561,6 +642,10 @@ try{
  assert.deepEqual(await counts(),['2건','0건','2건']);
  await readyHours.click();
  assert.deepEqual(await checkStates(),[false,true,true]);
+ // This in-memory request must still contain both checked rows when we leave from the excluded view.
+ await excludedView.click();
+ assert.deepEqual(await checkStates(),[false]);
+ assert.deepEqual(await viewCounts(),['3건','2건','1건']);
  await backToPlan.click();
  assert.equal(await sendHours.innerText(),'2건 전송');
  await sendHours.click();
@@ -596,10 +681,31 @@ try{
  await bulkB.check();
  assert.equal(await detailStats.innerText(),'강사 2명 · 선택 40 / 80건 · 합계 40시간');
  assert.equal(await toggleState(bulk),'mixed');
+ await page.setViewportSize({width:568,height:320});
+ await includedView.click();
+ assert.equal(await detailRows.count(),40);
+ const shortListHeight=await groupPane.evaluate(e=>e.clientHeight);
+ await page.setViewportSize({width:390,height:720});
+ assert(await groupPane.evaluate(e=>e.clientHeight)>shortListHeight+100);
+ await transfer.getByRole('checkbox',{name:'연습강사 강사 목록 전체 선택',exact:true}).click();
+ assert.deepEqual(await viewCounts(),['80건','0건','80건']);
+ await excludedView.click();
+ await transfer.getByRole('checkbox',{name:'연습강사 강사 목록 전체 선택',exact:true}).click();
+ assert.equal(await detailRows.count(),40);
+ assert.equal(await groupPane.locator('table').count(),1);
+ assert.deepEqual(await viewCounts(),['80건','40건','40건']);
+ await detailChecks.last().press('Space');
+ assert.deepEqual(await viewCounts(),['80건','41건','39건']);
+ assert(await detailChecks.last().evaluate(e=>e===document.activeElement));
+ assert(await groupPane.evaluate(e=>e.scrollTop>0));
+ await viewAll.click();
  await bulk.click();
  assert.deepEqual(await checkStates(),Array(80).fill(true));
- for(const [width,height] of [[1440,880],[320,568],[740,360]]) {
+ for(const [width,height] of [[1440,880],[320,568],[568,320],[740,360]]) {
    await page.setViewportSize({width,height});
+   await page.screenshot({path:out+'/hours-view-full-'+width+'.png'});
+   assert(await viewGroup.evaluate(e=>[...e.children].every(b=>b.scrollWidth<=b.clientWidth+1 && b.offsetHeight>=40)));
+   assert(await transfer.evaluate(e=>e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1));
    assert(await groupPane.evaluate(e=>{
      if(e.clientHeight<100 || e.scrollHeight<=e.clientHeight || e.scrollWidth>e.clientWidth+1)return false;
      e.scrollTop=e.scrollHeight;
@@ -625,6 +731,8 @@ try{
  assert.equal(await transfer.isVisible(),false);
  assert.equal(await detailRows.count(),0);
  assert.equal(await transfer.locator('#hoursFilter').inputValue(),'');
+ assert(await transfer.locator('#hoursViews').evaluate(e=>!e.onclick && [...e.children].every(b=>b.querySelector('span').textContent==='0건')));
+ console.log('PASS transmission filters: live counts, empty states, keyboard focus, search, ordinary and review changes, bulk scope, mobile and cleanup');
  assert.equal(await transfer.locator('#hoursSelectAll').evaluate(e=>e.disabled && !e.checked && !e.indeterminate && !e.onchange),true);
  console.log('PASS all/teacher checkboxes, mixed states, search scope, zero selections and explicit reviews without writes');
  console.log('PASS grouped teacher details, filtered totals, opt-ins, incomplete result, long lists and role change without writes');
