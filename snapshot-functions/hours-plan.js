@@ -159,20 +159,24 @@ function buildPlan(source,students,stored,choices,opaque,expires) {
 // Display the same per-student duration and status as the intranet daily workspace.
 // Do not serialize internal IDs, notes or billing fields for the drill-down.
 function previewLessons(plan) {
-  return plan.ready.concat(plan.selectable).map(({item,lesson,includeKey})=>({
+  return plan.ready.concat(plan.selectable).map(({item,lesson,includeKey,readyKey})=>({
     teacher:lesson.teacher,name:item.name,start:lesson.start,end:lesson.end,
     status:attendanceLabels[lesson.kind] || lesson.status,
     minutes:absent(lesson)?0:lesson.sourceMinutes,
+    ...(readyKey?{readyKey}:{}),
     ...(includeKey?{includeKey}:{})
   }));
 }
 
-// Only promote server-validated lessons from this exact, rechecked preview.
-function applySelections(plan,include) {
+// Only server-validated rows can be selected. Older previews have no readyKeys.
+function applySelections(plan,include,readyKeys) {
+  const allowed=readyKeys===undefined?null:new Set(readyKeys);
+  const ready=allowed?plan.ready.filter(row=>allowed.has(row.readyKey)):plan.ready;
   const keys=new Set(include);
   const selected=plan.selectable.filter(row=>keys.has(row.includeKey));
-  if(selected.length!==include.length || (!plan.ready.length && !selected.length))fail('PLAN_CHANGED');
+  if((allowed && ready.length!==readyKeys.length) || selected.length!==include.length ||
+    (!ready.length && !selected.length))fail('PLAN_CHANGED');
   const review=plan.review.filter(row=>!keys.has(row.includeKey));
-  return {...plan,ready:plan.ready.concat(selected),review};
+  return {...plan,ready:ready.concat(selected),review,excluded:plan.ready.length-ready.length};
 }
 module.exports={sourceRows,buildPlan,previewLessons,applySelections,hash,fail};

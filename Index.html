@@ -2093,7 +2093,7 @@
         content:""; display:inline-block; width:6px; height:6px; margin:0 0 4px 6px;
         border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(45deg);
       }
-      .hours-dialog.is-breakdown { width:min(660px,calc(100vw - 28px)); }
+      .hours-dialog.is-breakdown { width:min(704px,calc(100vw - 28px)); }
       #hoursDetails { display:flex; flex-direction:column; min-height:0; }
       .hours-detail-tools { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:0 24px 12px; }
       #hoursDetailScope { color:var(--hours-muted); font-weight:650; flex:1 1 220px; }
@@ -2118,14 +2118,26 @@
       #hoursGroups th[colspan] { background:#e9f0fc; color:var(--hours-ink); border-radius:9px 9px 0 0; padding-block:10px; }
       #hoursGroups th[colspan] > div { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:4px; }
       #hoursGroups th[colspan] b { font-size:15px; }
-      #hoursGroups tr > :nth-child(3) { text-align:center; }
-      #hoursGroups tr > :nth-child(4) { text-align:right; }
-      #hoursGroups td:first-child { font-weight:650; color:var(--hours-ink); }
+      #hoursGroups tr > :is(:first-child:not([colspan]),:nth-child(4)) { text-align:center; }
+      #hoursGroups tr > :nth-child(5) { text-align:right; }
+      #hoursGroups td:nth-child(2) { font-weight:650; color:var(--hours-ink); }
       #hoursGroups td small { display:block; font-size:11px; font-weight:600; color:#255799; }
       #hoursGroups td.is-absent { color:#95420e; font-weight:650; }
       #hoursGroups tbody tr:hover td { background:#f5f9ff; }
+      #hoursGroups td:first-child { padding:0; }
+      #hoursGroups label { display:grid; place-items:center; min-height:44px; cursor:pointer; }
+      #hoursGroups input { width:18px; height:18px; margin:0; accent-color:var(--hours-ink); cursor:pointer; }
+      #hoursGroups tr.is-excluded td, #hoursGroups tr.is-excluded small { color:#59687b; background:#f6f7fa; }
+      #hoursGroups tr.is-excluded:hover td { background:#eceff4; }
+      #hoursGroups tr.is-excluded td:last-child { text-decoration:line-through; }
+      #hoursGroups col:nth-child(1) { width:9%; }
+      #hoursGroups col:nth-child(2) { width:22%; }
+      #hoursGroups col:nth-child(3) { width:29%; }
+      #hoursGroups col:nth-child(4) { width:21%; }
+      #hoursGroups col:nth-child(5) { width:19%; }
       #hoursGroups > p { text-align:center; padding:36px 0; color:var(--hours-muted); }
       #hoursDetails .hours-footer p { font-size:12px; color:var(--hours-muted); flex:1 1 220px; }
+      #hoursSelectionNote { display:block; color:var(--hours-ink); font-size:13px; font-weight:650; }
       #hoursBack { color:white; background:var(--hours-ink); border-color:var(--hours-ink); }
       #hoursBack:hover { background:#22447d; }
       @media(max-width:540px) {
@@ -2134,7 +2146,12 @@
         .hours-filter input { font-size:16px; }
         #hoursDetailStats { font-size:13px; }
         #hoursGroups { padding:0 10px; scrollbar-gutter:auto; }
-        #hoursGroups :is(th,td) { padding-inline:3px; font-size:12px!important; letter-spacing:-.025em!important; }
+        #hoursGroups :is(th,td) { padding-inline:2px; font-size:12px!important; letter-spacing:-.025em!important; }
+        #hoursGroups col:nth-child(1) { width:13%; }
+        #hoursGroups col:nth-child(2) { width:22%; }
+        #hoursGroups col:nth-child(3) { width:30%; }
+        #hoursGroups col:nth-child(4) { width:19%; }
+        #hoursGroups col:nth-child(5) { width:16%; }
         #hoursGroups th[colspan] { padding-inline:8px; }
         #hoursGroups th[colspan] b { font-size:14px; }
         #hoursDetails .hours-footer { flex-direction:column; align-items:stretch; gap:9px; }
@@ -4924,7 +4941,7 @@ root.TimetableNoticeContactsUI={mount};
           </div>
           <div id="hoursGroups" role="region" aria-label="강사별 수업 내역" tabindex="0"></div>
           <div class="hours-footer">
-            <p>시수는 학생별로 합산하며 결석예고와 당일취소는 0분으로 계산합니다.</p>
+            <p><span id="hoursSelectionNote"></span>시수는 학생별로 합산하며 결석예고와 당일취소는 0분입니다.</p>
             <button type="button" id="hoursBack">미리보기로 돌아가기</button>
           </div>
         </section>
@@ -16084,15 +16101,20 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
       function validHoursDetails(result) {
         if(!Array.isArray(result.details))return false;
         var pending=new Set(result.review.filter(row=>row.includeKey).map(row=>row.includeKey));
-        var ready=0;
+        var ready=new Set();
         for(var row of result.details) {
           if(!row || !['teacher','name','start','end','status'].every(k=>typeof row[k]==='string' && row[k]) ||
              !Number.isInteger(row.minutes) || row.minutes<0 || row.minutes>1440)return false;
+          var key=row.includeKey||row.readyKey;
+          if(typeof key!=='string' || !/^[\w-]{43}$/.test(key))return false;
           if(row.includeKey) {
-            if(!pending.delete(row.includeKey))return false;
-          } else ready++;
+            if(row.readyKey || !pending.delete(key))return false;
+          } else {
+            if(ready.has(key))return false;
+            ready.add(key);
+          }
         }
-        return ready===result.ready && pending.size===0;
+        return ready.size===result.ready && pending.size===0;
       }
       function hoursDuration(minutes) {
         var hours=Math.floor(minutes/60),rest=minutes%60;
@@ -16117,7 +16139,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         var dialog=document.getElementById('hoursTransferDialog');
         var state=activeHoursTransfer={
           sheet:currentSheetName,teacher:getActiveTeacherName(),session:getScheduleSessionKey(),login:timetableLoginSequence,
-          focus:trigger?.closest('details')?.querySelector('summary')||trigger,choices:{},busy:false,sending:false
+          focus:trigger?.closest('details')?.querySelector('summary')||trigger,choices:{},busy:false,sending:false,
+          excluded:new Set(),reviewChecks:new Map()
         };
         var find=id=>document.getElementById('hours'+id);
         var primary=find('Primary'),cancel=find('Cancel'),close=find('Close'),status=find('Status');
@@ -16133,48 +16156,89 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           primary.hidden=!label;primary.textContent=label||'';
           primary.onclick=label?function(){run(send);}:null;
         }
+        function selected(row) {
+          return row.includeKey?state.included.has(row.includeKey):!state.excluded.has(row.readyKey);
+        }
+        function plannedCount(result) {
+          return result.ready-state.excluded.size+state.included.size;
+        }
+        function setReviewed(key,checked) {
+          if(checked)state.included.add(key);
+          else state.included.delete(key);
+          var controls=state.reviewChecks.get(key);
+          controls.check.checked=checked;
+          controls.outcome.textContent=checked?'전송 예정':'전송 제외';
+        }
         function renderLessonGroups(rows) {
           var groups=find('Groups'),filter=find('Filter').value.trim().toLocaleLowerCase('ko');
-          var byTeacher=new Map(),total=0,minutes=0;
+          var byTeacher=new Map(),total=0;
           rows.forEach(function(row){
             if(filter && !row.name.toLocaleLowerCase('ko').includes(filter) && !row.teacher.toLocaleLowerCase('ko').includes(filter))return;
-            if(!byTeacher.has(row.teacher))byTeacher.set(row.teacher,{rows:[],minutes:0});
-            var group=byTeacher.get(row.teacher);
-            group.rows.push(row);group.minutes+=row.minutes;
-            total++;minutes+=row.minutes;
+            if(!byTeacher.has(row.teacher))byTeacher.set(row.teacher,{rows:[],summary:el('span')});
+            byTeacher.get(row.teacher).rows.push(row);
+            total++;
           });
-          find('DetailStats').textContent='강사 '+byTeacher.size+'명 · '+(filter?'검색 결과 '+total+' / '+rows.length:'수업 '+total)+'건 · 합계 '+hoursDuration(minutes);
+          // Keep the row and keyboard focus in place while updating visible subtotals.
+          function updateTotals() {
+            var count=0,minutes=0;
+            byTeacher.forEach(function(group){
+              var n=0,sum=0;
+              group.rows.forEach(function(row){if(selected(row)){n++;sum+=row.minutes;}});
+              count+=n;minutes+=sum;
+              group.summary.textContent=(n===group.rows.length?n:n+' / '+group.rows.length)+'건 · '+hoursDuration(sum);
+            });
+            find('DetailStats').textContent=(filter?'검색 결과':'강사 '+byTeacher.size+'명')+
+              ' · 선택 '+count+' / '+total+'건 · 합계 '+hoursDuration(minutes);
+            var all=plannedCount(state.plan);
+            find('SelectionNote').textContent=all?'미리보기에서 ‘'+all+'건 전송’을 눌러야 저장됩니다.':'전송할 수업을 선택해 주세요.';
+          }
           var fragment=document.createDocumentFragment();
           byTeacher.forEach(function(group,teacher){
             var table=el('table'),cols=el('colgroup');
             table.setAttribute('aria-label',teacher+' 강사 저장 예정 수업');
-            ['23%','32%','22%','23%'].forEach(function(width){
-              var col=el('col');col.style.width=width;cols.append(col);
-            });
+            for(var i=0;i<5;i++)cols.append(el('col'));
             table.append(cols);
             var head=table.createTHead(),title=el('th'),line=el('div');
-            title.colSpan=4;
-            line.append(el('b',teacher+' 강사'),el('span',group.rows.length+'건 · '+hoursDuration(group.minutes)));
+            title.colSpan=5;
+            line.append(el('b',teacher+' 강사'),group.summary);
             title.append(line);head.insertRow().append(title);
             var labels=head.insertRow();
-            ['학생명','수업 시간','출결 상태','시수'].forEach(function(text){
+            ['전송','학생명','수업 시간','출결 상태','시수'].forEach(function(text){
               var th=el('th',text);th.scope='col';labels.append(th);
             });
             var body=table.createTBody();
             group.rows.forEach(function(row){
               var tr=body.insertRow(),student=el('td',row.name),status=el('td',row.status);
-              if(row.includeKey)student.append(el('small','직접 포함'));
+              var cell=el('td'),label=el('label'),check=el('input'),time=row.start+'–'+row.end;
+              check.type='checkbox';check.autocomplete='off';
+              check.setAttribute('aria-label',[teacher+' 강사',row.name,time,row.status,'전송 포함'].join(' '));
+              check.checked=selected(row);
+              tr.classList.toggle('is-excluded',!check.checked);
+              label.append(check);cell.append(label);
+              var badge=row.includeKey?el('small',check.checked?'직접 포함':'확인 필요'):null;
+              if(badge)student.append(badge);
+              check.onchange=function(){
+                if(!valid() || !state.plan || state.busy)return;
+                if(row.includeKey)setReviewed(row.includeKey,check.checked);
+                else if(check.checked)state.excluded.delete(row.readyKey);
+                else state.excluded.add(row.readyKey);
+                tr.classList.toggle('is-excluded',!check.checked);
+                if(badge)badge.textContent=check.checked?'직접 포함':'확인 필요';
+                updateTotals();
+                updatePreview(state.plan);
+              };
               if(row.minutes===0)status.className='is-absent';
-              tr.append(student,el('td',row.start+'–'+row.end),status,el('td',hoursDuration(row.minutes)));
+              tr.append(cell,student,el('td',time),status,el('td',hoursDuration(row.minutes)));
             });
             fragment.append(table);
           });
+          updateTotals();
           if(!total)fragment.append(el('p','일치하는 강사나 학생이 없습니다.'));
           groups.replaceChildren(fragment);groups.scrollTop=0;
         }
         function showDetails() {
           if(!valid() || state.busy || !state.plan || state.closeDetails)return;
-          // Use the exact preview that owns the send button, including only explicit opt-ins.
+          // Keep unchecked regular lessons available for re-selection, even at zero.
           var rows=state.plan.details.filter(row=>!row.includeKey || state.included.has(row.includeKey));
           if(!rows.length)return;
           rows.sort((a,b)=>a.teacher.localeCompare(b.teacher,'ko') || a.start.localeCompare(b.start) ||
@@ -16198,7 +16262,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             state.closeDetails=null;
             filter.oninput=find('Back').onclick=null;
             filter.value='';groups.replaceChildren();groups.style.height='';
-            find('DetailScope').textContent=find('DetailStats').textContent='';
+            find('DetailScope').textContent=find('DetailStats').textContent=find('SelectionNote').textContent='';
             panel.hidden=true;
             dialog.classList.remove('is-breakdown');
             dialog.setAttribute('aria-describedby','hoursScope');
@@ -16207,7 +16271,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             preview.hidden=actions.hidden=false;
             if(restore){
               preview.scrollTop=scroll;
-              find('Ready').focus({preventScroll:true});
+              (find('Ready')||review.querySelector('.hours-include input')||close).focus({preventScroll:true});
             }
           };
           find('Back').onclick=function(){state.closeDetails(true);};
@@ -16215,7 +16279,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         }
         function summary(label,value,warning,drillDown) {
           var cell=el('div'),target=cell;
-          if(drillDown && value>0) {
+          if(drillDown && (value>0 || state.excluded.size)) {
             cell.className='hours-ready';
             target=el('button');target.id='hoursReady';target.type='button';
             target.title='강사별 수업 내역 보기';
@@ -16230,18 +16294,23 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         function updateCounts(result,sent) {
           var added=state.included.size,held=result.review.length-added;
           counts.replaceChildren();
-          summary(sent?'저장 완료':'저장 예정',sent?result.saved:result.ready+added,false,!sent && state.plan===result);
+          summary(sent?'저장 완료':'저장 예정',sent?result.saved:plannedCount(result),false,!sent && state.plan===result);
           summary('중복 제외',result.duplicate);
           summary('확인 필요',held,held>0);
           counts.hidden=false;
         }
         function updatePreview(result) {
-          var added=state.included.size,total=result.ready+added;
+          var added=state.included.size,excluded=state.excluded.size,total=plannedCount(result);
           updateCounts(result,false);
           cancel.textContent=total?'취소':'닫기';
+          if(excluded && !total) {
+            message('전송할 수업을 모두 해제했습니다. ‘저장 예정 0건’을 눌러 다시 선택할 수 있습니다.');
+            action('',false);
+            return;
+          }
           if(result.review.some(row=>row.includeKey)) {
             var detail=total?'확인 필요 수업은 선택한 건만 전송합니다.':'아래에서 전송할 수업을 선택해 주세요.';
-            if(added)detail=result.ready?'선택한 '+added+'건을 포함해 총 '+total+'건을 전송합니다.':'선택한 '+added+'건만 전송합니다.';
+            if(added)detail=result.ready>excluded?'선택한 '+added+'건을 포함해 총 '+total+'건을 전송합니다.':'선택한 '+added+'건만 전송합니다.';
             message('인트라넷 출결에만 저장합니다. 강사 포털로는 보내지 않습니다.\n'+detail);
           } else if(total) {
             message('전송하면 '+total+'건을 인트라넷 출결에 저장합니다. 강사 포털로는 보내지 않습니다.');
@@ -16249,16 +16318,20 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             message(result.review.length?'지금 전송할 수 있는 수업이 없습니다. 아래 항목을 확인해 주세요.':'모든 수업이 이미 인트라넷에 저장돼 있습니다.',result.review.length?'warning':'success');
             link.hidden=false;
           }
+          if(excluded)status.textContent+='\n저장 예정 내역에서 일반 수업 '+excluded+'건을 제외했습니다.';
           action(total?total+'건 전송':'다시 확인',total>0);
         }
         function showResult(result,sent) {
           state.plan=sent?null:result;
           state.included=new Set();
+          state.reviewChecks.clear();
+          if(!sent)state.excluded=new Set(result.details.filter(row=>state.excluded.has(row.readyKey)).map(row=>row.readyKey));
           link.hidden=!sent && !result.review.length;
           if(sent) {
             updateCounts(result,true);
             cancel.textContent='닫기';
             var details=['인트라넷 출결에 '+result.saved+'건을 저장했습니다.'];
+            if(result.excluded)details.push('직접 제외한 일반 수업 '+result.excluded+'건은 전송하지 않았습니다.');
             if(result.uncertain)details.push(result.uncertain+'건은 응답을 받지 못했습니다. 저장 여부를 다시 확인해 주세요.');
             if(result.remaining)details.push(result.remaining+'건은 아직 전송하지 않았습니다.');
             if(result.stop==='INTRANET_DENIED')details.push('인트라넷 시수 입력 권한을 확인해 주세요.');
@@ -16289,11 +16362,10 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               check.type='checkbox';check.autocomplete='off';check.checked=false;
               check.setAttribute('aria-label',[row.name,row.school,row.lesson,'이번 전송에 포함'].filter(Boolean).join(' '));
               check.setAttribute('aria-describedby',why.id+(notes?' '+notes.id:''));
+              state.reviewChecks.set(row.includeKey,{check,outcome});
               check.onchange=function(){
                 if(state.plan!==result || state.busy)return;
-                if(check.checked)state.included.add(row.includeKey);
-                else state.included.delete(row.includeKey);
-                outcome.textContent=check.checked?'전송 예정':'전송 제외';
+                setReviewed(row.includeKey,check.checked);
                 updatePreview(result);
               };
               label.append(check,el('span','이번 전송에 포함'),outcome);
@@ -16330,6 +16402,13 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         async function run(send) {
           if(state.busy || state.closeDetails || (send&&!state.plan))return;
           if(!valid()){closeHoursTransfer(true);return;}
+          var input={action:send?'send':'preview',sheet:state.sheet,teacher:state.teacher,choices:state.choices};
+          if(send){
+            input.proof=state.plan.proof;input.expires=state.plan.expires;
+            input.readyKeys=state.plan.details.filter(row=>row.readyKey && selected(row)).map(row=>row.readyKey);
+            if(!input.readyKeys.length && !state.included.size)return;
+            if(state.included.size)input.include=Array.from(state.included);
+          } else input.withDetails='selectable';
           state.busy=true;state.sending=send;
           var controller=state.controller=new AbortController(),timer;
           var posted=false;
@@ -16337,12 +16416,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           link.hidden=counts.hidden=exceptions.hidden=true;review.replaceChildren();
           dialog.querySelector('.hours-body').scrollTop=0;
           message(send?'최신 시간표를 대조하고 인트라넷에 저장하고 있습니다.':'최신 시간표와 인트라넷 수업을 대조하고 있습니다.','loading');
-          var input={action:send?'send':'preview',sheet:state.sheet,teacher:state.teacher,choices:state.choices};
-          if(send){
-            input.proof=state.plan.proof;input.expires=state.plan.expires;
-            if(state.included.size)input.include=Array.from(state.included);
-          } else input.withDetails=true;
           state.plan=null;
+          state.reviewChecks.clear();
           async function request() {
             var auth=await getLiveFirebaseAuth(),user=auth.currentUser;
             if(!user || (state.uid && state.uid!==user.uid))throw Error('UNAUTHORIZED');

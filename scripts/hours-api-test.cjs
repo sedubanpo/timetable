@@ -4,6 +4,79 @@ const assert=require('node:assert/strict');
 const {saveReady}=require('../snapshot-functions/hours-api');
 const {fixture,date,sheet,staff,sourceUrl,student}=require('./hours-setup.cjs');
 
+test('editable preview sends exactly the checked ordinary and explicitly reviewed lessons',async()=>{
+  const f=fixture();
+  f.cells[10][0].push('연습학생 예시고1 정규','신규학생 예시고1 정규 확인필요');
+  f.cells[15]=[['개별 수학 가상강사T','가상학생 예시고1 정규']];
+  const p=await f.call({withDetails:'selectable'});
+  assert.equal(p.ready,3);
+  assert.equal(p.details.length,4);
+  const ready=p.details.filter(r=>r.readyKey);
+  assert.equal(ready.length,3);
+  assert.equal(new Set(ready.map(r=>r.readyKey)).size,3);
+  assert(ready.every(r=>!r.includeKey && /^[\w-]{43}$/.test(r.readyKey)));
+  assert.equal(p.details.find(r=>!r.readyKey).includeKey,p.review[0].includeKey);
+  assert.doesNotMatch(JSON.stringify(p),/studentId|sourceRow|fingerprint|live-/);
+  assert.equal(f.writes.length,0);
+  const readyKeys=ready.filter(r=>r.name!=='가상학생'||r.start==='15:00').map(r=>r.readyKey);
+  const result=await f.send(p,{readyKeys,include:[p.review[0].includeKey]});
+  assert.equal(result.saved,3);
+  assert.equal(result.excluded,1);
+  assert.equal(result.review.length,0);
+  assert.equal(result.remaining,0);
+  assert.deepEqual(f.stored.map(l=>l.studentId+' '+l.start).sort(),['s1 15:00','s2 10:00','s3 10:00']);
+  assert.doesNotMatch(JSON.stringify(f.stored),/readyKey|includeKey/);
+  const next=await f.call({withDetails:'selectable'});
+  assert.equal(next.duplicate,3);
+  assert.equal(next.ready,1);
+  assert.equal(next.details[0].name,'가상학생');
+  assert.equal(next.details[0].start,'10:00');
+});
+
+test('editable proof never falls back to all rows and key types cannot be interchanged',async()=>{
+  const f=fixture();
+  f.cells[10][0].push('신규학생 예시고1 정규 확인필요');
+  const p=await f.call({withDetails:'selectable'});
+  const key=p.details.find(r=>r.readyKey).readyKey,review=p.review[0].includeKey;
+  const legacy=await f.call({withDetails:true});
+  assert.notEqual(p.proof,legacy.proof);
+  for(const readyKeys of [null,true,{},[null],['s1'],[key,key],Array(2001).fill(key)]){
+    assert.equal((await f.send(p,{readyKeys})).code,'BAD_REQUEST');
+  }
+  assert.equal((await f.call({readyKeys:[key]})).code,'BAD_REQUEST');
+  for(const selection of [{},{include:[review]},{readyKeys:[]},{readyKeys:[review]},
+    {readyKeys:[key],include:[key]},{readyKeys:[key,'x'.repeat(43)]}]){
+    assert.equal((await f.send(p,selection)).code,'PLAN_CHANGED');
+  }
+  assert.equal((await f.send(legacy,{readyKeys:[key]})).code,'PLAN_CHANGED');
+  assert.equal(f.writes.length,0);
+  assert.equal(f.locks.size,0);
+  const onlyReview=await f.send(p,{readyKeys:[],include:[review]});
+  assert.equal(onlyReview.saved,1);assert.equal(onlyReview.excluded,1);
+  assert.equal(onlyReview.remaining,0);assert.equal(f.stored[0].studentId,'s3');
+});
+
+test('ordinary selections are scoped and recheck the complete source, including excluded lessons',async()=>{
+  const f=fixture();
+  f.cells[10][1]=['개별 수학 연습강사T','연습학생 예시고1 정규'];
+  const p=await f.call({withDetails:'selectable'});
+  const readyKeys=[p.details.find(r=>r.teacher==='가상강사').readyKey];
+  const teacher='가상강사';
+  const scoped=await f.call({teacher,withDetails:'selectable'});
+  assert.equal((await f.send(scoped,{teacher,readyKeys})).code,'PLAN_CHANGED');
+  f.who={...staff,uid:'second'};f.actor.uid='second';
+  const other=await f.call({withDetails:'selectable'});
+  assert.equal((await f.send(other,{readyKeys})).code,'PLAN_CHANGED');
+  f.who=staff;f.actor.uid=staff.uid;
+  f.cells[10][1][1]+=' 변경 메모';
+  assert.equal((await f.send(p,{readyKeys})).code,'PLAN_CHANGED');
+  const changed=await f.call({withDetails:'selectable'});
+  f.instant+=300001;
+  assert.equal((await f.send(changed,{readyKeys})).code,'PLAN_CHANGED');
+  assert.equal(f.writes.length,0);
+  assert.equal(f.locks.size,0);
+});
+
 test('preview details follow the intranet attendance labels, teaching scope and per-student minutes without writes',async()=>{
   const f=fixture();
   f.cells[10][0][1]+=' 10:30~11:00 개인메모';

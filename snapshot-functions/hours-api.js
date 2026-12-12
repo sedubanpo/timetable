@@ -92,19 +92,24 @@ async function saveReady(client,plan,remaining) {
     }
   }
   for(let n=0;!stop && n<plan.ready.length;n+=60)await send(plan.ready.slice(n,n+60));
-  return {saved,review,uncertain,stop,remaining:plan.total-plan.duplicate-review.length-saved-uncertain};
+  const excluded=plan.excluded||0;
+  return {saved,review,uncertain,stop,excluded,remaining:plan.total-plan.duplicate-excluded-review.length-saved-uncertain};
 }
 function validateInput(body) {
-  if(!body || Object.keys(body).some(k=>!['action','sheet','teacher','choices','expires','proof','include','withDetails'].includes(k)))fail('BAD_REQUEST');
-  const {action,sheet,teacher='',choices={},expires,proof,include=[],withDetails=false}=body;
-  if(typeof withDetails!=='boolean' || (action!=='preview' && Object.hasOwn(body,'withDetails')))fail('BAD_REQUEST');
+  if(!body || Object.keys(body).some(k=>!['action','sheet','teacher','choices','expires','proof','include','readyKeys','withDetails'].includes(k)))fail('BAD_REQUEST');
+  const {action,sheet,teacher='',choices={},expires,proof,include=[],readyKeys,withDetails=false}=body;
+  if(![true,false,'selectable'].includes(withDetails) || (action!=='preview' && Object.hasOwn(body,'withDetails')))fail('BAD_REQUEST');
   if(!['preview','send'].includes(action)||typeof sheet!=='string'||typeof teacher!=='string'||
       teacher.length>80 || /[\r\n]/.test(sheet+teacher) || !choices || typeof choices!=='object'||Array.isArray(choices) ||
       Object.keys(choices).length>200 || Object.entries(choices).some(([k,v])=>!opaquePattern.test(k)||typeof v!=='string'||!opaquePattern.test(v)))fail('BAD_REQUEST');
   if(action==='send' && (!Number.isSafeInteger(expires)||typeof proof!=='string'||!opaquePattern.test(proof)))fail('BAD_REQUEST');
-  if((action!=='send' && Object.hasOwn(body,'include')) || !Array.isArray(include) || include.length>2000 ||
-    include.some(k=>typeof k!=='string'||!opaquePattern.test(k)) || new Set(include).size!==include.length)fail('BAD_REQUEST');
-  return {action,sheet,teacher,choices,expires,proof,include,withDetails};
+  for(const field of ['include','readyKeys']) {
+    if(!Object.hasOwn(body,field))continue;
+    const keys=body[field];
+    if(action!=='send' || !Array.isArray(keys) || keys.length>2000 ||
+      keys.some(k=>typeof k!=='string'||!opaquePattern.test(k)) || new Set(keys).size!==keys.length)fail('BAD_REQUEST');
+  }
+  return {action,sheet,teacher,choices,expires,proof,include,readyKeys,withDetails};
 }
 function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date.now}) {
   const readSource=createSourceReader({sourceUrl,secret,deadline:45000,now,request:async(url,options)=>{
@@ -124,7 +129,7 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
     if(!req.headers['content-type']?.startsWith('application/json'))return res.status(415).json({code:'BAD_REQUEST'});
     const started=now();
     try{
-      const {action,sheet,teacher,choices,expires,proof,include,withDetails}=validateInput(req.body);
+      const {action,sheet,teacher,choices,expires,proof,include,readyKeys,withDetails}=validateInput(req.body);
       if(!/^Bearer \S+$/.test(req.headers.authorization||''))fail('UNAUTHORIZED');
       const who=await authenticate(req);
       if(!who.uid || !who.full || !['ADMIN','STAFF'].includes(who.role))fail('FORBIDDEN');
@@ -139,15 +144,22 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
         catch(error){fail(error.code==='SOURCE_TIMEOUT'?'SOURCE_TIMEOUT':'SOURCE_UNAVAILABLE');}
         const source=sourceRows(snapshot,teacher,now());
         const existing=(await Promise.all(source.months.map(client.month))).flat();
-        const scope=['hours-v2',who.uid,date,sheet,teacher];
+        // Bind the selection protocol into the proof. A missing selection must never
+        // silently fall back to saving all ready rows for an editable preview.
+        const editable=sending?readyKeys!==undefined:withDetails==='selectable';
+        const scope=[editable?'hours-v3':'hours-v2',who.uid,date,sheet,teacher];
         const until=sending?expires:now()+300000;
-        const plan=buildPlan(source,students,existing,choices,value=>sign(secret,['choice',scope,value]),until);
+        const opaque=value=>sign(secret,['choice',scope,value]);
+        const plan=buildPlan(source,students,existing,choices,opaque,until);
+        // A stable lesson key retains opt-outs across student matching within the
+        // same dialog. The expiring proof still covers the full source and plan.
+        if(editable)for(const row of plan.ready)row.readyKey=opaque(['ready',row.lesson.id]);
         const expected=sign(secret,['plan',scope,until,hash(source.records),hash(plan)]);
         const counts={date,sheet,teacher,total:plan.total,duplicate:plan.duplicate};
         if(!sending)return {...counts,ready:plan.ready.length,review:plan.review,proof:expected,expires:until,
           ...(withDetails?{details:previewLessons(plan)}:{})};
         if(now()>=until || !crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(proof)))fail('PLAN_CHANGED');
-        return {...counts,...await saveReady(client,applySelections(plan,include),()=>270000-(now()-started))};
+        return {...counts,...await saveReady(client,applySelections(plan,include,readyKeys),()=>270000-(now()-started))};
       }
       const result=sending?await withDayLock(db,date,execute):await execute();
       return res.json({ok:true,...result});
