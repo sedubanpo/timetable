@@ -3,6 +3,7 @@ function fixture(){
   const elements=new Map();const element=()=>({open:false,isConnected:true,children:[],textContent:'',setAttribute(){},removeAttribute(){},appendChild(child){this.children.push(child);this.firstChild=this.children[0];},replaceChildren(){this.children=[];},showModal(){this.open=true;},close(){this.open=false;},focus(){this.focused=true;}});
   const el=id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);};
   const c={Date,Intl,Promise,Error,AbortController,setTimeout,clearTimeout,authState:{loggedIn:true,loginId:'a'},currentSheetName:'9/30(수)',getScheduleSessionKey:()=>c.authState.loginId,document:{getElementById:el,createElement:element,activeElement:el('trigger')}};
+  c.cardRosterCache=new Map([['old-roster',{}]]);
   vm.createContext(c);vm.runInContext(fs.readFileSync('scripts/snapshot-client.fragment.js','utf8'),c);
   c.lastSuccessfulSchedule={sheet:c.currentSheetName,session:'a',data:{snapshotReceipt:{capturedAt:Date.now(),body:'signed'}}};
   return {c,el};
@@ -10,6 +11,7 @@ function fixture(){
 (async()=>{
   const {c,el}=fixture();let calls=[];c.snapshotRequest=async(...args)=>{calls.push(args);return {saved:[{sheet:c.currentSheetName}]};};
   await c.saveScheduleSnapshot();assert.equal(calls[0][3].body,'signed');assert(el('snapshotNoticeText').textContent.includes('조회한 시간표 저장 완료'));
+  assert.equal(c.cardRosterCache.size,0,'saving a snapshot invalidates the dispatch roster');
   c.snapshotView={savedAt:Date.now()};await c.saveScheduleSnapshot();assert(!calls[1][3],'backup must never become a signed live save');
   assert.match(el('snapshotNoticeText').textContent,/스냅샷 저장 완료/,'show the save result even when a backup is on screen');
   assert.equal(el('snapshotSourceLabel').textContent,'백업 시간표');

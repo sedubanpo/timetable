@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html>
+<html lang="ko">
   <head>
     <meta charset="utf-8">
+    <title>라이브 시간표 · 에스에듀 반포관</title>
     <base target="_top">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/whdtjd5294/whdtjd5294.github.io/main/sedu_logo.png">
+    <link rel="icon" type="image/png" href="https://sedubanpo.github.io/timetable/assets/card-logo.png">
     <script>
       window.SEDU_OPERATION_MEMO_CONFIG = {
         provider: "supabase",
@@ -20,27 +21,101 @@
       .gate-sub, .auth-help, .guide-item, .review-modal-sub, .visitor-lookup-sub { text-wrap: pretty; }
       .icon { width: 18px; height: 18px; vertical-align: text-bottom; fill: currentColor; }
       .watermark-bg { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 400px; opacity: 0.08; pointer-events: none; z-index: 0; }
-      /* 인트로 */
-      #introPage { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--sedu-blue); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
-      .intro-container { display: flex; width: 100%; max-width: 1000px; height: 600px; background: white; border-radius: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); overflow: hidden; border: none; }
-      .intro-left { flex: 1; padding: 40px; background: #fff; display: flex; flex-direction: column; justify-content: center; border-right: 1px solid #eee; }
-      .intro-right { flex: 1.3; padding: 40px; display: flex; flex-direction: column; position: relative; background: #fdfdfd; }
-      #introLoading { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.98); z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-      .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-      .cal-title { font-size: 1.4rem; font-weight: 800; color: var(--primary); }
-      .cal-nav-btn { background: white; border: 1px solid #ddd; border-radius: 8px; padding: 5px 12px; cursor: pointer; font-weight:bold; color:#555; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
-      .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; text-align: center; }
-      .day-name { font-size: 0.85rem; color: #888; padding-bottom: 10px; font-weight: 600; }
-      .day-cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 12px; font-size: 1rem; color: #ddd; cursor: default; transition-property: transform, color, background-color, border-color, box-shadow; transition-duration: 0.2s; transition-timing-function: ease; }
-      .day-active { color: #333; cursor: pointer; background: white; border: 1px solid #eee; font-weight: 600; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
-      .day-active:hover { background: #eef2ff; border-color: var(--accent); color: var(--primary); transform: translateY(-2px); }
-      .day-today { border: 2px solid var(--primary) !important; color: var(--primary) !important; background-color: #f0f4ff !important; font-weight: 900 !important; }
-      .intro-logo { width: 160px; margin-bottom: 15px; }
-      .intro-title { font-size: 1.5rem; font-weight: 800; color: var(--sedu-blue); margin-bottom: 30px; letter-spacing: -0.5px; }
-      .guide-box { display: flex; flex-direction: column; gap: 12px; }
-      .guide-item { display: flex; align-items: center; gap: 12px; font-size: 0.95rem; color: #444; line-height: 1.4; padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
-      .guide-item:last-child { border-bottom: none; }
-      .guide-icon { font-size: 1.2rem; }
+      /* 로그인과 달력은 같은 학원 로고와 배경을 사용한다. */
+      #loginGate, #introPage {
+        position:fixed; inset:0; z-index:50; display:none; overflow:auto; background:white; color:#14254b;
+        font-family:"SEDU Pretendard",Pretendard,"Apple SD Gothic Neo",sans-serif; letter-spacing:-.018em;
+      }
+      #loginGate { z-index:4000; display:flex; }
+      .entry-layout { display:grid; grid-template-columns:48% 1fr; min-height:100%; margin:auto; width:100%; }
+      .entry-brand {
+        background:#070e26 url('https://sedubanpo.github.io/timetable/assets/timetable-desk.webp') center 52% / cover no-repeat;
+        color:white; padding:clamp(42px,8vh,100px) 0 0 11%; box-sizing:border-box;
+      }
+      .entry-wordmark { display:flex; align-items:center; gap:12px; font-size:clamp(17px,1.4vw,24px); font-weight:650; }
+      .gate-logo { width:2.05em; height:2.05em; object-fit:contain; filter:brightness(0) invert(1); }
+      .intro-title { margin-top:clamp(24px,4.5vh,64px); font-size:clamp(44px,4.3vw,76px); font-weight:760; letter-spacing:-.035em; line-height:1.15; }
+      .entry-content { box-sizing:border-box; padding:48px clamp(32px,5vw,96px); display:flex; align-items:center; justify-content:center; }
+      .gate-glass, .intro-right { position:relative; width:100%; max-width:384px; }
+      .intro-right { max-width:448px; }
+      .gate-title { font-size:32px; font-weight:760; letter-spacing:-.035em; line-height:1.25; margin:0; }
+      .gate-sub { margin:10px 0 36px; font-size:16px; line-height:1.55; color:#56657e; }
+      .gate-field-label { display:block; margin:22px 0 9px; font-size:15px; font-weight:650; }
+      .gate-input {
+        width:100%; box-sizing:border-box; border:1px solid #bcc6d6; border-radius:10px; background:white;
+        color:#10203e; font:inherit; font-size:16px; min-height:52px; padding:12px 15px; margin:0;
+        transition:border-color 160ms,box-shadow 160ms;
+      }
+      .gate-input::placeholder { color:#62718a; }
+      .gate-input:hover { border-color:#8797ae; }
+      .gate-input:focus { border-color:#2159b0; box-shadow:0 0 0 3px #e0ecff; outline:0; }
+      .gate-input[aria-invalid="true"] { border-color:#ba293c; }
+      .gate-password { position:relative; }
+      #gatePwInput { padding-right:54px; }
+      .gate-visibility { position:absolute; inset:4px 4px 4px auto; display:grid; place-items:center; width:44px; border:0; border-radius:7px; background:none; color:#586984; cursor:pointer; }
+      .gate-visibility:hover { background:#eef3fb; color:#14254b; }
+      .gate-visibility[aria-pressed="false"] .eye-slash { display:none; }
+      .gate-save-row { display:flex; align-items:center; width:fit-content; gap:9px; min-height:44px; margin:9px 0 19px; font-size:14px; color:#465572; cursor:pointer; }
+      .gate-save-row input { margin:0; width:18px; height:18px; accent-color:#14254b; cursor:pointer; }
+      .gate-btn {
+        width:100%; min-height:52px; border:1px solid transparent; border-radius:10px; padding:12px;
+        font:inherit; font-size:17px; font-weight:680; cursor:pointer; color:white; background:#142958;
+        transition:background-color 180ms,transform 180ms;
+      }
+      .gate-btn:hover { background:#203f7b; }
+      .gate-btn:not(:disabled):not(.loading):active { transform:scale(.985); }
+      .gate-btn.secondary { margin-top:12px; color:#14254b; background:white; border-color:#bcc6d6; }
+      .gate-btn.secondary:hover { background:#f4f7fb; }
+      .gate-error { font-size:14px; color:#ae1c33; line-height:1.45; margin:0 0 16px; }
+      .gate-error:empty, .gate-role-wrap { display:none; }
+      .entry-layout :is(button,input[type=checkbox],.day-active):focus-visible { outline:3px solid #427ada; outline-offset:3px; }
+      #gateLoginProgress .login-progress-text { color:#465572; }
+      #gateLoginProgress .login-progress-fill { background:#245dba; }
+      .intro-login-btn, #teacherLogoutBtn { background:transparent; border:0; color:#485f82; min-height:44px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+      .intro-login-btn:hover, #teacherLogoutBtn:hover { text-decoration:underline; }
+      #teacherLogoutBtn { width:100%; margin-top:16px; }
+      .intro-heading, .cal-header { display:flex; align-items:center; justify-content:space-between; }
+      .intro-heading { margin-bottom:32px; }
+      #introLoading { position:absolute; inset:0; background:white; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+      .cal-header { margin-bottom:12px; }
+      .cal-title { font-size:21px; color:var(--primary); }
+      .cal-nav-btn { display:grid; place-items:center; background:white; border:1px solid #dae1ec; border-radius:9px; width:42px; height:42px; cursor:pointer; font-size:22px; color:#263d68; }
+      .cal-nav-btn:hover { background:#f0f4fc; }
+      .calendar-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:8px; text-align:center; }
+      .day-name { font-size:14px; color:#5e6b80; padding-bottom:10px; font-weight:600; }
+      .day-cell { aspect-ratio:1; display:flex; align-items:center; justify-content:center; border-radius:10px; font-size:16px; color:#aab4c5; cursor:default; border:1px solid transparent; box-sizing:border-box; }
+      .day-active { color:#1c3159; cursor:pointer; background:#f1f5fc; font-weight:650; }
+      .day-active:hover { background:#e1ecff; border-color:#6491df; }
+      .day-today { border:2px solid #1e478f; background:#e6efff; }
+      @media (min-aspect-ratio:17/9) and (min-width:761px) {
+        .entry-brand { background-size:auto 100%; background-color:#060c24; background-position:center bottom; padding-top:6vh; position:relative; isolation:isolate; }
+        .entry-brand::before { content:""; position:absolute; inset:0; z-index:-1; background:inherit; background-size:cover; filter:blur(36px); }
+        .entry-brand::after { content:""; position:absolute; inset:0; z-index:-1; background:inherit; mask-image:linear-gradient(90deg,transparent,black 18% 82%,transparent); }
+        .entry-brand { overflow:hidden; }
+        .intro-title { font-size:min(7vh,64px); }
+      }
+      @media (max-width:760px) {
+        .entry-layout { display:flex; flex-direction:column; }
+        .entry-brand { position:relative; isolation:isolate; background:#060c24; padding:0 clamp(22px,7vw,48px); min-height:clamp(138px,23svh,208px); display:flex; flex-direction:column; justify-content:center; }
+        .entry-brand::after { content:""; position:absolute; inset:0 0 0 auto; width:min(54%,310px); z-index:-1; background:url('https://sedubanpo.github.io/timetable/assets/timetable-desk.webp') center 91% / cover no-repeat; mask-image:linear-gradient(90deg,transparent,#000 38%); }
+        .entry-wordmark { font-size:14px; gap:7px; }
+        .intro-title { margin-top:15px; font-size:clamp(28px,7.7vw,38px); }
+        .entry-content { padding:clamp(30px,6svh,64px) clamp(22px,7vw,48px) max(24px,env(safe-area-inset-bottom)); }
+        #introPage .entry-content { padding-top:24px; }
+        .gate-title { font-size:27px; }
+        .gate-sub { margin:8px 0 26px; font-size:15px; }
+        .intro-heading { margin-bottom:18px; }
+        .intro-right .calendar-grid { gap:4px; }
+      }
+      @media (max-height:660px) and (max-width:760px) {
+        .entry-brand { min-height:94px; }
+        .entry-brand::after { width:123px; background-size:100% auto; background-position:right bottom; }
+        .intro-title { margin-top:6px; font-size:24px; }
+        .entry-content { padding-top:22px; }
+        .gate-sub { margin-bottom:18px; }
+        .gate-field-label { margin:14px 0 6px; }
+        .gate-save-row { margin:6px 0 10px; }
+      }
       /* 모달 공통 */
       #versionModal, #messageModal, #selectionModal, #reviewModal, #authModal, #studentImageModal, #absenceNoticeModal, #attendanceReportModal, #teacherViewLogModal, #operationMemoModal, #teacherAttendanceComposerModal, #attendanceInboxModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; display: none; align-items: center; justify-content: center; }
       .modal-box { background: white; width: 300px; padding: 25px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); text-align: center; }
@@ -53,33 +128,6 @@
       .auth-btn.primary { background: var(--sedu-blue); color: #fff; }
       .auth-btn.secondary { background: #eef2ff; color: #334155; }
       .role-badge { background: #eef2ff; color: #1e3a8a; border: 1px solid #c7d2fe; border-radius: 999px; padding: 6px 10px; font-size: 0.78rem; font-weight: 700; }
-      .intro-login-btn { margin-top: 14px; width: 100%; border: 1px solid #c7d2fe; background: #eef2ff; color: #1e3a8a; border-radius: 10px; padding: 10px; font-weight: 800; cursor: pointer; }
-      #loginGate { position: fixed; inset: 0; z-index: 4000; display: flex; align-items: center; justify-content: center; overflow-y:auto; padding:24px 0; box-sizing:border-box; background:#0b1637; }
-      #loginGate .gate-glass { width:min(440px,calc(100% - 40px)); padding:40px; border:0; border-radius:16px; background:#14254b; backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:0 24px 64px rgba(0,0,0,.28); }
-      #loginGate .gate-logo { width:72px; height:72px; object-fit:contain; margin:0 0 28px; }
-      #loginGate .gate-title { font-size:1.6rem; font-weight:750; text-wrap:balance; margin-bottom:10px; }
-      #loginGate .gate-sub { color:#becce6; font-size:.86rem; line-height:1.6; margin-bottom:28px; }
-      #loginGate .gate-field-label { display:block; color:#d6e1f4; font-size:.78rem; font-weight:650; margin:16px 0 8px; }
-      #loginGate .gate-input { border:1px solid #415477; border-radius:8px; background:#0b1938; min-height:48px; margin:0; padding:12px 14px; color:#fff; caret-color:#93c5fd; }
-      #loginGate .gate-input:focus-visible { outline:2px solid #93c5fd; outline-offset:2px; }
-      #loginGate .gate-input::placeholder { color:#acbddc; }
-      #loginGate .gate-btn { border-radius:8px; min-height:48px; background:#dbeafe; color:#14254b; }
-      #loginGate .gate-btn.secondary { background:#21365e; color:#fff; border-color:#415477; }
-      #loginGate .gate-btn:focus-visible { outline:2px solid #93c5fd; outline-offset:3px; }
-      #loginGate .gate-save-row { margin:12px 0 20px; color:#becce6; font-size:.8rem; }
-      @media(max-width:480px) { #loginGate .gate-glass { padding:28px; } }
-      @media(max-height:650px) { #loginGate { align-items:flex-start; } }
-      .gate-glass { width: min(420px, calc(100% - 32px)); box-sizing: border-box; border-radius: 22px; padding: 24px; background: rgba(255,255,255,0.15); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.35); box-shadow: 0 20px 50px rgba(3, 10, 30, 0.35); color: #fff; }
-      .gate-logo { width: 120px; display:block; margin: 0 auto 14px; filter: brightness(0) invert(1); opacity: 0.95; }
-      .gate-title { font-size: 1.45rem; font-weight: 900; letter-spacing: -0.02em; margin-bottom: 8px; }
-      .gate-sub { font-size: 0.9rem; color: rgba(255,255,255,0.9); margin-bottom: 16px; }
-      .gate-input { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.2); color: #fff; padding: 12px; margin-bottom: 10px; font-size: 0.95rem; outline: none; }
-      .gate-input::placeholder { color: rgba(255,255,255,0.75); }
-      .gate-save-row { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 2px 0 12px; font-size: 0.86rem; color: rgba(255,255,255,0.95); }
-      .gate-save-row input { width: 16px; height: 16px; accent-color: #bfdbfe; cursor: pointer; }
-      .gate-btn { width: 100%; min-height: 44px; border: 0; border-radius: 12px; padding: 12px; font-size: 0.95rem; font-weight: 800; cursor: pointer; background: #ffffff; color: #0b2f79; transition-property: transform, opacity, box-shadow; transition-duration: 180ms; transition-timing-function: ease; }
-      .gate-btn:not(:disabled):not(.loading):active { transform: scale(var(--press-scale)); }
-      .gate-btn.secondary { margin-top: 8px; background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.35); }
       .gate-btn.loading, .auth-btn.loading { opacity: 0.86; cursor: wait; pointer-events: none; box-shadow: 0 10px 24px rgba(59,130,246,0.22); }
       .login-progress { display: none; margin: 12px 0 4px; }
       .login-progress.is-visible { display: block; }
@@ -95,9 +143,6 @@
       .auth-progress .login-progress-fill { box-shadow: 0 0 14px rgba(59,130,246,0.22); }
       .auth-progress .login-progress-text { color: #475569; }
       @keyframes loginProgressShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-      .gate-role-wrap { display: none; margin-top: 14px; }
-      .gate-role-title { margin: 0 0 8px; font-size: 0.9rem; color: rgba(255,255,255,0.95); font-weight: 700; }
-      .gate-tip { margin-top: 10px; font-size: 0.78rem; color: rgba(255,255,255,0.88); }
       /* 리뷰 모달 */
       .review-box { background: white; width: min(1120px, calc(100vw - 40px)); max-height: 88vh; padding: 24px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); display: flex; flex-direction: column; text-align: left;}
       .msg-box { background: white; width: 500px; max-height: 85vh; padding: 30px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); display: flex; flex-direction: column; }
@@ -364,9 +409,6 @@
         .review-timetable { min-width:860px; }
         .review-timetable td { width:190px; min-width:190px; }
       }
-      .ticker-wrap { width: 100%; background: #333; overflow: hidden; height: 30px; line-height: 30px; cursor: pointer; flex-shrink: 0; }
-      .ticker { display: inline-block; white-space: nowrap; padding-left: 100%; animation: ticker 30s linear infinite; color: #fff; font-size: 0.85rem; font-weight: 500; }
-      @keyframes ticker { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(-100%, 0, 0); } }
       /* 메인 페이지 */
       #roomOverviewPage[hidden] { display:none; }
       #roomOverviewBtn { min-height:44px; }
@@ -756,8 +798,23 @@
       .kakao-wrapper { position: fixed; bottom: 20px; right: 20px; z-index: 999; display: flex; flex-direction: column; align-items: center; gap: 5px; }
       .kakao-float { width: 50px; height: 50px; background-color: #FEE500; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px rgba(0,0,0,0.2); cursor: pointer; transition: 0.3s; }
       .kakao-float:hover { transform: translateY(-3px); }
+      body:not(.visitor-lookup-mode) > .kakao-wrapper, .kakao-contact-label { display:none; }
+      .staff-menu-panel .kakao-wrapper { position:static; display:block; border-top:1px solid #edf0f5; padding-top:5px; }
+      .staff-menu-panel .kakao-tooltip { display:none; }
+      .staff-menu-panel .kakao-float {
+        justify-content:flex-start; gap:10px; padding:0 10px; width:auto; height:44px;
+        background:white; box-shadow:none; border-radius:8px; color:#243959; font-size:14px;
+        font-weight:600; text-decoration:none; transform:none; transition:background-color 140ms;
+      }
+      .staff-menu-panel .kakao-float:hover { background:#edf4ff; }
+      .staff-menu-panel .kakao-float:focus-visible { outline:2px solid #2561bf; outline-offset:-2px; }
+      .staff-menu-panel .kakao-contact-label { display:inline; }
+      .staff-menu-panel .kakao-icon { width:17px; height:17px; padding:5px; border-radius:8px; fill:#382222; background:#fee500; }
+      .intro-actions { display:flex; align-items:center; gap:10px; }
+      .intro-actions a { display:inline-flex; align-items:center; min-height:44px; font-size:14px; font-weight:600; color:#485f82; text-decoration:none; }
+      .intro-actions a:hover { text-decoration:underline; }
       .kakao-icon { width: 28px; height: 28px; fill: #000000; }
-      .kakao-tooltip { background: #333; color: white; padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; opacity: 1; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+      .kakao-tooltip { pointer-events:none; background: #333; color: white; padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; opacity: 1; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
       .kakao-tooltip::after { content: ""; position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%); border-width: 5px 5px 0; border-style: solid; border-color: #333 transparent transparent transparent; }
       #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 20px 30px; background: white; border-radius: 20px; border: 1px solid #eee; box-shadow: 0 10px 30px rgba(0,0,0,0.1); display: none; z-index: 1000; flex-direction: column; align-items: center; gap: 10px; }
       .loading-dots { display: flex; gap: 6px; }
@@ -860,7 +917,7 @@
       .teacher-simple-chip.status-notice { background:#f3f4f6; color:#4b5563; border-color:#d1d5db; }
       .teacher-simple-chip.status-normal { background:#ecfccb; color:#3f6212; border-color:#bef264; }
       .teacher-simple-teacher { font-size:0.8rem; color:#475569; font-weight:800; white-space:nowrap; }
-      .img-student-btn { background:#0ea5e9; color:white; border:none; padding:8px 14px; border-radius:6px; font-size:0.9rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:6px; }
+      .img-student-btn { background:#142958; color:white; border:none; padding:8px 14px; border-radius:6px; font-size:0.9rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:6px; }
       .student-img-box { width: 1220px; max-width: 97%; max-height: 90vh; overflow: auto; text-align:left; }
       .student-img-controls { display:flex; gap:8px; margin: 8px 0 12px; flex-wrap: wrap; }
       .student-img-controls input { flex:1; min-width: 180px; padding:10px; border:1px solid #d1d5db; border-radius:8px; }
@@ -1561,18 +1618,6 @@
         #visitorLookupPane { width:calc(100vw - 28px); margin:18px auto; }
         body, html { overflow: auto; }
         input, select, textarea { font-size: 16px !important; }
-        #introPage { padding: 8px; align-items: stretch; }
-        .intro-container { flex-direction: column; height: calc(100vh - 16px); max-height: none; overflow-y: auto; border-radius: 20px; }
-        .intro-left { order: 2; padding: 18px 18px 14px; border-right: none; border-top: 1px solid #eef2f7; }
-        .intro-right { order: 1; padding: 14px 14px 16px; background: #f8fbff; min-height: 360px; }
-        #introLoading { border-radius: 14px; }
-        .cal-header { margin-bottom: 12px; position: sticky; top: 0; z-index: 3; background: #f8fbff; padding-bottom: 8px; }
-        .calendar-grid { gap: 6px; }
-        .day-cell { font-size: 0.92rem; border-radius: 10px; }
-        .intro-logo { width: 120px; margin-bottom: 8px; }
-        .intro-title { font-size: 1.9rem; margin-bottom: 14px; }
-        .guide-item { font-size: 1.02rem; line-height: 1.45; padding: 10px 0; }
-        .intro-login-btn { padding: 12px; font-size: 1rem; }
         table { min-width: 1400px !important; width: auto !important; }
         .table-container { overflow-x: auto !important; }
         th, td, .student-item { font-size: 0.75rem !important; letter-spacing: -0.05em !important; }
@@ -2131,69 +2176,214 @@
       .pc-card .private-label{display:inline-block;margin-bottom:14px;padding:5px 10px;border-radius:6px;background:#263e68;color:#fff;font-size:13px;font-weight:800;letter-spacing:0;}
       .pc-card .lesson .note{background:rgba(255,255,255,.75);border-top-color:#bbc8d8;}
       /* Administrative controls: neutral actions, one operational row and a compact status row. */
-      .staff-toolbar-enabled #mainPage .top-bar {display:block;padding:0;background:#fff;backdrop-filter:none;}
+      /* 조회와 발송은 바로 접근하고, 보조 업무는 목적별로 묶는다. */
+      .staff-toolbar-enabled #mainPage .top-bar { display:block; padding:0; background:white; backdrop-filter:none; }
       .staff-toolbar-enabled .top-bar > .toolbar-first-row,
-      .staff-toolbar-enabled .top-bar > .toolbar-row-break {display:none!important;}
-      .staff-toolbar {width:100%;color:#183252;}
-      .staff-context {display:flex;align-items:center;gap:16px;padding:8px 16px;border-bottom:1px solid #e7ecf2;}
-      .staff-toolbar-embedded .staff-context,.staff-toolbar-embedded #mainPage > .ticker-wrap {display:none!important;}
-      .staff-controls {display:flex;align-items:center;gap:14px;padding:12px 16px;flex-wrap:wrap;}
-      .staff-date,.staff-query,.staff-actions {display:flex;align-items:center;gap:6px;min-width:0;}
-      .staff-query {flex:1;}
-      .staff-actions {margin-left:auto;}
-      .staff-toolbar .search-wrapper {flex:1;min-width:160px;max-width:300px;margin:0;}
-      .staff-toolbar .search-input {width:100%;height:40px!important;border:1px solid #c8d3e0!important;border-radius:8px!important;background:#f7f9fc!important;font-size:13px!important;}
-      .staff-toolbar button,.staff-menu summary {box-sizing:border-box;min-height:40px;height:auto;min-width:0;width:auto;padding:9px 12px;border:1px solid #d3dce7;border-radius:8px;background:#fff;color:#183252;box-shadow:none;font:600 13px/20px Pretendard,sans-serif;white-space:nowrap;cursor:pointer;display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;}
-      .staff-toolbar button:hover,.staff-menu summary:hover {background:#f0f5fb;border-color:#9db2cc;}
-      .staff-toolbar button:focus-visible,.staff-menu summary:focus-visible {outline:2px solid #225bc1;outline-offset:2px;}
-      .staff-toolbar button[hidden] {display:none!important;}
-      .staff-toolbar button:disabled {opacity:.55;cursor:wait;}
-      .staff-toolbar .icon,.staff-toolbar button > svg {width:17px;height:17px;flex:none;}
-      .staff-toolbar #calendarTrigger {background:#edf3ff;border-color:#cfdbf3;color:#193c78;font-weight:800;}
-      .staff-date > .nav-group {display:none!important;}
-      .staff-actions > button > span:not(.attendance-inbox-count) {display:inline!important;}
-      .staff-date > button svg {display:none;}
-      .staff-date > button[aria-label="어제"] span,.staff-date > button[aria-label="내일"] span {font-size:0;}
-      .staff-date > button[aria-label="어제"] span::after {content:'‹';font-size:22px;}
-      .staff-date > button[aria-label="내일"] span::after {content:'›';font-size:22px;}
-      .staff-toolbar #attendanceInboxBtn {position:relative;background:#edf3ff!important;border-color:#cfdbf3;color:#193c78!important;}
-      .staff-toolbar .attendance-inbox-count.is-visible {position:static;display:inline-flex;border-radius:5px;padding:0 5px;background:#215bb9;color:#fff;font-size:11px;}
-      .staff-toolbar .refresh-container {margin:0!important;}
-      .staff-menu {position:relative;}
-      .staff-menu summary {list-style:none;}
-      .staff-menu summary::-webkit-details-marker {display:none;}
-      .staff-menu[open] summary {background:#edf3ff;border-color:#9db2cc;}
-      .staff-menu-panel {position:absolute;right:0;top:calc(100% + 8px);width:260px;max-height:min(70vh,620px);overflow:auto;padding:8px;background:#fff;border:1px solid #d3dce7;border-radius:12px;box-shadow:0 12px 30px #17325326;z-index:150;}
-      .staff-menu-panel section {padding:6px 0;border-bottom:1px solid #edf0f5;}
-      .staff-menu-panel section:last-child {border:0;}
-      .staff-menu-panel section:has(> button[hidden]):not(:has(> button:not([hidden]))) {display:none;}
-      .staff-menu-panel button > .work-tool-art {width:30px;height:30px;fill:none;flex:none;}
-      .staff-menu-panel button:has(.work-tool-art) {gap:10px;padding:5px 9px;}
-      .staff-menu-panel > #studentImageBtn {background:#edf4ff;color:#1d4c89;font-weight:700;}
-      .staff-menu-panel > #studentImageBtn:hover {background:#e1edff;}
-      .staff-menu-panel h3 {margin:4px 10px;color:#65778e;font-size:11px;font-weight:700;}
-      .staff-menu-panel button {width:100%;justify-content:flex-start;border-color:transparent;background:#fff;padding:9px 10px;}
-      .staff-toolbar .toggle-wrapper {display:flex;position:relative;flex-direction:row-reverse;justify-content:space-between;gap:16px;margin:0!important;padding:10px;min-height:42px;}
-      .staff-toolbar .toggle-wrapper span {font-size:13px;line-height:20px;}
-      .staff-status {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:4px 16px;border-top:1px solid #e7ecf2;background:#fafbfd;}
-      .staff-status .attendance-window {flex:1;min-width:180px;height:36px;}
-      .staff-status .attendance-window-items {height:36px;}
-      .staff-status .attendance-window-chip {height:32px;border-radius:6px;}
-      .staff-status #snapshotNotice {margin:0;padding:0;background:transparent;border:0;min-height:36px;gap:8px;flex-wrap:wrap;font-size:11px;}
-      .staff-status #snapshotNotice button,.staff-status .attendance-message-refresh {min-height:30px;padding:4px 8px;font-size:11px;}
-      .staff-status .attendance-message-refresh span {display:none;}
-      .staff-status .snapshot-history-icon svg {width:15px;height:15px;}
-      @media(max-width:1400px){.staff-controls{gap:8px;}.staff-toolbar button,.staff-menu summary{padding-inline:8px;font-size:12px;}.staff-toolbar .search-wrapper{max-width:220px;}}
-      @media(max-width:1100px){.staff-query{flex:1;}.staff-actions{flex-wrap:wrap;margin-left:0;}.staff-controls{gap:10px;}.staff-status #snapshotNotice{width:100%;}}
-      @media(max-width:600px){.staff-controls{padding:10px;}.staff-query{flex-basis:100%;flex-wrap:wrap;}.staff-toolbar .search-wrapper{max-width:none;flex-basis:100%;}.staff-actions{gap:5px;}.staff-actions>.staff-menu{position:static;}.staff-controls{position:relative;}.staff-menu-panel{left:10px;right:10px;top:100%;width:auto;}.staff-status{padding:4px 10px;}.staff-context{flex-wrap:wrap;}}
+      .staff-toolbar-enabled .top-bar > .toolbar-row-break,
+      .staff-toolbar-embedded .staff-context, .staff-date > .nav-group { display:none!important; }
+      .staff-toolbar {
+        --tool-line:#d6dfec; --tool-text:#243959; --tool-active:#eef4ff; --tool-height:40px;
+        width:100%; color:var(--tool-text); font-family:"SEDU Pretendard",Pretendard,"Apple SD Gothic Neo",sans-serif; letter-spacing:-.015em;
+      }
+      .staff-toolbar :is(button,summary,input):focus-visible { outline:2px solid #2561bf; outline-offset:2px; }
+      .staff-toolbar [hidden] { display:none!important; }
+      .staff-toolbar button:disabled { opacity:.58; cursor:wait; }
+      .staff-context, .staff-controls, .staff-status { display:flex; align-items:center; gap:16px; padding:10px 18px; }
+      .staff-context { position:relative; gap:24px; padding-block:6px; border-bottom:1px solid #e5eaf2; }
+      .toolbar-home { display:flex; align-items:center; background:none; border:none; padding:0; gap:9px; cursor:pointer; color:#122653; font:inherit; font-size:19px; font-weight:750; letter-spacing:-.035em; white-space:nowrap; min-height:40px; }
+      .toolbar-home .header-logo-img { width:31px; height:31px; object-fit:contain; }
+      .toolbar-home .home-label { display:flex; gap:6px; align-items:center; margin-left:6px; padding:3px 0 3px 16px; border-left:1px solid var(--tool-line); font-size:13px; color:#425572; font-weight:600; }
+      .toolbar-home:hover .home-label { color:#174d9b; text-decoration:underline; }
+      .toolbar-home .lookup-label, .visitor-lookup-mode .toolbar-home :is(.app-name,.home-label) { display:none; }
+      .visitor-lookup-mode .toolbar-home .lookup-label { display:inline; }
+      .staff-toolbar summary { display:flex; align-items:center; list-style:none; cursor:pointer; }
+      .staff-toolbar summary::-webkit-details-marker { display:none; }
+      .staff-toolbar summary::after, .staff-query #teacherPickerTrigger::after {
+        content:""; display:inline-block; width:6px; height:6px; margin:-3px 2px 0 3px;
+        border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); flex:none;
+      }
+      .staff-toolbar details[open] > summary::after, .staff-query #teacherPickerTrigger[aria-expanded=true]::after { transform:rotate(225deg); margin-top:4px; }
+      .staff-context .ticker-wrap { display:block; min-width:0; margin-right:auto; max-width:min(45vw,660px); }
+      .ticker-wrap summary { gap:8px; min-height:38px; line-height:1.4; color:#475a78; font-size:13px; font-weight:500; }
+      .ticker-wrap summary:hover, .ticker-wrap[open] summary { color:#174d9b; }
+      .ticker-wrap summary strong { color:#1d4988; font-weight:700; }
+      .ticker-wrap summary svg { width:17px; height:17px; color:#265494; flex:none; }
+      #noticePreview { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .staff-menu-panel, .ticker {
+        position:absolute; z-index:150; right:0; top:calc(100% + 6px); box-sizing:border-box;
+        background:white; border:1px solid var(--tool-line); border-radius:12px; box-shadow:0 10px 28px #11285620,0 2px 6px #11285609;
+        padding:8px; width:246px; overflow:auto; overscroll-behavior:contain; max-height:min(620px,100dvh - 128px);
+      }
+      .ticker { z-index:160; top:100%; left:244px; right:auto; width:min(640px,70%); padding:18px 22px; line-height:1.75; white-space:pre-line; overflow-wrap:anywhere; font-size:14px; }
+      body.staff-toolbar-enabled .staff-context #digitalClock { flex-direction:row; gap:10px; align-items:center; margin:0; }
+      .staff-context #digitalClock .clock-date { color:#53627b; font-size:13px; font-weight:550; }
+      .staff-context #digitalClock .clock-time { color:#142958; font-size:18px; font-weight:680; }
+      .staff-context .loading-bar-container { flex:none; gap:6px; width:auto; max-width:none; border-radius:0; padding-left:20px; border-left:1px solid var(--tool-line); margin:0; background:none; color:#526887; font-size:12px; white-space:nowrap; }
+      .staff-context .loading-bar-container::before { content:"다음 갱신"; }
+      .staff-context .loading-bar-fill { display:none; }
+      .staff-context .loading-text-overlay { width:auto; position:static; font-size:13px; color:#314765; font-variant-numeric:tabular-nums; text-shadow:none; }
+      .staff-date, .staff-query, .staff-actions { display:flex; align-items:center; gap:7px; min-width:0; }
+      .staff-date, .staff-actions { flex:none; }
+      .staff-query { flex:1; }
+      .staff-actions { margin-left:auto; }
+      .staff-toolbar .staff-query .search-wrapper { flex:1; min-width:0; max-width:320px; margin:0; order:0; }
+      .staff-query .toolbar-search-icon { top:50%; transform:translateY(-50%); left:12px; color:#506480; }
+      .staff-toolbar #searchInput { box-sizing:border-box; width:100%; height:var(--tool-height)!important; border:1px solid var(--tool-line)!important; border-radius:8px!important; background:#f6f8fc!important; padding:0 8px 0 38px; font:500 14px "SEDU Pretendard",Pretendard,sans-serif; }
+      .staff-toolbar #searchInput:focus { background:white!important; }
+      .staff-toolbar #searchInput::placeholder { color:#5f708b; font-weight:500; }
+      .staff-controls :is(.staff-date>.nav-btn,.calendar-trigger,.teacher-picker-trigger,[id="roomOverviewBtn"],.staff-primary>button,.mobile-toolbar-toggle,.staff-menu summary,.staff-menu-panel button) {
+        box-sizing:border-box; min-height:var(--tool-height); height:auto; min-width:0; width:auto; padding:8px 12px;
+        border:1px solid var(--tool-line); border-radius:8px; background:white; color:var(--tool-text);
+        box-shadow:none; font:620 14px/20px "SEDU Pretendard",Pretendard,sans-serif; letter-spacing:-.02em;
+        white-space:nowrap; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+        transition:background-color 140ms,border-color 140ms,color 140ms;
+      }
+      .staff-controls :is(.staff-date>.nav-btn,.calendar-trigger,.teacher-picker-trigger,[id="roomOverviewBtn"],.staff-primary>button,.mobile-toolbar-toggle,.staff-menu summary,.staff-menu-panel button):hover,
+      .staff-controls .staff-menu[open] > summary { background:var(--tool-active); color:#153f86; }
+      .staff-toolbar .staff-date { gap:0; }
+      .staff-toolbar .staff-date > button:not(.nav-btn-today) { width:36px; padding:0; }
+      .staff-toolbar .staff-date > button[aria-label="어제"] { border-radius:8px 0 0 8px; }
+      .staff-toolbar .staff-date > button[aria-label="내일"] { border-radius:0 8px 8px 0; }
+      .staff-toolbar .staff-date > .nav-btn-today { margin-left:7px; color:#204684; }
+      .staff-date button svg { display:none; }
+      .staff-date > button:not(.nav-btn-today) span { font-size:0; line-height:0; }
+      .cal-nav-btn::before, .calendar-month-nav button::before,
+      .staff-date > button:not(.nav-btn-today) span::after { content:""; display:block; width:7px; height:7px; border:solid currentColor; border-width:0 1.8px 1.8px 0; transform:rotate(135deg); margin:0 -3px 0 0; }
+      .cal-nav-btn[aria-label="다음 달"]::before, .calendar-month-nav button[aria-label="다음 달"]::before,
+      .staff-date > button[aria-label="내일"] span::after { transform:rotate(-45deg); margin-right:3px; }
+      .calendar-month-nav button { display:grid; place-items:center; }
+      .staff-toolbar .staff-date #calendarTrigger { border-inline:0; border-radius:0; color:#112958; font-size:15px; font-weight:720; display:block; max-width:210px; }
+      .staff-toolbar .staff-query #teacherPickerTrigger { display:block; max-width:155px; }
+      .staff-toolbar .staff-query #teacherPickerTrigger::after { margin:0 2px 3px 10px; }
+      .staff-toolbar .staff-query #teacherPickerTrigger[aria-expanded=true]::after { margin-bottom:0; }
+      .staff-toolbar .staff-query #roomOverviewBtn, .staff-toolbar .staff-query #teacherPickerTrigger { border-color:transparent; padding-inline:9px; }
+      .staff-toolbar .staff-actions button > span:not(.attendance-inbox-count) { display:inline; }
+      .staff-toolbar .staff-controls .staff-menu summary { border-color:transparent; padding-inline:9px; }
+      .staff-toolbar .staff-controls .staff-menu summary:hover { background:var(--tool-active); }
+      .staff-toolbar .staff-options { gap:4px; }
+      .staff-toolbar .staff-controls .staff-menu-panel button:focus-visible { outline-offset:-2px; }
+      .staff-toolbar .staff-primary > button svg { width:18px; height:18px; flex:none; }
+      .staff-toolbar .staff-actions #attendanceInboxBtn { background:#edf3fe!important; color:#184482; border-color:#ceddf7; }
+      .staff-toolbar .staff-actions #attendanceInboxBtn:hover { background:#deeaff!important; }
+      .staff-toolbar .attendance-inbox-count.is-visible { position:static; display:inline-flex; box-sizing:border-box; height:20px; min-width:20px; border-radius:6px; padding:0 5px; background:#2459ac; color:white; font-size:12px; }
+      .staff-toolbar .staff-actions #studentImageBtn { background:#142958; border-color:#142958; color:white; padding-inline:16px; }
+      .staff-toolbar .staff-actions #studentImageBtn:hover { background:#20417e; }
+      .staff-menu { position:relative; }
+      .staff-menu-panel section { padding:4px 0 6px; }
+      .staff-menu-panel section + section { border-top:1px solid #edf0f5; }
+      .staff-menu-panel section > button:not(:has(.work-tool-art)) svg { margin-inline:4px; color:#36567f; }
+      .staff-menu-panel section:not(:has(> button:not([hidden],.admin-toolbar-hidden,[style*="display: none"]))) { display:none; }
+      .staff-menu-panel h3 { margin:6px 10px 3px; color:#60718d; font-size:12px; font-weight:650; }
+      .staff-toolbar .staff-menu .staff-menu-panel button { width:100%; justify-content:flex-start; padding:6px 10px; gap:10px; border:none; }
+      .staff-menu-panel button > svg { width:19px; height:19px; flex:none; }
+      .staff-menu-panel button > .work-tool-art { width:27px; height:27px; fill:none; }
+      .staff-toolbar .toggle-wrapper { box-sizing:border-box; display:flex; position:relative; flex-direction:row-reverse; justify-content:space-between; gap:16px; margin:0!important; padding:10px; min-height:44px; }
+      .staff-toolbar .toggle-wrapper span { font-size:14px; line-height:20px; }
+      .staff-status { gap:10px; padding-block:3px; border-top:1px solid #e6ebf3; background:#f6f8fb; font-size:12px; flex-wrap:wrap; }
+      .staff-status .attendance-window { flex:1; min-width:120px; height:36px; }
+      .staff-status .attendance-window-items { height:36px; }
+      .staff-status .attendance-window-chip { height:32px; border-radius:6px; }
+      .staff-status .attendance-window-empty { padding:0; font-size:12px; color:#536582; }
+      .staff-status .refresh-container { margin:0!important; }
+      .staff-status #snapshotNotice { margin:0 0 0 auto; padding:0; background:transparent; border:0; min-height:32px; gap:6px; font-size:12px; }
+      .staff-status #snapshotNoticeText { flex:0 1 auto; }
+      .staff-status #snapshotNotice[data-source=live] #snapshotNoticeText { color:#536582; }
+      .staff-status :is(#snapshotNotice button,.attendance-message-refresh,#refreshBtn) {
+        display:inline-flex; align-items:center; justify-content:center; flex-direction:row; gap:5px; height:auto; width:auto;
+        min-height:32px; min-width:32px; padding:5px 8px; border:1px solid transparent; border-radius:6px; background:transparent;
+        color:#22477d; font:600 12px/1.3 "SEDU Pretendard",Pretendard,sans-serif; white-space:nowrap; cursor:pointer;
+      }
+      .staff-status .attendance-message-refresh span { font:inherit; }
+      .staff-status :is(#snapshotNotice button,.attendance-message-refresh,#refreshBtn):hover { background:#e5edfb; }
+      .staff-status #refreshBtn.attendance-refresh-recommended { background:#fff1f2; border-color:#fb7185; color:#9f1239; }
+      .staff-status #snapshotNotice .snapshot-history-icon { padding:4px; }
+      .staff-status :is(#refreshBtn,.attendance-message-refresh,.snapshot-history-icon) svg { width:16px; height:16px; }
+      @media(max-width:1239px) {
+        .staff-context,.staff-controls,.staff-status { gap:8px; padding-inline:12px; }
+        .staff-toolbar .staff-controls :is(.staff-date>.nav-btn,#calendarTrigger,#teacherPickerTrigger,#roomOverviewBtn,.staff-primary>button,.mobile-toolbar-toggle,.staff-menu summary) { font-size:13px; padding-inline:8px; }
+        .staff-query,.staff-actions { gap:4px; }
+        .staff-context .loading-bar-container { margin-left:8px; padding-left:14px; }
+        .staff-toolbar .staff-date #calendarTrigger { max-width:155px; }
+      }
+      .staff-filters,.staff-options,.staff-primary { display:flex; align-items:center; gap:6px; }
+      .staff-primary { margin-left:6px; }
+      .short-label { display:none; }
+      @media(max-width:1080px) {
+        .staff-controls { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px; padding-block:7px; position:relative; }
+        .staff-query, .staff-actions { display:contents; }
+        .staff-date { grid-area:1 / 1 / 2 / 3; }
+        .staff-primary { grid-area:1 / 3; margin:0; justify-self:end; }
+        .staff-toolbar .staff-query .search-wrapper { grid-area:2 / 1; width:100%; max-width:none; }
+        .staff-filters { grid-area:2 / 2; }
+        .staff-options { grid-area:2 / 3; justify-self:end; }
+        .staff-context .loading-bar-container { display:none; }
+        .staff-status #snapshotNotice[data-default-message] #snapshotNoticeText { display:none; }
+        .staff-menu-panel { max-height:calc(100dvh - 175px); }
+      }
+      @media(max-width:768px) {
+        .staff-toolbar { --tool-height:44px; }
+        .staff-context { padding:2px 10px; gap:10px; }
+        .staff-context .toolbar-home { font-size:16px; gap:5px; min-height:44px; }
+        .staff-context .header-logo-img { width:25px; height:25px; }
+        .staff-context .home-label { padding-left:9px; margin-left:4px; }
+        .staff-context .home-label span, #noticePreview, .staff-context #digitalClock .clock-date { display:none; }
+        .staff-context .ticker-wrap { margin:0 0 0 auto; }
+        .ticker-wrap summary { min-height:44px; gap:5px; }
+        .ticker { left:8px; right:8px; width:auto; }
+        .staff-context #digitalClock .clock-time { font-size:14px; }
+        .staff-controls { padding:6px 10px; }
+        .staff-date { grid-area:1 / 1 / 2 / 3; min-width:0; }
+        .staff-date .calendar-picker { flex:1; min-width:0; max-width:230px; }
+        .staff-toolbar .staff-controls .staff-date #calendarTrigger { max-width:100%; width:100%; }
+        .staff-toolbar .staff-date > button:not(.nav-btn-today) { width:40px; flex:none; }
+        .staff-toolbar .staff-date .nav-btn-today { flex:none; }
+        .staff-actions > .mobile-toolbar-toggle { display:inline-flex!important; grid-area:1 / 3; justify-self:end; }
+        .staff-actions .mobile-toolbar-toggle[aria-expanded=true] { background:#edf3ff; }
+        .staff-toolbar:not(.mobile-tools-open) :is(.staff-filters,.staff-options) { display:none; }
+        .staff-primary { grid-area:2 / 2 / 3 / 4; }
+        .staff-filters { grid-area:3 / 1 / 4 / 3; gap:0; }
+        .staff-options { grid-area:3 / 3; gap:0; }
+        .staff-actions .staff-menu { position:static; }
+        .staff-menu-panel { left:8px; right:8px; top:100%; width:auto; max-height:calc(100dvh - 218px); }
+        .staff-options .staff-menu-panel section { grid-template-columns:repeat(2,minmax(0,1fr)); display:grid; }
+        .staff-options .staff-menu-panel section h3 { grid-column:1/-1; }
+        .staff-toolbar .staff-options .staff-menu-panel section button { padding:6px; gap:6px; font-size:13px; }
+        .staff-status { gap:4px; padding:0 10px; }
+        .staff-status .attendance-window { min-width:0; flex-basis:calc(100% - 104px); }
+        .staff-status .attendance-window:has(span.attendance-window-empty) { display:none; }
+        .staff-status #snapshotNotice { gap:2px; font-size:11px; }
+        .staff-status :is(.attendance-message-refresh,#refreshBtn,#snapshotNotice button) { min-height:40px; min-width:40px; padding-inline:5px; }
+        .staff-status #attendanceMessagesRefreshResult:not(:empty) { left:0; right:auto; }
+        .staff-toolbar .staff-controls #searchInput { padding-left:32px; font-size:16px; }
+        .staff-toolbar .staff-controls #searchInput::placeholder { font-size:13px; }
+        .staff-query .toolbar-search-icon { left:9px; width:16px; }
+      }
+      @media(max-width:540px) {
+        .staff-toolbar .staff-primary > button svg { display:none; }
+        .staff-toolbar .staff-primary { gap:4px; }
+        .staff-toolbar .staff-controls .staff-primary > button { padding-inline:7px; gap:4px; }
+        .staff-toolbar .staff-controls .staff-menu summary,.staff-toolbar .staff-controls :is(#teacherPickerTrigger,#roomOverviewBtn) { font-size:12px; padding-inline:6px; gap:3px; }
+        .staff-toolbar .staff-controls .staff-filters #teacherPickerTrigger { max-width:105px; }
+        .staff-filters { grid-area:3 / 1 / 4 / 4; justify-self:start; }
+        .staff-options { grid-area:3 / 1 / 4 / 4; justify-self:end; }
+        .staff-toolbar .staff-controls .staff-filters .teacher-picker { max-width:100px; }
+      }
+      @media(max-width:374px) {
+        .staff-actions .staff-primary button > span:not(.attendance-inbox-count) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+        .staff-actions .short-label { display:inline; font-style:normal; }
+        .staff-actions .staff-menu-panel { max-height:calc(100dvh - 267px); }
+        .staff-toolbar .staff-options .staff-menu-panel section button { padding:4px; font-size:12px; }
+        .staff-filters, .staff-options { justify-self:stretch; justify-content:space-evenly; }
+        .staff-options { grid-row:4; }
+        .staff-toolbar .staff-context .ticker-wrap svg { display:none; }
+      }
+      @media(max-height:460px) {
+        .staff-toolbar .staff-options .staff-menu-panel { position:fixed; inset:auto 8px 8px auto; max-height:calc(100dvh - 80px); width:min(380px,100vw - 16px); }
+      }
 
-      #scheduleTable .student-item.student-selected {outline:none;background:#fff9d6!important;color:inherit!important;border-radius:4px;box-shadow:inset 3px 0 #e4b929!important;}
-      #scheduleTable .student-item.student-selected .student-info {background:transparent;color:inherit;}
-      #scheduleTable .student-item.student-selected .school-text {color:#607080!important;}
-      #scheduleTable .student-item.student-selected .student-name-button {color:#322a10;text-decoration:none;background:linear-gradient(transparent 36%,#ffe678 36%,#ffe678 91%,transparent 91%);}
+      #scheduleTable .student-item.student-selected .student-info { background:transparent; color:inherit; }
       #scheduleTable button.teacher-name {border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:800;cursor:pointer;}
       #scheduleTable button.teacher-name:focus-visible {outline:2px solid #245ebc;outline-offset:2px;}
-      #scheduleTable .cell-inner.teacher-focused {outline:2px solid #2563b6;outline-offset:-2px;box-shadow:inset 4px 0 #2563b6;border-radius:4px;}
       .time-cell.time-current .time-start,.time-cell.time-current .time-end {visibility:hidden;}
       #liveTimeline {width:48px;height:0;background:none;box-shadow:none;}
       #liveTimeline::before {display:none;}
@@ -2206,11 +2396,11 @@
 
       /* Strong focus remains visible among subject colors and attendance badges. */
       #scheduleTable:has(.student-selected,.teacher-focused) .cell-inner:not(.teacher-focused):not(:has(.student-selected)) {opacity:.48;}
-      #scheduleTable .student-item.student-selected {background:#ffe13b!important;outline:3px solid #ce9700;outline-offset:-1px;box-shadow:inset 6px 0 #c18400!important;color:#241e00!important;opacity:1!important;}
-      #scheduleTable .student-item.student-selected .student-name-button {background:#ffe13b;color:#211900;font-weight:950;}
+      #scheduleTable .student-item.student-selected {border-radius:4px;background:#ffed88!important;outline:2px solid #c48c00;outline-offset:-1px;box-shadow:none!important;color:#241e00!important;opacity:1!important;}
+      #scheduleTable .student-item.student-selected .student-name-button {background:transparent;color:#211900;font-weight:850;text-decoration:none;}
       #scheduleTable .student-item.student-selected .school-text {color:#514817!important;}
       #scheduleTable td:has(>.teacher-focused) {background:#e4efff!important;}
-      #scheduleTable .cell-inner.teacher-focused {position:relative;z-index:3;outline:4px solid #1256c0;outline-offset:-2px;box-shadow:0 0 0 2px #fff,inset 7px 0 #1256c0!important;background:#deebff!important;}
+      #scheduleTable .cell-inner.teacher-focused {position:relative;z-index:3;outline:3px solid #1256c0;outline-offset:-2px;box-shadow:0 0 0 2px white!important;border-radius:4px;background:#deebff!important;}
       #scheduleTable .teacher-focused .is-teacher {background:#1456b8!important;color:#fff!important;}
       #scheduleTable .teacher-focused .teacher-name {color:#fff!important;}
       #scheduleTable .past-row:has(.student-selected,.teacher-focused) {opacity:1!important;filter:none!important;}
@@ -2244,29 +2434,6 @@
 .first-lesson-notice-name{font-weight:800;flex-shrink:0}
 .first-lesson-notice-meta{font-size:12px;font-weight:500;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:768px){
- .staff-context{padding:4px 10px;gap:8px;min-height:32px;flex-wrap:nowrap}
- .staff-context .header-logo-img{height:24px}
- .staff-context .loading-bar-container{margin-left:auto;max-width:52px}
- .staff-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:6px 10px;position:relative}
- .staff-date{grid-column:1;grid-row:1;gap:3px}
- .staff-query,.staff-actions{display:contents}
- .staff-toolbar .search-wrapper{grid-column:1;grid-row:2;min-width:0;max-width:none;width:100%}
- .staff-toolbar .search-input{height:44px!important;font-size:14px!important}
- .staff-toolbar button,.staff-menu summary{min-height:44px;padding:6px 8px;font-size:12px}
- .staff-actions>.mobile-toolbar-toggle{display:inline-flex!important;grid-column:2;grid-row:1}
- .staff-actions>#attendanceInboxBtn{grid-column:2;grid-row:2;font-size:11px;gap:4px}
- .staff-toolbar:not(.mobile-tools-open) .staff-query>#teacherPicker,
- .staff-toolbar:not(.mobile-tools-open) .staff-query>#roomOverviewBtn,
- .staff-toolbar:not(.mobile-tools-open) .staff-actions>:not(.mobile-toolbar-toggle):not(#attendanceInboxBtn){display:none!important}
- .mobile-tools-open .staff-query>#teacherPicker,.mobile-tools-open .staff-query>#roomOverviewBtn{grid-column:auto;min-width:0;max-width:100%}
- .mobile-tools-open .staff-actions>.staff-menu{position:static}
- .staff-menu-panel{left:10px;right:10px;top:100%;width:auto;max-height:55dvh}
- .staff-status{gap:4px;padding:2px 10px;flex-wrap:wrap}
- .staff-status .attendance-window{min-width:0;flex-basis:calc(100% - 48px)}
- .staff-status #snapshotNotice{width:auto;min-height:24px;flex:1;font-size:10px}
- .staff-status .attendance-message-refresh,.staff-status #snapshotNotice button{min-height:44px;min-width:44px}
- .staff-status:has(.attendance-window-empty) .attendance-window{display:none}
- .staff-status:has(.attendance-window-empty) #attendanceMessageTools{margin-left:auto;order:2}
  #firstLessonNotice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;max-height:none;padding:4px 10px;font-size:12px}
  #firstLessonNotice>strong{grid-column:1;grid-row:1;font-size:11px}
  #firstLessonNotice>.first-lesson-dismiss{grid-column:2;grid-row:1 / span 2;padding:4px 8px}
@@ -4107,27 +4274,44 @@ root.TimetableNoticeContactsUI={mount};
 </head>
   <body>
     <div id="loginGate">
-      <div class="gate-glass">
-        <img class="gate-logo" src="https://raw.githubusercontent.com/whdtjd5294/whdtjd5294.github.io/main/sedu_logo.png" alt="SEDU">
-        <div class="gate-title">시간표 접근 인증</div>
-        <div class="gate-sub">강사 계정은 로그인 후 바로 시간표를 확인할 수 있습니다.</div>
-        <label class="gate-field-label" for="gateIdInput">아이디 (휴대폰 번호)</label>
-        <input id="gateIdInput" class="gate-input" type="text" inputmode="tel" autocomplete="username" placeholder="아이디 (휴대폰 번호)" onkeydown="if(event.key==='Enter') submitTeacherLogin('gate');">
-        <label class="gate-field-label" for="gatePwInput">비밀번호</label>
-        <input id="gatePwInput" class="gate-input" type="password" autocomplete="current-password" placeholder="비밀번호" onkeydown="if(event.key==='Enter') submitTeacherLogin('gate');">
-        <label class="gate-save-row"><input id="rememberLoginToggle" type="checkbox">아이디/비밀번호 저장</label>
-        <button id="gateLoginBtn" class="gate-btn" onclick="submitTeacherLogin('gate')">로그인 검증</button>
-        <div id="gateLoginProgress" class="login-progress" role="status" aria-live="polite">
-          <div class="login-progress-track"><div id="gateLoginProgressFill" class="login-progress-fill"></div></div>
-          <div id="gateLoginProgressText" class="login-progress-text">인증 정보를 확인하고 있습니다...</div>
+      <div class="entry-layout">
+        <div class="entry-brand">
+          <div class="entry-wordmark"><img class="gate-logo" src="https://sedubanpo.github.io/timetable/assets/card-logo.png" alt="">에스에듀 반포관</div>
+          <div class="intro-title">라이브 시간표</div>
         </div>
-        <div id="gateRoleWrap" class="gate-role-wrap">
-          <div class="gate-role-title">접근 모드를 선택하세요</div>
-          <button id="gateTeacherModeBtn" class="gate-btn secondary" onclick="completeAccessSelection('teacher')">강사 시간표로 접근</button>
-          <button id="gateAllModeBtn" class="gate-btn secondary" onclick="completeAccessSelection('all')">전체 시간표로 접근</button>
-          <div id="gateRoleTip" class="gate-tip"></div>
+        <div class="entry-content">
+          <div class="gate-glass">
+            <form id="gateCredentials" onsubmit="event.preventDefault(); submitTeacherLogin('gate')" oninput="setGateError('')" aria-labelledby="gateTitle">
+              <h1 id="gateTitle" class="gate-title">로그인</h1>
+              <p class="gate-sub">에스에듀 계정으로 로그인해 주세요.</p>
+              <label class="gate-field-label" for="gateIdInput">아이디 (휴대폰 번호)</label>
+              <input id="gateIdInput" class="gate-input" type="text" inputmode="tel" autocomplete="username" enterkeyhint="next" placeholder="휴대폰 번호 입력" aria-describedby="gateError" aria-required="true">
+              <label class="gate-field-label" for="gatePwInput">비밀번호</label>
+              <div class="gate-password">
+                <input id="gatePwInput" class="gate-input" type="password" autocomplete="current-password" placeholder="비밀번호 입력" aria-describedby="gateError" aria-required="true">
+                <button class="gate-visibility" type="button" aria-label="비밀번호 표시" aria-controls="gatePwInput" aria-pressed="false" onclick="setGateVisibility(this.getAttribute('aria-pressed') !== 'true')">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                    <path d="M1.6 12S5.2 4.8 12 4.8 22.4 12 22.4 12 18.8 19.2 12 19.2 1.6 12 1.6 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="eye-slash" d="M3 3l18 18"/>
+                  </svg>
+                </button>
+              </div>
+              <label class="gate-save-row"><input id="rememberLoginToggle" type="checkbox">아이디·비밀번호 저장</label>
+              <p id="gateError" class="gate-error" role="alert"></p>
+              <button id="gateLoginBtn" class="gate-btn" type="submit">로그인</button>
+              <div id="gateLoginProgress" class="login-progress" role="status" aria-live="polite">
+                <div class="login-progress-track"><div id="gateLoginProgressFill" class="login-progress-fill"></div></div>
+                <div id="gateLoginProgressText" class="login-progress-text">로그인 정보를 확인하고 있습니다.</div>
+              </div>
+            </form>
+            <div id="gateRoleWrap" class="gate-role-wrap">
+              <h1 class="gate-title">시간표 선택</h1>
+              <p class="gate-sub">확인할 시간표를 선택해 주세요.</p>
+              <button id="gateAllModeBtn" class="gate-btn" onclick="completeAccessSelection('all')">전체 시간표</button>
+              <button id="gateTeacherModeBtn" class="gate-btn secondary" onclick="completeAccessSelection('teacher')">강사 시간표</button>
+            </div>
+            <button id="teacherLogoutBtn" type="button" onclick="logoutTeacher()" style="display:none;">로그아웃</button>
+          </div>
         </div>
-        <button id="teacherLogoutBtn" type="button" class="gate-btn secondary" onclick="logoutTeacher()" style="display:none;">로그아웃</button>
       </div>
     </div>
     <div id="mobileLoading">
@@ -4137,9 +4321,40 @@ root.TimetableNoticeContactsUI={mount};
         <div class="mobile-loading-sub">잠시만 기다려주세요</div>
       </div>
     </div>
-    <img src="https://raw.githubusercontent.com/whdtjd5294/whdtjd5294.github.io/main/sedu_logo.png" class="watermark-bg">
-    <div id="introPage"><div class="intro-container"><div class="intro-left"><img src="https://raw.githubusercontent.com/whdtjd5294/whdtjd5294.github.io/main/sedu_logo.png" class="intro-logo"><div class="intro-title">에스에듀 반포관<br>실시간 시간표</div><div class="guide-box"><div class="guide-item"><span class="guide-icon">📅</span><span>우측 달력에서 <strong>진한 날짜</strong>를 클릭하여 조회하세요.</span></div><div class="guide-item"><span class="guide-icon">🔍</span><span><strong>검색창</strong>을 통해 학생/강사를 빠르게 찾을 수 있습니다.</span></div><div class="guide-item"><span class="guide-icon">⚡</span><span>시간표를 열어 두면 <strong>1분마다 변경 여부</strong>를 확인합니다.</span></div><div class="guide-item"><span class="guide-icon">🎨</span><span>강의실별/선생님별로 <strong>색상</strong>이 구분됩니다.</span></div></div><button class="intro-login-btn" onclick="openAuthModal()">강사 로그인</button></div><div class="intro-right"><div id="introLoading"><div class="loading-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div><div style="margin-top:10px; font-weight:bold; color:#555;">일정을 불러오는 중입니다...</div></div><div class="cal-header"><button class="cal-nav-btn" onclick="prevMonth()">&lt;</button><div class="cal-title" id="calTitle"></div><button class="cal-nav-btn" onclick="nextMonth()">&gt;</button></div><div class="calendar-status-row"><div id="calendarLoadStatus" role="status" aria-live="polite" style="font-size:13px;color:#42526b;margin:8px 0;min-height:20px"></div><button id="calendarRetryBtn" type="button" class="calendar-retry" hidden onclick="startAppAfterAuth(true)"><span aria-hidden="true">↻</span> 날짜 새로고침</button></div><div class="calendar-grid" id="calendarGrid"></div></div></div></div>
-    
+    <img src="https://sedubanpo.github.io/timetable/assets/card-logo.png" class="watermark-bg">
+    <div id="introPage">
+      <div class="entry-layout">
+        <div class="entry-brand">
+          <div class="entry-wordmark"><img class="gate-logo" src="https://sedubanpo.github.io/timetable/assets/card-logo.png" alt="">에스에듀 반포관</div>
+          <div class="intro-title">라이브 시간표</div>
+        </div>
+        <div class="entry-content">
+          <div class="intro-right">
+            <div id="introLoading" role="status">
+              <div class="loading-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+              <p>시간표를 불러오고 있습니다.</p>
+            </div>
+            <div class="intro-heading">
+              <h1 class="gate-title">수업일 선택</h1>
+              <div class="intro-actions">
+                <a href="https://pf.kakao.com/_KIZxin/chat" target="_blank" rel="noopener noreferrer" aria-label="카카오톡 문의하기">문의</a>
+                <button class="intro-login-btn" onclick="openAuthModal()">강사 로그인</button>
+              </div>
+            </div>
+            <div class="cal-header">
+              <button class="cal-nav-btn" aria-label="이전 달" onclick="prevMonth()"></button>
+              <div class="cal-title" id="calTitle" aria-live="polite"></div>
+              <button class="cal-nav-btn" aria-label="다음 달" onclick="nextMonth()"></button>
+            </div>
+            <div class="calendar-status-row">
+              <div id="calendarLoadStatus" role="status" aria-live="polite"></div>
+              <button id="calendarRetryBtn" type="button" class="calendar-retry" hidden onclick="startAppAfterAuth(true)"><span aria-hidden="true">↻</span> 날짜 새로고침</button>
+            </div>
+            <div class="calendar-grid" id="calendarGrid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="versionModal"><div class="modal-box"><div class="modal-title">시간표 버전을 선택하세요</div><div class="version-list" id="versionList"></div><div class="close-modal" onclick="closeModal()">취소</div></div></div>
     <div id="messageModal"><div class="msg-box"><div class="modal-title">등원 안내 문자 생성 완료 🎉</div><div style="color:#666; font-size:0.85rem; margin-bottom:10px;">* 아래 내용을 복사해서 사용하세요.</div><textarea id="generatedMsg" class="msg-textarea" readonly></textarea><button class="msg-copy-btn" onclick="copyMessage()">📋 전체 복사하기</button><div class="close-modal" onclick="closeMsgModal()">닫기</div></div></div>
     
@@ -4374,15 +4589,20 @@ root.TimetableNoticeContactsUI={mount};
       <div id="roomOverviewScroll" tabindex="0" role="region" aria-label="시간별 전체 강의실 시간표, 좌우로 스크롤"><table id="roomOverviewTable"></table></div>
     </section>
     <div id="mainPage">
-      <div class="ticker-wrap" aria-label="S-LMS 공지사항">
-         <div class="ticker" id="noticeText">S-LMS 공지사항</div>
-      </div>
+      <details class="ticker-wrap" aria-label="S-LMS 공지사항">
+        <summary><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l13-5v16L7 15H3zM7 9v6l2 6h4l-2-4"/></svg>
+          <strong>공지</strong><span id="noticePreview">S-LMS 공지사항</span>
+        </summary>
+        <div class="ticker" id="noticeText" tabindex="0">S-LMS 공지사항</div>
+      </details>
       <div class="top-bar">
         <div class="toolbar-first-row" role="group" aria-label="시간표 도구">
-        <div class="toolbar-home" onclick="goHome()" style="cursor:pointer; display:flex; align-items:center;">
-             <img src="https://raw.githubusercontent.com/whdtjd5294/whdtjd5294.github.io/main/sedu_logo.png" class="header-logo-img">
-             <span style="margin-left:5px; font-weight:bold; color:#0f1746;">HOME</span>
-        </div>
+        <button type="button" class="toolbar-home" onclick="goHome()">
+          <img src="https://sedubanpo.github.io/timetable/assets/card-logo.png" alt="" class="header-logo-img">
+          <span class="lookup-label">HOME</span>
+          <span class="app-name">라이브 시간표</span>
+          <span class="home-label"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg><span>월간 달력</span></span>
+        </button>
         <div id="digitalClock" class="digital-clock"></div>
         <div class="loading-bar-container"><div class="loading-bar-fill" id="loadingBar"></div><div class="loading-text-overlay" id="loadingText">30:00</div></div>
         
@@ -4396,7 +4616,7 @@ root.TimetableNoticeContactsUI={mount};
         <div id="calendarPicker" class="calendar-picker">
           <button id="calendarTrigger" type="button" class="nav-btn calendar-trigger" aria-expanded="false" aria-controls="calendarPanel" onclick="calendarToggle()">날짜 선택 ▾</button>
           <div id="calendarPanel" class="calendar-panel" hidden role="region" aria-label="시간표 날짜 선택">
-            <div class="calendar-month-nav"><button type="button" aria-label="이전 달" onclick="calendarMoveMonth(-1)">‹</button><strong id="calendarMonthLabel" aria-live="polite"></strong><button type="button" aria-label="다음 달" onclick="calendarMoveMonth(1)">›</button></div>
+            <div class="calendar-month-nav"><button type="button" aria-label="이전 달" onclick="calendarMoveMonth(-1)"></button><strong id="calendarMonthLabel" aria-live="polite"></strong><button type="button" aria-label="다음 달" onclick="calendarMoveMonth(1)"></button></div>
             <div id="calendarDateGrid" class="calendar-grid"></div>
             <p id="calendarHelp" class="calendar-help" role="status">시간표가 있는 날짜만 선택할 수 있습니다.</p>
             <button type="button" id="teacherCalendarRetry" class="nav-btn" hidden onclick="updateTeacherCalendarAvailability(true)">강사 수업일 다시 조회</button>
@@ -4427,19 +4647,13 @@ root.TimetableNoticeContactsUI={mount};
         <label class="toggle-wrapper" style="margin-left:5px;" title="지난 시간대 수업 흐리게 표시"><input type="checkbox" id="dimmingToggle" class="toggle-input" checked onchange="toggleDimming()"><div class="toggle-switch"></div><span>지난 OFF</span></label>
         <label id="hide9Control" class="toggle-wrapper" style="margin-left:5px;" title="9시 선생님 요약표 숨기기"><input type="checkbox" id="hide9amToggle" class="toggle-input" checked onchange="toggle9am()"><div class="toggle-switch"></div><span>9시 OFF</span></label>
         
-        <div class="refresh-container"><button id="refreshBtn" class="refresh-btn" onclick="refreshData()" title="데이터 강제 새로고침"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg></button><div class="update-alert-dot" id="updateAlert"></div><div class="update-tooltip" id="updateText" role="status" aria-live="polite" onclick="refreshData()" style="cursor:pointer">업데이트 확인됨!</div></div><div class="primary-actions">
+        <div class="refresh-container"><button id="refreshBtn" class="refresh-btn" onclick="refreshData()" title="원본에서 시간표 다시 불러오기"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg><span>시간표 갱신</span></button><div class="update-alert-dot" id="updateAlert"></div><div class="update-tooltip" id="updateText" role="status" aria-live="polite" onclick="refreshData()" style="cursor:pointer">업데이트 확인됨!</div></div><div class="primary-actions">
           <button class="excel-btn" onclick="exportScheduleToExcel()" title="시수 저장 (엑셀)">
-            <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" /></svg><span>시수 저장</span>
+            <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" /></svg><span>시수 저장 (엑셀)</span>
           </button>
-          <button id="studentImageBtn" class="img-student-btn" onclick="openStudentImageModal()" title="시간표 발송">
-            <svg class="icon work-tool-art" aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
-                <rect width="32" height="32" rx="9" fill="#e3edff"/>
-                <path fill="#658edb" d="m4 15 12-9 12 9v11H4z"/>
-                <rect x="9" y="6" width="14" height="17" rx="2" fill="#fff"/>
-                <path stroke="#6ca6d9" d="M12 10h8m-8 4h5"/>
-                <path fill="#3573d0" d="m4 15 12 6 12-6v10q0 2-2 2H6q-2 0-2-2z"/>
-                <path fill="#174ea1" d="m5 26 9-8q2-2 4 0l9 8z"/>
-              </svg><span>시간표 발송</span>
+          <button id="studentImageBtn" class="img-student-btn" onclick="openStudentImageModal()" title="시간표 발송" aria-haspopup="dialog">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2.5 15 21.7 10.8 13 2 8.9l19.5-6.4ZM11 13 21 3"/></svg>
+            <span>시간표 발송</span><i class="short-label" aria-hidden="true">발송</i>
           </button>
           <button id="operationMemoBtn" class="operation-memo-btn" onclick="openOperationMemoModal()" style="display:none;" title="운영 메모">
             <svg class="icon work-tool-art" aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
@@ -4509,7 +4723,7 @@ root.TimetableNoticeContactsUI={mount};
 
 
           <button id="attendanceInboxBtn" class="review-btn attendance-inbox-btn" onclick="openAttendanceInbox()" style="display:none;" title="보낸 출결과 접수·처리 기록 확인">
-            <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 3a2 2 0 00-2 2v9a2 2 0 002 2h3.586l2.707 2.707a1 1 0 001.414 0L13.414 16H17a2 2 0 002-2V5a2 2 0 00-2-2H3zm3 5a1 1 0 100 2h8a1 1 0 100-2H6zm0 3a1 1 0 100 2h5a1 1 0 100-2H6z" clip-rule="evenodd"/></svg><span>출결 전달함</span><span id="attendanceInboxCount" class="attendance-inbox-count"></span>
+            <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 3a2 2 0 00-2 2v9a2 2 0 002 2h3.586l2.707 2.707a1 1 0 001.414 0L13.414 16H17a2 2 0 002-2V5a2 2 0 00-2-2H3zm3 5a1 1 0 100 2h8a1 1 0 100-2H6zm0 3a1 1 0 100 2h5a1 1 0 100-2H6z" clip-rule="evenodd"/></svg><span>출결 전달함</span><i class="short-label" aria-hidden="true">출결</i><span id="attendanceInboxCount" class="attendance-inbox-count"></span>
           </button>
           <button id="timetableHandoffBtn" class="review-btn" type="button" onclick="openTimetableHandoff()" title="강사 일일 시간표 작성 및 검토"><svg class="icon work-tool-art" aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
                 <rect width="32" height="32" rx="9" fill="#def1fc"/>
@@ -4527,7 +4741,7 @@ root.TimetableNoticeContactsUI={mount};
         </div>
 <div class="toolbar-row-break" aria-hidden="true"></div><div class="search-wrapper"><svg class="toolbar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" class="search-input" id="searchInput" aria-label="학생 또는 강사 검색" placeholder="학생 / 강사 검색" oninput="searchTable()"></div>
         <section id="attendanceWindow" class="attendance-window" aria-label="오늘 접수된 출결 메시지" hidden></section>
-        <div id="attendanceMessageTools" class="attendance-message-tools" hidden><button class="attendance-message-refresh" type="button" onclick="refreshAttendanceMessages(this)" title="시간표를 다시 불러오지 않고 출결 메시지만 새로고침" aria-label="출결 메시지만 새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/></svg><span>메시지 갱신</span></button><span id="attendanceMessagesRefreshResult" role="status" aria-live="polite"></span></div>
+        <div id="attendanceMessageTools" class="attendance-message-tools" hidden><button class="attendance-message-refresh" type="button" onclick="refreshAttendanceMessages(this)" title="시간표를 다시 불러오지 않고 출결 메시지만 새로고침" aria-label="출결 메시지만 새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/></svg><span>출결 갱신</span></button><span id="attendanceMessagesRefreshResult" role="status" aria-live="polite"></span></div>
         <div id="attendanceRefreshNotice" class="attendance-refresh-notice" role="status" aria-live="assertive">
           <div class="attendance-refresh-notice-main"><div class="attendance-refresh-notice-title">데스크 답변이 도착했습니다</div><div id="attendanceRefreshNoticeCopy" class="attendance-refresh-notice-copy">최신 상태 확인을 위해 새로고침해 주세요.</div></div>
           <button type="button" onclick="refreshData()">새로고침</button>
@@ -4558,7 +4772,7 @@ root.TimetableNoticeContactsUI={mount};
         </div>
       </div>
     </div>
-    <div class="kakao-wrapper"><div class="kakao-tooltip">불편사항 접수 🚀</div><a href="http://pf.kakao.com/_KIZxin/chat" target="_blank" class="kakao-float" title="문의하기"><svg class="kakao-icon" viewBox="0 0 24 24"><path d="M12 3C6.48 3 2 6.48 2 10.76c0 2.75 1.83 5.17 4.59 6.6-.18.66-.67 2.41-.77 2.79-.12.45.17.44.36.32 1.49-.98 3.42-2.26 4.02-2.66.59.08 1.2.13 1.8.13 5.52 0 10-3.48 10-7.76S17.52 3 12 3z"/></svg></a></div>
+    <div class="kakao-wrapper"><div class="kakao-tooltip">불편사항 접수 🚀</div><a href="https://pf.kakao.com/_KIZxin/chat" target="_blank" rel="noopener noreferrer" class="kakao-float" title="문의하기" aria-label="카카오톡 문의하기"><svg class="kakao-icon" viewBox="0 0 24 24"><path d="M12 3C6.48 3 2 6.48 2 10.76c0 2.75 1.83 5.17 4.59 6.6-.18.66-.67 2.41-.77 2.79-.12.45.17.44.36.32 1.49-.98 3.42-2.26 4.02-2.66.59.08 1.2.13 1.8.13 5.52 0 10-3.48 10-7.76S17.52 3 12 3z"/></svg><span class="kakao-contact-label">카카오톡 문의하기</span></a></div>
     <script>
       let currentDate = new Date(); let sheetMap = {}; let availableSheets = []; let clientCache = {}; let currentVersion = ""; let pollingTimer = null; let currentSheetName = ""; let lastData = null;
       let teacherCalendarSheetMap = {}; let teacherCalendarSheets = []; let teacherCalendarReady = false; let teacherCalendarRequestId = 0; let teacherCalendarUnavailable = false;
@@ -7342,8 +7556,8 @@ root.TimetableNoticeContactsUI={mount};
           wrap: document.getElementById(isGate ? 'gateLoginProgress' : 'authLoginProgress'),
           fill: document.getElementById(isGate ? 'gateLoginProgressFill' : 'authLoginProgressFill'),
           text: document.getElementById(isGate ? 'gateLoginProgressText' : 'authLoginProgressText'),
-          defaultLabel: isGate ? '로그인 검증' : '로그인',
-          loadingLabel: isGate ? '검증 중...' : '로그인 중...'
+          defaultLabel: '로그인',
+          loadingLabel: '로그인 중…'
         };
       }
       function startLoginProgress(source) {
@@ -7596,6 +7810,18 @@ root.TimetableNoticeContactsUI={mount};
         applyRoleUi();
         startAppAfterAuth();
       }
+      function setGateVisibility(visible) {
+        document.getElementById('gatePwInput').type = visible ? 'text' : 'password';
+        document.querySelector('.gate-visibility').setAttribute('aria-pressed',String(visible));
+      }
+      function setGateError(message, fieldId) {
+        document.getElementById('gateError').textContent = message;
+        ['gateIdInput','gatePwInput'].forEach(function(id) {
+          var field = document.getElementById(id);
+          if (id === fieldId) { field.setAttribute('aria-invalid','true'); field.focus(); }
+          else field.removeAttribute('aria-invalid');
+        });
+      }
       function submitTeacherLogin(source) {
         var fromGate = source === 'gate';
         var loginId = fromGate ? document.getElementById('gateIdInput').value.trim() : document.getElementById('authIdInput').value.trim();
@@ -7606,7 +7832,13 @@ root.TimetableNoticeContactsUI={mount};
         var remember = fromGate
           ? !!document.getElementById('rememberLoginToggle').checked
           : !!document.getElementById('rememberLoginToggleAuth').checked;
-        if (!loginId || !password) { alert("아이디와 비밀번호를 입력하세요."); return; }
+        if (fromGate) {
+          if (document.getElementById('gateLoginBtn').disabled) return;
+          if (!loginId) return setGateError('등록한 휴대폰 번호를 입력해 주세요.', 'gateIdInput');
+          if (!password) return setGateError('비밀번호를 입력해 주세요.', 'gatePwInput');
+          setGateError('');
+          setGateVisibility(false);
+        } else if (!loginId || !password) { alert("아이디와 비밀번호를 입력하세요."); return; }
         var loginSequence=++timetableLoginSequence;
         startLoginProgress(fromGate ? 'gate' : 'auth');
         resolveLiveFirebaseIdToken(normalizedLoginId, password).then(function(idToken) {
@@ -7615,7 +7847,9 @@ root.TimetableNoticeContactsUI={mount};
           if(loginSequence!==timetableLoginSequence)return;
           if (!res || !res.ok) {
             stopLoginProgress(fromGate ? 'gate' : 'auth', false);
-            alert((res && res.message) || "로그인에 실패했습니다.");
+            var message = (res && res.message) || "아이디와 비밀번호를 확인해 주세요.";
+            if (fromGate) setGateError(message, 'gatePwInput');
+            else alert(message);
             return;
           }
           return assertLiveFirebaseIdentity(res);
@@ -7650,19 +7884,9 @@ root.TimetableNoticeContactsUI={mount};
               document.getElementById('gateRoleWrap').style.display='none';
               stopLoginProgress('gate',true);completeAccessSelection('teacher');return;
             }
-            var gateWrap = document.getElementById('gateRoleWrap');
-            var allBtn = document.getElementById('gateAllModeBtn');
-            var tip = document.getElementById('gateRoleTip');
-            gateWrap.style.display = 'block';
-            if (authState.isMaster) {
-              allBtn.disabled = false;
-              allBtn.style.opacity = '1';
-              tip.textContent = "관리자 계정입니다. 전체/강사 모드 모두 선택 가능합니다.";
-            } else {
-              allBtn.disabled = true;
-              allBtn.style.opacity = '0.45';
-              tip.textContent = "강사 계정은 강사 시간표만 접근 가능합니다.";
-            }
+            document.getElementById('gateCredentials').hidden = true;
+            document.getElementById('gateRoleWrap').style.display = 'block';
+            document.getElementById('gateAllModeBtn').focus();
           } else {
             closeAuthModal();
             clientCache = {};
@@ -7678,7 +7902,8 @@ root.TimetableNoticeContactsUI={mount};
           stopLoginProgress(fromGate ? 'gate' : 'auth', true);
         }).catch(function(err){
           if(loginSequence!==timetableLoginSequence)return;
-          alert("로그인 오류: " + (err && err.message ? err.message : err));
+          if (fromGate) setGateError('로그인 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
+          else alert("로그인 오류: " + (err && err.message ? err.message : err));
           stopLoginProgress(fromGate ? 'gate' : 'auth', false);
         });
       }
@@ -7741,9 +7966,13 @@ root.TimetableNoticeContactsUI={mount};
         applyRoleUi();
         document.getElementById('mainPage').style.display = 'none';
         document.getElementById('gateRoleWrap').style.display = 'none';
+        document.getElementById('gateCredentials').hidden = false;
+        setGateVisibility(false);
+        setGateError('');
         document.getElementById('gateIdInput').value = "";
         document.getElementById('gatePwInput').value = "";
         document.getElementById('loginGate').style.display = 'flex';
+        document.getElementById('gateIdInput').focus();
       }
       function populateTeacherSelector() {
         var sel = document.getElementById('teacherViewSelector');
@@ -7771,7 +8000,7 @@ root.TimetableNoticeContactsUI={mount};
         picker.hidden = !authState.loggedIn || !authState.isMaster || authState.isLookup;
         if (picker.hidden) closeTeacherPicker(false);
         var sel = document.getElementById('teacherViewSelector');
-        document.getElementById('teacherPickerTrigger').textContent = sel.value && sel.value !== "__ALL__" ? "강사: " + sel.value : "전체 시간표";
+        document.getElementById('teacherPickerTrigger').textContent = sel.value && sel.value !== "__ALL__" ? "강사: " + sel.value : "전체 강사";
       }
       function closeTeacherPicker(restoreFocus) {
         document.getElementById('teacherPickerPanel').hidden = true;
@@ -7955,7 +8184,7 @@ root.TimetableNoticeContactsUI={mount};
       }
       var staffToolbarMoves=[], staffToolbarRoot=null;
       function syncStaffToolbar() {
-        var enabled=authState.loggedIn&&!authState.isLookup&&(authState.isMaster||['STAFF','DESK'].includes(authState.role)||window.innerWidth<=768);
+        var enabled=authState.loggedIn&&!authState.isLookup;
         document.body.classList.toggle('staff-toolbar-enabled',!!enabled);
         document.body.classList.toggle('staff-toolbar-embedded',!!enabled&&window.self!==window.top);
         if(!enabled){
@@ -7966,37 +8195,75 @@ root.TimetableNoticeContactsUI={mount};
         if(staffToolbarRoot)return;
         var bar=document.querySelector('#mainPage .top-bar');
         staffToolbarRoot=document.createElement('div');staffToolbarRoot.className='staff-toolbar';
-        staffToolbarRoot.innerHTML='<div class="staff-context"></div><div class="staff-controls"><div class="staff-date" aria-label="날짜 이동"></div><div class="staff-query"></div><div class="staff-actions"></div></div><div class="staff-status"></div>';
+        staffToolbarRoot.innerHTML='<div class="staff-context"></div><div class="staff-controls"><div class="staff-date" role="group" aria-label="날짜 이동"></div><div class="staff-query"></div><div class="staff-actions"><div class="staff-options" id="staffOptions"></div><div class="staff-primary" role="group" aria-label="출결 및 발송"></div></div></div><div class="staff-status"></div>';
         bar.appendChild(staffToolbarRoot);
         var compactToggle=document.createElement('button');compactToggle.type='button';compactToggle.className='mobile-toolbar-toggle';compactToggle.textContent='도구';compactToggle.setAttribute('aria-expanded','false');compactToggle.setAttribute('aria-label','시간표 도구 펼치기');
-        compactToggle.onclick=function(){var open=staffToolbarRoot.classList.toggle('mobile-tools-open');compactToggle.setAttribute('aria-expanded',String(open));compactToggle.textContent=open?'접기':'도구';compactToggle.setAttribute('aria-label',open?'시간표 도구 접기':'시간표 도구 펼치기');};
-        staffToolbarRoot.querySelector('.staff-actions').appendChild(compactToggle);
+        compactToggle.onclick=function(){
+          var open=staffToolbarRoot.classList.toggle('mobile-tools-open');
+          compactToggle.setAttribute('aria-expanded',String(open));
+          compactToggle.textContent=open?'접기':'도구';
+          compactToggle.setAttribute('aria-label',open?'시간표 도구 접기':'시간표 도구 펼치기');
+        };
+        compactToggle.setAttribute('aria-controls','staffFilters staffOptions');
+        staffToolbarRoot.querySelector('.staff-actions').prepend(compactToggle);
         function move(selector,target){var node=document.querySelector(selector);if(!node)return;var marker=document.createComment('toolbar original position');node.before(marker);staffToolbarMoves.push({node:node,marker:marker});target.appendChild(node);}
         var date=staffToolbarRoot.querySelector('.staff-date'),query=staffToolbarRoot.querySelector('.staff-query'),actions=staffToolbarRoot.querySelector('.staff-actions'),status=staffToolbarRoot.querySelector('.staff-status'),context=staffToolbarRoot.querySelector('.staff-context');
-        ['.toolbar-home','#digitalClock','.loading-bar-container'].forEach(function(s){move(s,context);});
+        ['.toolbar-home','.ticker-wrap','#digitalClock','.loading-bar-container'].forEach(function(s){move(s,context);});
         move('.nav-group',date);move('#calendarPicker',date);
         // Keep the calendar between previous and next, and Today at the end.
         var nav=date.querySelector('.nav-group');
         if(nav){Array.from(nav.children).forEach(function(n){move('.nav-group > button[aria-label="'+n.getAttribute('aria-label')+'"]',date);});nav.style.display='none';date.appendChild(date.querySelector('[aria-label="오늘"]'));date.insertBefore(date.querySelector('#calendarPicker'),date.querySelector('[aria-label="내일"]'));}
-        ['.top-bar > .search-wrapper','#teacherPicker','#roomOverviewBtn'].forEach(function(s){move(s,query);});
-        ['#attendanceInboxBtn','.excel-btn','#snapshotSaveBtn'].forEach(function(s){move(s,actions);});
-        function menu(label){var d=document.createElement('details');d.className='staff-menu';d.innerHTML='<summary>'+label+' <span aria-hidden="true">⌄</span></summary><div class="staff-menu-panel"></div>';actions.appendChild(d);d.addEventListener('toggle',function(){if(d.open)staffToolbarRoot.querySelectorAll('details').forEach(function(other){if(other!==d)other.open=false;});});return d.querySelector('.staff-menu-panel');}
+        move('.top-bar > .search-wrapper',query);
+        var filters=document.createElement('div');
+        filters.className='staff-filters'; filters.id='staffFilters';
+        query.appendChild(filters);
+        move('#teacherPicker',filters);
+        move('#roomOverviewBtn',filters);
+        var primary=actions.querySelector('.staff-primary');
+        move('#attendanceInboxBtn',primary);
+        move('#studentImageBtn',primary);
+        function menu(label) {
+          var details=document.createElement('details');
+          details.className='staff-menu';
+          details.innerHTML='<summary>'+label+'</summary><div class="staff-menu-panel"></div>';
+          actions.querySelector('.staff-options').appendChild(details);
+          return details.querySelector('.staff-menu-panel');
+        }
         var tools=menu('업무 도구'),view=menu('보기 설정');
-        function group(label,selectors){var section=document.createElement('section');section.innerHTML='<h3>'+label+'</h3>';tools.appendChild(section);selectors.forEach(function(s){move(s,section);});}
-        move('#studentImageBtn',tools);
+        function group(label,selectors) {
+          var section=document.createElement('section');
+          section.innerHTML='<h3>'+label+'</h3>';
+          tools.appendChild(section);
+          selectors.forEach(function(s){move(s,section);});
+        }
         group('출결',['#absenceNoticeBtn','#attendanceReportBtn']);
         group('시간표 운영',['#operationMemoBtn','button[onclick="runScheduleReview()"]','#teacherViewLogBtn','#timetableHandoffBtn']);
+        group('저장',['.excel-btn','#snapshotSaveBtn']);
         group('방문 화면 관리',['#visitorBannerAdminBtn']);
+        move('.kakao-wrapper',tools);
         ['privacyToggle','timelineToggle','dimmingToggle','hide9amToggle'].forEach(function(id){move('label:has(#'+id+')',view);});
         var labels={privacyToggle:'학생 이름 가리기',timelineToggle:'현재 시간선 표시',dimmingToggle:'지난 수업 흐리게',hide9amToggle:'9시 요약표 숨기기'};
         Object.keys(labels).forEach(function(id){var span=document.getElementById(id).parentElement.querySelector('span');if(span){var original=span.textContent;span.textContent=labels[id];staffToolbarMoves.push({node:span,marker:{replaceWith:function(){span.textContent=original;}}});}});
-        move('.fullscreen-btn',view);move('.refresh-container',actions);
+        move('.fullscreen-btn',view);
         ['#attendanceWindow','#attendanceMessageTools','#snapshotNotice'].forEach(function(s){move(s,status);});
-        tools.addEventListener('click',function(e){if(e.target.closest('button'))tools.parentElement.open=false;});
+        move('.refresh-container',status);
+        tools.addEventListener('click',function(e){if(e.target.closest('button,a'))tools.parentElement.open=false;});
       }
       document.addEventListener('click',function(e){if(staffToolbarRoot)staffToolbarRoot.querySelectorAll('details[open]').forEach(function(d){if(!d.contains(e.target))d.open=false;});});
-      document.addEventListener('keydown',function(e){if(e.key==='Escape'&&staffToolbarRoot){var d=staffToolbarRoot.querySelector('details[open]');if(d){d.open=false;d.querySelector('summary').focus();}}});
-      if(window.matchMedia){var mobileToolbarMedia=window.matchMedia('(max-width:768px)');if(mobileToolbarMedia.addEventListener)mobileToolbarMedia.addEventListener('change',function(){syncStaffToolbar();});}
+      document.addEventListener('keydown',function(e){
+        if(e.key!=='Escape'||!staffToolbarRoot)return;
+        var d=staffToolbarRoot.querySelector('details[open]');
+        if(d){d.open=false;d.querySelector('summary').focus();return;}
+        if(staffToolbarRoot.classList.contains('mobile-tools-open') && e.target.closest('.staff-options,.mobile-toolbar-toggle')){
+          var toggle=staffToolbarRoot.querySelector('.mobile-toolbar-toggle');
+          toggle.click();toggle.focus();
+        }
+      });
+      // Restore the controls when a keyboard user leaves an open popover.
+      document.addEventListener('focusin',function(e){
+        if(!staffToolbarRoot)return;
+        staffToolbarRoot.querySelectorAll('details[open]').forEach(function(d){if(!d.contains(e.target))d.open=false;});
+      });
       function applyRoleUi() {
         syncStaffToolbar();
         document.getElementById('visitorBannerAdminBtn').hidden=!(authState.loggedIn&&authState.isMaster&&!authState.isLookup);
@@ -8094,6 +8361,7 @@ root.TimetableNoticeContactsUI={mount};
         if (authState.isLookup) {
           if (homeWrap) {
             homeWrap.classList.add('lookup-header-toggle');
+            homeWrap.removeAttribute('aria-label');
             homeWrap.setAttribute('onclick', 'toggleVisitorLookupFullDay()');
             homeWrap.setAttribute('title', visitorLookupShowFullDay ? '검색 모드로 돌아가기' : '선택 날짜 전체 시간표 보기');
           }
@@ -8135,7 +8403,8 @@ root.TimetableNoticeContactsUI={mount};
         if (homeWrap) {
           homeWrap.classList.remove('lookup-header-toggle');
           homeWrap.setAttribute('onclick', 'goHome()');
-          homeWrap.removeAttribute('title');
+          homeWrap.setAttribute('title','월간 달력으로 이동');
+          homeWrap.setAttribute('aria-label','라이브 시간표 월간 달력으로 이동');
         }
         document.body.classList.remove('visitor-lookup-mode');
         document.body.classList.remove('visitor-lookup-show-full');
@@ -8188,7 +8457,7 @@ root.TimetableNoticeContactsUI={mount};
           if (studentImageBtn) studentImageBtn.style.display = '';
           document.body.classList.remove('teacher-compact');
         }
-        searchInput.placeholder = isTeacherViewActive() ? "🔍 내 시간표 검색" : "학생·강사 검색";
+        searchInput.placeholder = isTeacherViewActive() ? "내 시간표 검색" : "학생·강사 검색";
         populateMainSheetSelector(currentSheetName);
         syncLookupDimmingState();
       }
@@ -8302,6 +8571,8 @@ root.TimetableNoticeContactsUI={mount};
       var liveNoticeState = { key: "", generation: 0, unsubscribe: null, authUnsubscribe: null };
       function setLiveNotice(text) {
         document.getElementById("noticeText").textContent = text;
+        var preview=document.getElementById("noticePreview");
+        if (preview) preview.textContent=String(text || '').replace(/^📢\s*/, '');
       }
       function stopLiveNotice() {
         liveNoticeState.generation++;
@@ -8642,6 +8913,7 @@ root.TimetableNoticeContactsUI={mount};
         var label = document.getElementById('snapshotSourceLabel');
         if (label) label.textContent = backupAt ? '백업 시간표' : (liveReady ? '실시간 시간표' : '시간표 확인 중');
         bar.setAttribute('data-source', backupAt ? 'backup' : 'live');
+        if (bar.toggleAttribute) bar.toggleAttribute('data-default-message', !backupAt && (!message || message === '원본 조회 기준 · 자동 갱신'));
         var retry = document.getElementById('snapshotRetryBtn');
         if (retry) retry.hidden = !backupAt;
         savedAt = backupAt;
@@ -13153,7 +13425,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         mobileWrap.style.display = 'block';
         mobileWrap.innerHTML = "";
         var toolbarHtml = "<div class='teacher-mobile-toolbar'>" +
-          "<div class='teacher-mobile-toolbar-title'>강사 시간표</div>" +
+          "<div class='teacher-mobile-toolbar-title'>" + (isTeacherViewActive() ? '강사 시간표' : '전체 시간표') + "</div>" +
           "<label class='teacher-mobile-view-toggle'>" +
             "<input type='checkbox' id='teacherSimpleViewToggle' " + (teacherMobileSimpleView ? "checked" : "") + " onchange='toggleTeacherMobileSimpleView()'>" +
             "<span class='teacher-mobile-view-switch'></span>" +
