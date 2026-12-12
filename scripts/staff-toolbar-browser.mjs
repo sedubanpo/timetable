@@ -225,6 +225,12 @@ try{
  const readyHours=transfer.getByRole('button',{name:/저장 예정 .*건 · 강사별 수업 내역 보기/});
  const detailRows=transfer.locator('#hoursGroups tbody tr'),detailStats=transfer.locator('#hoursDetailStats');
  const detailChecks=detailRows.getByRole('checkbox');
+ const bulk=transfer.getByRole('checkbox',{name:'전체 선택',exact:true});
+ const searchBulk=transfer.getByRole('checkbox',{name:'검색 결과 전체 선택',exact:true});
+ const teacherBulk=name=>transfer.getByRole('checkbox',{name:name+' 강사 수업 전체 선택',exact:true});
+ const bulkA=teacherBulk('가상강사'),bulkB=teacherBulk('연습강사');
+ const checkStates=()=>detailChecks.evaluateAll(es=>es.map(e=>e.checked));
+ const toggleState=box=>box.evaluate(e=>e.indeterminate?'mixed':e.checked);
  const detailData=row=>row.locator('td:not(:first-child)').allTextContents();
  const findLesson=transfer.getByRole('searchbox',{name:'저장 예정 강사 또는 학생 검색'});
  const backToPlan=transfer.getByRole('button',{name:'미리보기로 돌아가기'});
@@ -262,18 +268,44 @@ try{
  assert.deepEqual(await firstTeacher.locator('thead tr:last-child th').allTextContents(),['전송','학생명','수업 시간','출결 상태','시수']);
  assert.deepEqual(await detailData(detailRows.first()),['가상학생','10:00–12:00','출석','2시간']);
  assert.deepEqual(await detailData(detailRows.last()),['테스트학생','18:00–19:00','당일취소','0분']);
+ // The master checkbox must not opt in a pending review, even after deselect/reselect.
+ assert.equal(await toggleState(bulk),true);
+ assert.equal(await toggleState(bulkA),true);
+ await bulk.press('Space');
+ assert(await bulk.evaluate(e=>e===document.activeElement));
+ assert.deepEqual(await checkStates(),[false,false,false]);
+ assert.equal(await toggleState(bulkA),false);
+ assert.equal(await toggleState(bulkB),false);
+ await bulkA.press('Space');
+ assert.deepEqual(await checkStates(),[true,true,false]);
+ assert.equal(await toggleState(bulk),'mixed');
+ assert.equal(await detailStats.innerText(),'강사 2명 · 선택 2 / 3건 · 합계 4시간');
+ await detailChecks.first().uncheck();
+ assert.equal(await toggleState(bulkA),'mixed');
+ await bulkA.click();
+ assert.deepEqual(await checkStates(),[true,true,false]);
+ await bulk.click();
+ assert.deepEqual(await checkStates(),[true,true,true]);
+ assert.equal(await toggleState(bulkB),true);
+ assert.match(await transfer.locator('#hoursSelectionNote').innerText(),/‘3건 전송’/);
  await findLesson.fill(' 연습강사 ');
- assert.equal(await detailStats.innerText(),'검색 결과 · 선택 1 / 1건 · 합계 0분');
+ assert.equal(await detailStats.innerText(),'선택 1 / 1건 · 합계 0분');
  assert.equal(await detailRows.count(),1);
  await findLesson.fill('신규');
- assert.equal(await detailStats.innerText(),'검색 결과 · 선택 1 / 1건 · 합계 2시간');
+ assert.equal(await detailStats.innerText(),'선택 1 / 1건 · 합계 2시간');
+ await searchBulk.uncheck();
+ assert.deepEqual(await checkStates(),[false]);
+ assert.match(await transfer.locator('#hoursSelectionNote').innerText(),/‘2건 전송’/);
+ await transfer.getByRole('checkbox',{name:'가상강사 강사 검색 결과 전체 선택',exact:true}).check();
+ assert.equal(await toggleState(searchBulk),true);
  await detailChecks.press('Space');
- assert.equal(await detailStats.innerText(),'검색 결과 · 선택 0 / 1건 · 합계 0분');
+ assert.equal(await detailStats.innerText(),'선택 0 / 1건 · 합계 0분');
  assert.match(await transfer.locator('#hoursSelectionNote').innerText(),/‘2건 전송’/);
  assert(await detailChecks.evaluate(e=>e===document.activeElement));
  assert.equal(await detailChecks.isChecked(),false);
  await findLesson.fill('없는학생');
  assert.equal(await detailRows.count(),0);
+ assert(await searchBulk.isDisabled());
  assert(await transfer.getByText('일치하는 강사나 학생이 없습니다.').isVisible());
  await findLesson.fill('');
  assert.equal(await detailRows.count(),3);
@@ -297,7 +329,8 @@ try{
  assert.deepEqual(await counts(),['0건','0건','1건']);
  assert.equal(await sendHours.isVisible(),false);
  await readyHours.click();
- for(const box of await detailChecks.all())await box.check();
+ await bulk.check();
+ assert.deepEqual(await checkStates(),[true,true,true]);
  await backToPlan.click();
  assert.equal(await sendHours.innerText(),'3건 전송');
  await optIn.press('Space');
@@ -341,13 +374,29 @@ try{
    const backHit=await backToPlan.boundingBox();
    assert(backHit && backHit.y>=0 && backHit.y+backHit.height<=(width>640?880:720));
    await page.screenshot({path:out+'/hours-details-'+width+'.png'});
+   await bulkA.uncheck();
+   assert.deepEqual(await checkStates(),[false,false,true,true]);
+   assert.equal(await toggleState(bulk),'mixed');
+   assert.equal(await detailStats.innerText(),'강사 2명 · 선택 2 / 4건 · 합계 3시간');
+   await page.screenshot({path:out+'/hours-bulk-'+width+'.png'});
+   await bulkB.uncheck();
+   assert.equal(await toggleState(bulk),false);
+   assert.equal(await detailRows.nth(2).locator('small').innerText(),'확인 필요');
+   await bulk.check();
+   assert.deepEqual(await checkStates(),[true,true,true,true]);
+   assert.equal(await detailRows.nth(2).locator('small').innerText(),'직접 포함');
    await detailChecks.nth(1).uncheck();
    assert.equal(await detailStats.innerText(),'강사 2명 · 선택 3 / 4건 · 합계 5시간');
    await page.screenshot({path:out+'/hours-selection-'+width+'.png'});
    await findLesson.fill('가상학생');
-   assert.equal(await detailStats.innerText(),'검색 결과 · 선택 2 / 2건 · 합계 5시간');
-   await detailChecks.last().uncheck();
-   assert.equal(await detailStats.innerText(),'검색 결과 · 선택 1 / 2건 · 합계 2시간');
+   assert.equal(await detailStats.innerText(),'선택 2 / 2건 · 합계 5시간');
+   await searchBulk.uncheck();
+   assert.match(await transfer.locator('#hoursSelectionNote').innerText(),/‘1건 전송’/);
+   await transfer.getByRole('checkbox',{name:'가상강사 강사 검색 결과 전체 선택',exact:true}).check();
+   assert.equal(await toggleState(searchBulk),'mixed');
+   assert.equal(await detailStats.innerText(),'선택 1 / 2건 · 합계 2시간');
+   assert(await transfer.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+   await page.screenshot({path:out+'/hours-bulk-search-'+width+'.png'});
    await findLesson.fill('');
    assert.deepEqual(await detailChecks.evaluateAll(es=>es.map(e=>e.checked)),[true,false,false,true]);
    assert.equal(await detailRows.nth(2).locator('small').innerText(),'확인 필요');
@@ -440,7 +489,7 @@ try{
  await readyHours.click();
  assert.equal(await detailRows.count(),1);
  assert.equal(await detailRows.locator('td').nth(2).innerText(),'19:00–20:00');
- await detailChecks.uncheck();
+ await bulk.uncheck();
  await transfer.getByRole('button',{name:'저장 예정 수업 닫기'}).click();
  assert.equal(await evening.isChecked(),false);
  assert.equal(await readyHours.count(),0);
@@ -493,6 +542,33 @@ try{
  await dismissHours.click();
  console.log('PASS individual opt-outs, per-student linking, only checked lessons in isolated save, reset after cancel');
 
+ // In-memory only. A teacher toggle affects all of that teacher's time ranges,
+ // including explicit opt-ins, without adding another pending review.
+ f.stored=[];
+ f.cells={
+   10:[['개별 수학 가상강사T','가상학생 예시고1 정규'],['개별 영어 연습강사T','연습학생 예시고1 정규']],
+   15:[['개별 수학 가상강사T','가상학생 예시고1 정규 확인필요'],['개별 영어 연습강사T','신규학생 예시고1 정규']],
+   19:[[],['개별 영어 연습강사T','연습학생 예시고1 정규 확인필요']]
+ };
+ await quickHours.click();await afternoon.check();
+ await readyHours.click();
+ assert.equal(await detailRows.count(),4);
+ await firstTeacher.locator('thead label').click();
+ assert.deepEqual(await checkStates(),[false,false,true,true]);
+ await backToPlan.click();
+ assert.equal(await afternoon.isChecked(),false);
+ assert.equal(await evening.isChecked(),false);
+ assert.deepEqual(await counts(),['2건','0건','2건']);
+ await readyHours.click();
+ assert.deepEqual(await checkStates(),[false,true,true]);
+ await backToPlan.click();
+ assert.equal(await sendHours.innerText(),'2건 전송');
+ await sendHours.click();
+ await transfer.getByText(/2건을 저장했습니다/).waitFor();
+ assert.deepEqual(f.stored.map(l=>l.studentId+' '+l.start).sort(),['s2 10:00','s3 15:00']);
+ await dismissHours.click();
+ console.log('PASS teacher selection through isolated handler with mixed regular and reviewed lessons');
+
  // A full day scrolls inside the detail pane. No extra request is needed to browse it.
  const roster=['한가람','나예시','다누리','강하늘','가온별','송으뜸','신가람','은다온','오가람','유하늘'];
  f.students.push(...roster.map((name,i)=>student(name,'sample'+i)));
@@ -515,6 +591,13 @@ try{
  const groupPane=transfer.locator('#hoursGroups');
  assert.equal(await detailRows.count(),80);
  assert.equal(await detailStats.innerText(),'강사 2명 · 선택 80 / 80건 · 합계 80시간');
+ await bulk.uncheck();
+ assert.equal(await detailStats.innerText(),'강사 2명 · 선택 0 / 80건 · 합계 0분');
+ await bulkB.check();
+ assert.equal(await detailStats.innerText(),'강사 2명 · 선택 40 / 80건 · 합계 40시간');
+ assert.equal(await toggleState(bulk),'mixed');
+ await bulk.click();
+ assert.deepEqual(await checkStates(),Array(80).fill(true));
  for(const [width,height] of [[1440,880],[320,568],[740,360]]) {
    await page.setViewportSize({width,height});
    assert(await groupPane.evaluate(e=>{
@@ -542,6 +625,8 @@ try{
  assert.equal(await transfer.isVisible(),false);
  assert.equal(await detailRows.count(),0);
  assert.equal(await transfer.locator('#hoursFilter').inputValue(),'');
+ assert.equal(await transfer.locator('#hoursSelectAll').evaluate(e=>e.disabled && !e.checked && !e.indeterminate && !e.onchange),true);
+ console.log('PASS all/teacher checkboxes, mixed states, search scope, zero selections and explicit reviews without writes');
  console.log('PASS grouped teacher details, filtered totals, opt-ins, incomplete result, long lists and role change without writes');
  assert.equal(await dispatch.isVisible(),false);
  assert.equal(await quickHours.isVisible(),false);

@@ -2104,8 +2104,12 @@
         color:var(--hours-ink); font:inherit; background:white; border:1px solid #bdcde2;
       }
       .hours-filter input::placeholder { color:var(--hours-muted); }
-      #hoursDetailStats { flex-basis:100%; font-weight:650; font-variant-numeric:tabular-nums; }
-      #hoursGroups { overflow:auto; overscroll-behavior:contain; padding:0 24px; min-height:0; scrollbar-gutter:stable; }
+      .hours-bulk { flex:1 0 100%; display:flex; align-items:center; justify-content:space-between; gap:10px; margin-block:-6px; }
+      .hours-bulk label { display:flex; gap:8px; align-items:center; min-height:44px; flex:none; font-weight:700; cursor:pointer; }
+      .hours-bulk label:has(:disabled) { cursor:default; color:var(--hours-muted); }
+      #hoursDetailStats { font-weight:650; font-variant-numeric:tabular-nums; text-align:right; text-wrap:balance; }
+      #hoursDetailStats span { white-space:nowrap; }
+      #hoursGroups { --pick-width:9%; overflow:auto; overscroll-behavior:contain; padding:0 24px; min-height:0; scrollbar-gutter:stable; }
       #hoursGroups:focus-visible { outline-offset:-3px; }
       #hoursGroups table { width:100%!important; min-width:0!important; margin-bottom:16px; border-spacing:0; table-layout:fixed; }
       #hoursGroups thead { position:sticky; top:0; z-index:1; }
@@ -2115,9 +2119,11 @@
         background:white; color:#263d61; font-size:14px; font-weight:500; font-variant-numeric:tabular-nums;
       }
       #hoursGroups th { color:var(--hours-muted); font-weight:650; font-size:13px; background:#f7f9fc; padding-block:7px; }
-      #hoursGroups th[colspan] { background:#e9f0fc; color:var(--hours-ink); border-radius:9px 9px 0 0; padding-block:10px; }
-      #hoursGroups th[colspan] > div { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:4px; }
-      #hoursGroups th[colspan] b { font-size:15px; }
+      #hoursGroups th[colspan] { background:#e9f0fc; color:var(--hours-ink); border-radius:9px 9px 0 0; padding:0; }
+      #hoursGroups th[colspan] label { grid-template-columns:var(--pick-width) minmax(0,1fr) auto; border-radius:inherit; }
+      #hoursGroups th[colspan] label:hover { background:#dfeafa; }
+      #hoursGroups th[colspan] b { font-size:15px; justify-self:start; }
+      #hoursGroups th[colspan] span { padding-inline:6px 10px; text-align:right; }
       #hoursGroups tr > :is(:first-child:not([colspan]),:nth-child(4)) { text-align:center; }
       #hoursGroups tr > :nth-child(5) { text-align:right; }
       #hoursGroups td:nth-child(2) { font-weight:650; color:var(--hours-ink); }
@@ -2126,11 +2132,11 @@
       #hoursGroups tbody tr:hover td { background:#f5f9ff; }
       #hoursGroups td:first-child { padding:0; }
       #hoursGroups label { display:grid; place-items:center; min-height:44px; cursor:pointer; }
-      #hoursGroups input { width:18px; height:18px; margin:0; accent-color:var(--hours-ink); cursor:pointer; }
+      #hoursGroups input, .hours-bulk input { width:18px; height:18px; margin:0; accent-color:var(--hours-ink); cursor:inherit; }
       #hoursGroups tr.is-excluded td, #hoursGroups tr.is-excluded small { color:#59687b; background:#f6f7fa; }
       #hoursGroups tr.is-excluded:hover td { background:#eceff4; }
       #hoursGroups tr.is-excluded td:last-child { text-decoration:line-through; }
-      #hoursGroups col:nth-child(1) { width:9%; }
+      #hoursGroups col:nth-child(1) { width:var(--pick-width); }
       #hoursGroups col:nth-child(2) { width:22%; }
       #hoursGroups col:nth-child(3) { width:29%; }
       #hoursGroups col:nth-child(4) { width:21%; }
@@ -2144,15 +2150,14 @@
         .hours-counts #hoursReady { inset-inline:4px; }
         .hours-detail-tools { padding:0 14px 10px; gap:8px; }
         .hours-filter input { font-size:16px; }
-        #hoursDetailStats { font-size:13px; }
-        #hoursGroups { padding:0 10px; scrollbar-gutter:auto; }
+        .hours-bulk { font-size:13px; gap:6px; }
+        .hours-bulk label { gap:6px; }
+        #hoursGroups { --pick-width:13%; padding:0 10px; scrollbar-gutter:auto; }
         #hoursGroups :is(th,td) { padding-inline:2px; font-size:12px!important; letter-spacing:-.025em!important; }
-        #hoursGroups col:nth-child(1) { width:13%; }
         #hoursGroups col:nth-child(2) { width:22%; }
         #hoursGroups col:nth-child(3) { width:30%; }
         #hoursGroups col:nth-child(4) { width:19%; }
         #hoursGroups col:nth-child(5) { width:16%; }
-        #hoursGroups th[colspan] { padding-inline:8px; }
         #hoursGroups th[colspan] b { font-size:14px; }
         #hoursDetails .hours-footer { flex-direction:column; align-items:stretch; gap:9px; }
         #hoursDetails .hours-footer p { flex:none; }
@@ -4937,7 +4942,10 @@ root.TimetableNoticeContactsUI={mount};
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
               <input id="hoursFilter" type="search" aria-label="저장 예정 강사 또는 학생 검색" placeholder="강사 또는 학생 검색" autocomplete="off">
             </label>
-            <p id="hoursDetailStats" role="status" aria-live="polite" aria-atomic="true"></p>
+            <div class="hours-bulk">
+              <label><input type="checkbox" id="hoursSelectAll" autocomplete="off" aria-controls="hoursGroups" disabled><span id="hoursSelectLabel">전체 선택</span></label>
+              <p id="hoursDetailStats" role="status" aria-live="polite" aria-atomic="true"></p>
+            </div>
           </div>
           <div id="hoursGroups" role="region" aria-label="강사별 수업 내역" tabindex="0"></div>
           <div class="hours-footer">
@@ -16189,13 +16197,38 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         }
         function renderLessonGroups(rows) {
           var groups=find('Groups'),filter=find('Filter').value.trim().toLocaleLowerCase('ko');
-          var byTeacher=new Map(),total=0;
-          rows.forEach(function(row){
-            if(filter && !row.name.toLocaleLowerCase('ko').includes(filter) && !row.teacher.toLocaleLowerCase('ko').includes(filter))return;
-            if(!byTeacher.has(row.teacher))byTeacher.set(row.teacher,{rows:[],summary:el('span')});
+          var selectAll=find('SelectAll'),byTeacher=new Map(),controls=new Map();
+          // Both bulk actions only touch visible rows from this detail session.
+          var visible=rows.filter(row=>!filter || row.name.toLocaleLowerCase('ko').includes(filter) ||
+            row.teacher.toLocaleLowerCase('ko').includes(filter));
+          var total=visible.length;
+          visible.forEach(function(row){
+            if(!byTeacher.has(row.teacher))byTeacher.set(row.teacher,{rows:[],summary:el('span'),toggle:el('input')});
             byTeacher.get(row.teacher).rows.push(row);
-            total++;
           });
+          function selectLessons(lessons,checked) {
+            if(!valid() || !state.plan || !state.closeDetails || state.busy)return;
+            lessons.forEach(function(row){
+              if(selected(row)===checked)return;
+              if(row.includeKey)setReviewed(row.includeKey,checked);
+              else if(checked)state.excluded.delete(row.readyKey);
+              else state.excluded.add(row.readyKey);
+              var control=controls.get(row);
+              control.check.checked=checked;
+              control.tr.classList.toggle('is-excluded',!checked);
+              if(control.badge)control.badge.textContent=checked?'직접 포함':'확인 필요';
+            });
+            updateTotals();
+            updatePreview(state.plan);
+          }
+          function updateToggle(toggle,count,size) {
+            toggle.disabled=!size;
+            toggle.checked=size>0 && count===size;
+            toggle.indeterminate=count>0 && count<size;
+            toggle.parentElement.title=size?size+'건 모두 '+(toggle.checked?'선택 해제':'선택'):'선택할 수업이 없습니다.';
+          }
+          find('SelectLabel').textContent=filter?'검색 결과 전체 선택':'전체 선택';
+          selectAll.onchange=function(){selectLessons(visible,selectAll.checked);};
           // Keep the row and keyboard focus in place while updating visible subtotals.
           function updateTotals() {
             var count=0,minutes=0;
@@ -16203,10 +16236,12 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               var n=0,sum=0;
               group.rows.forEach(function(row){if(selected(row)){n++;sum+=row.minutes;}});
               count+=n;minutes+=sum;
+              updateToggle(group.toggle,n,group.rows.length);
               group.summary.textContent=(n===group.rows.length?n:n+' / '+group.rows.length)+'건 · '+hoursDuration(sum);
             });
-            find('DetailStats').textContent=(filter?'검색 결과':'강사 '+byTeacher.size+'명')+
-              ' · 선택 '+count+' / '+total+'건 · 합계 '+hoursDuration(minutes);
+            updateToggle(selectAll,count,total);
+            find('DetailStats').replaceChildren(filter?'':'강사 '+byTeacher.size+'명 · ',
+              el('span','선택 '+count+' / '+total+'건'),' · ',el('span','합계 '+hoursDuration(minutes)));
             var all=plannedCount(state.plan);
             find('SelectionNote').textContent=all?'미리보기에서 ‘'+all+'건 전송’을 눌러야 저장됩니다.':'전송할 수업을 선택해 주세요.';
           }
@@ -16216,9 +16251,12 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             table.setAttribute('aria-label',teacher+' 강사 저장 예정 수업');
             for(var i=0;i<5;i++)cols.append(el('col'));
             table.append(cols);
-            var head=table.createTHead(),title=el('th'),line=el('div');
+            var head=table.createTHead(),title=el('th'),line=el('label');
             title.colSpan=5;
-            line.append(el('b',teacher+' 강사'),group.summary);
+            group.toggle.type='checkbox';group.toggle.autocomplete='off';
+            group.toggle.setAttribute('aria-label',teacher+' 강사 '+(filter?'검색 결과':'수업')+' 전체 선택');
+            group.toggle.onchange=function(){selectLessons(group.rows,group.toggle.checked);};
+            line.append(group.toggle,el('b',teacher+' 강사'),group.summary);
             title.append(line);head.insertRow().append(title);
             var labels=head.insertRow();
             ['전송','학생명','수업 시간','출결 상태','시수'].forEach(function(text){
@@ -16235,16 +16273,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               label.append(check);cell.append(label);
               var badge=row.includeKey?el('small',check.checked?'직접 포함':'확인 필요'):null;
               if(badge)student.append(badge);
-              check.onchange=function(){
-                if(!valid() || !state.plan || state.busy)return;
-                if(row.includeKey)setReviewed(row.includeKey,check.checked);
-                else if(check.checked)state.excluded.delete(row.readyKey);
-                else state.excluded.add(row.readyKey);
-                tr.classList.toggle('is-excluded',!check.checked);
-                if(badge)badge.textContent=check.checked?'직접 포함':'확인 필요';
-                updateTotals();
-                updatePreview(state.plan);
-              };
+              controls.set(row,{tr,check,badge});
+              check.onchange=function(){selectLessons([row],check.checked);};
               if(row.minutes===0)status.className='is-absent';
               tr.append(cell,student,el('td',time),status,el('td',hoursDuration(row.minutes)));
             });
@@ -16278,7 +16308,11 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           };
           state.closeDetails=function(restore){
             state.closeDetails=null;
-            filter.oninput=find('Back').onclick=null;
+            var selectAll=find('SelectAll');
+            selectAll.onchange=filter.oninput=find('Back').onclick=null;
+            selectAll.checked=selectAll.indeterminate=false;
+            selectAll.disabled=true;selectAll.parentElement.removeAttribute('title');
+            find('SelectLabel').textContent='전체 선택';
             filter.value='';groups.replaceChildren();groups.style.height='';
             find('DetailScope').textContent=find('DetailStats').textContent=find('SelectionNote').textContent='';
             panel.hidden=true;
