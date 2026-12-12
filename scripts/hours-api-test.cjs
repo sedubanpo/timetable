@@ -4,6 +4,50 @@ const assert=require('node:assert/strict');
 const {saveReady}=require('../snapshot-functions/hours-api');
 const {fixture,date,sheet,staff,sourceUrl,student}=require('./hours-setup.cjs');
 
+test('preview details follow the intranet attendance labels, teaching scope and per-student minutes without writes',async()=>{
+  const f=fixture();
+  f.cells[10][0][1]+=' 10:30~11:00 개인메모';
+  f.cells[10][1]=['개별 영어 연습강사T','연습학생 예시고1 당일취소'];
+  f.cells[12]=[['개별 수학 가상강사T','신규학생 예시고1 결석예고']];
+  f.cells[14]=[[],['개별 사탐 연습강사T','가상학생 예시고1 오늘만 확인필요 설명','미등록학생 예시고1 정규']];
+  const base=await f.call(),p=await f.call({withDetails:true});
+  assert(!Object.hasOwn(base,'details'));
+  assert.equal(base.proof,p.proof);
+  assert.equal(p.ready,3);
+  assert.equal(p.review.length,2);
+  const includeKey=p.review.find(row=>row.name==='가상학생').includeKey;
+  assert(includeKey);
+  assert.deepEqual(p.details,[
+    {teacher:'가상강사',name:'가상학생',start:'10:30',end:'11:00',status:'출석',minutes:30},
+    {teacher:'가상강사',name:'신규학생',start:'12:00',end:'13:00',status:'결석예고',minutes:0},
+    {teacher:'연습강사',name:'연습학생',start:'10:00',end:'11:00',status:'당일취소',minutes:0},
+    {teacher:'연습강사',name:'가상학생',start:'14:00',end:'15:00',status:'출석',minutes:60,includeKey}
+  ]);
+  const scoped=await f.call({withDetails:true,teacher:'가상강사'});
+  assert.deepEqual(scoped.details,p.details.slice(0,2));
+  assert.equal((await f.call({withDetails:'true'})).code,'BAD_REQUEST');
+  assert.equal((await f.call({details:p.details})).code,'BAD_REQUEST');
+  assert.equal((await f.send(p,{withDetails:true})).code,'BAD_REQUEST');
+  assert.equal(f.locks.size,0);
+  assert.equal(f.writes.length,0);
+});
+
+test('detail rows merge continuous lessons and drop duplicates and blocked conflicts',async()=>{
+  const f=fixture();
+  f.cells[11]=[f.cells[10][0]];
+  const p=await f.call({withDetails:true});
+  assert.deepEqual(p.details,[{teacher:'가상강사',name:'가상학생',start:'10:00',end:'12:00',status:'출석',minutes:120}]);
+  await f.send(p);
+  const replay=await f.call({withDetails:true});
+  assert.equal(replay.duplicate,1);
+  assert.deepEqual(replay.details,[]);
+  f.stored[0].end='10:30';
+  const changed=await f.call({withDetails:true});
+  assert.equal(changed.review.length,1);
+  assert.deepEqual(changed.details,[]);
+  assert.equal(f.writes.length,1);
+});
+
 test('fresh scoped source → preview, explicit commit, repeat is a no-op and no tuition/dispatch operation',async()=>{
   const f=fixture();
   f.cells[11]=[['개별 수학 가상강사T','가상학생 예시고1 정규'],['개별 영어 연습강사T','연습학생 예시고1 당일취소']];

@@ -189,16 +189,20 @@ try{
  const f=fixture(),calls=[],downloads=[];
  f.cells[10][0].push('신규학생 예시고1 직보');
  f.cells[11]=[['개별 수학 가상강사T','가상학생 예시고1 정규','신규학생 예시고1 직보']];
- f.cells[18]=[[],['개별 국어 연습강사T','테스트학생 검증고2 정규']];
+ f.cells[18]=[[],['개별 국어 연습강사T','테스트학생 검증고2 당일취소']];
  f.students.push(student('테스트학생','s4','검증고','2'));
  page.on('download',d=>downloads.push(d.suggestedFilename()));
+ let truncateDetails=false;
  await page.route('**/timetableHoursApi',async route=>{
    const request=route.request(),body=request.postDataJSON();
    assert.equal(request.headers().authorization,'Bearer fixture-token');
    assert.equal(body.sheet,sheet);
    assert(!JSON.stringify(body).includes('학생'));
+   if(body.action==='preview')assert.equal(body.withDetails,true);
+   else assert(!Object.hasOwn(body,'withDetails'));
    calls.push(body.action);
    const {status,...response}=await f.call(body);
+   if(truncateDetails)response.details.pop();
    await route.fulfill({status,json:response,headers:{'Access-Control-Allow-Origin':'*'}});
  });
  await page.clock.setSystemTime(new Date('2026-12-12T10:15:30+09:00'));
@@ -213,6 +217,10 @@ try{
  },sheet);
  const transfer=page.locator('#hoursTransferDialog'),quickHours=page.locator('#hoursTransferQuickBtn');
  const sendHours=transfer.locator('#hoursPrimary'),dismissHours=transfer.locator('#hoursCancel');
+ const readyHours=transfer.getByRole('button',{name:/저장 예정 .*건 · 강사별 수업 내역 보기/});
+ const detailRows=transfer.locator('#hoursGroups tbody tr'),detailStats=transfer.locator('#hoursDetailStats');
+ const findLesson=transfer.getByRole('searchbox',{name:'저장 예정 강사 또는 학생 검색'});
+ const backToPlan=transfer.getByRole('button',{name:'미리보기로 돌아가기'});
  await page.setViewportSize({width:1440,height:880});
  await page.screenshot({path:out+'/hours-toolbar.png',clip:{x:0,y:0,width:1440,height:310}});
  // Preview-only check: three adjacent cells should show one literal source note.
@@ -234,6 +242,32 @@ try{
  assert.match(await optIn.getAttribute('aria-label'),/가상학생.*15:00–18:00/);
  assert.equal(await optIn.getAttribute('aria-describedby'),'hoursReason0 hoursNotes0');
  assert.deepEqual(await counts(),['3건','0건','1건']);
+ assert.equal(await sendHours.innerText(),'3건 전송');
+ await readyHours.press('Enter');
+ assert.equal(await sendHours.isVisible(),false);
+ assert.equal(await transfer.locator('#hoursTitle').innerText(),'저장 예정 수업');
+ assert.equal(await detailStats.innerText(),'강사 2명 · 수업 3건 · 합계 4시간');
+ assert.equal(await detailRows.count(),3);
+ assert.equal(await detailRows.locator('small').count(),0);
+ const firstTeacher=transfer.getByRole('table',{name:'가상강사 강사 저장 예정 수업'});
+ assert.equal(await firstTeacher.locator('thead span').innerText(),'2건 · 4시간');
+ assert.deepEqual(await firstTeacher.locator('thead tr:last-child th').allTextContents(),['학생명','수업 시간','출결 상태','시수']);
+ assert.deepEqual(await detailRows.first().locator('td').allTextContents(),['가상학생','10:00–12:00','출석','2시간']);
+ assert.deepEqual(await detailRows.last().locator('td').allTextContents(),['테스트학생','18:00–19:00','당일취소','0분']);
+ await findLesson.fill(' 연습강사 ');
+ assert.equal(await detailStats.innerText(),'강사 1명 · 검색 결과 1 / 3건 · 합계 0분');
+ assert.equal(await detailRows.count(),1);
+ await findLesson.fill('신규');
+ assert.equal(await detailStats.innerText(),'강사 1명 · 검색 결과 1 / 3건 · 합계 2시간');
+ await findLesson.fill('없는학생');
+ assert.equal(await detailRows.count(),0);
+ assert(await transfer.getByText('일치하는 강사나 학생이 없습니다.').isVisible());
+ await findLesson.fill('');
+ assert.equal(await detailRows.count(),3);
+ await page.keyboard.press('Escape');
+ assert(await readyHours.evaluate(e=>e===document.activeElement));
+ assert.equal(await detailRows.count(),0);
+ assert.equal(await optIn.isChecked(),false);
  assert.equal(await sendHours.innerText(),'3건 전송');
  await optIn.press('Space');
  assert(await optIn.isChecked());
@@ -266,6 +300,22 @@ try{
    assert(Math.abs((await transfer.locator('.hours-include').boundingBox()).y-hit.y)<2,'stable checkbox position at '+width);
    assert.match(await transfer.locator('#hoursStatus').innerText(),/선택한 1건.*총 4건/);
    await page.screenshot({path:out+'/hours-included-'+width+'.png'});
+   await readyHours.click();
+   assert.equal(await detailStats.innerText(),'강사 2명 · 수업 4건 · 합계 7시간');
+   assert.equal(await detailRows.count(),4);
+   assert.equal(await detailRows.nth(2).locator('small').innerText(),'직접 포함');
+   assert.equal(await detailRows.nth(2).locator('td').nth(1).innerText(),'15:00–18:00');
+   assert(await transfer.evaluate(e=>[e,e.querySelector('#hoursGroups')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+   assert.equal(await sendHours.isVisible(),false);
+   const backHit=await backToPlan.boundingBox();
+   assert(backHit && backHit.y>=0 && backHit.y+backHit.height<=(width>640?880:720));
+   await page.screenshot({path:out+'/hours-details-'+width+'.png'});
+   await findLesson.fill('가상학생');
+   assert.equal(await detailStats.innerText(),'강사 2명 · 검색 결과 2 / 4건 · 합계 5시간');
+   await backToPlan.click();
+   assert(await readyHours.evaluate(e=>e===document.activeElement));
+   assert(await optIn.isChecked());
+   assert.equal(await sendHours.innerText(),'4건 전송');
    await optIn.uncheck();
    assert.equal(await sendHours.innerText(),'3건 전송');
    assert.deepEqual(await counts(),['3건','0건','1건']);
@@ -305,6 +355,7 @@ try{
  await page.screenshot({path:out+'/hours-mobile.png'});
  await transfer.locator('select').selectOption({index:1});
  assert.equal(await sendHours.innerText(),'학생 연결 확인');
+ assert.equal(await readyHours.count(),0);
  await sendHours.click();await sendHours.waitFor();
  assert.equal(await sendHours.innerText(),'3건 전송');
  assert.equal(await optIn.isChecked(),false);
@@ -329,6 +380,7 @@ try{
  await quickHours.click();await sendHours.waitFor();
  assert.equal(await optIn.count(),2);
  assert.equal(await sendHours.innerText(),'다시 확인');
+ assert.equal(await readyHours.count(),0);
  assert.deepEqual(await counts(),['0건','3건','4건']);
  const afternoon=transfer.getByRole('checkbox',{name:/15:00–16:00/});
  const evening=transfer.getByRole('checkbox',{name:/19:00–20:00/});
@@ -339,6 +391,10 @@ try{
  assert.equal(await sendHours.innerText(),'2건 전송');
  await afternoon.uncheck();
  assert.equal(await sendHours.innerText(),'1건 전송');
+ await readyHours.click();
+ assert.equal(await detailRows.count(),1);
+ assert.equal(await detailRows.locator('td').nth(1).innerText(),'19:00–20:00');
+ await transfer.getByRole('button',{name:'저장 예정 수업 닫기'}).click();
  assert.equal(await evening.isChecked(),true);
  assert.equal(f.writes.length,1);
  await transfer.locator('select').selectOption({index:1});
@@ -359,7 +415,50 @@ try{
  console.log('PASS review opt-in, live totals, zero ready, cancel and student link reset, isolated mock save');
  console.log('PASS synthetic timetable → signed preview → student review → explicit intranet save; source changes, double click, retries, focus and no download');
 
+ // A full day scrolls inside the detail pane. No extra request is needed to browse it.
+ const roster=['한가람','나예시','다누리','강하늘','가온별','송으뜸','신가람','은다온','오가람','유하늘'];
+ f.students.push(...roster.map((name,i)=>student(name,'sample'+i)));
+ f.stored=[];f.cells={};
+ for(let hour=8;hour<=22;hour+=2) {
+   f.cells[hour]=['가상강사','연습강사'].map((name,i)=>[
+     '개별 수학 '+name+'T',...roster.slice(i*5,i*5+5).map(n=>n+' 예시고1 정규')
+   ]);
+ }
+ const callsBefore=calls.length,writesBefore=f.writes.length;
+ truncateDetails=true;
+ await quickHours.click();
+ await transfer.getByText(/상세 내역이 일치하지 않습니다/).waitFor();
+ assert.equal(await readyHours.count(),0);
+ assert.equal(await sendHours.innerText(),'다시 확인');
+ await dismissHours.click();
+ truncateDetails=false;
+ await quickHours.click();
+ await readyHours.click();
+ const groupPane=transfer.locator('#hoursGroups');
+ assert.equal(await detailRows.count(),80);
+ assert.equal(await detailStats.innerText(),'강사 2명 · 수업 80건 · 합계 80시간');
+ for(const [width,height] of [[1440,880],[320,568],[740,360]]) {
+   await page.setViewportSize({width,height});
+   assert(await groupPane.evaluate(e=>{
+     if(e.clientHeight<100 || e.scrollHeight<=e.clientHeight || e.scrollWidth>e.clientWidth+1)return false;
+     e.scrollTop=e.scrollHeight;
+     const bounds=e.getBoundingClientRect(),last=e.lastElementChild;
+     const head=last.tHead.getBoundingClientRect(),row=last.tBodies[0].lastElementChild.getBoundingClientRect();
+     return Math.abs(head.top-bounds.top)<2 && row.top>=head.bottom-1 && row.bottom<=bounds.bottom+1;
+   }),'last student and sticky teacher visible at '+width);
+   assert(await backToPlan.evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
+ }
+ await findLesson.fill(roster[0]);
+ assert.equal(await detailRows.count(),8);
+ assert.equal(await groupPane.evaluate(e=>e.scrollTop),0);
+ assert.deepEqual(calls.slice(callsBefore),['preview','preview']);
+ assert.equal(f.writes.length,writesBefore);
+ await page.setViewportSize({width:390,height:720});
  await page.evaluate(()=>{authState.isMaster=false;authState.role='TEACHER';accessMode='teacher';applyRoleUi();});
+ assert.equal(await transfer.isVisible(),false);
+ assert.equal(await detailRows.count(),0);
+ assert.equal(await transfer.locator('#hoursFilter').inputValue(),'');
+ console.log('PASS grouped teacher details, filtered totals, opt-ins, incomplete result, long lists and role change without writes');
  assert.equal(await dispatch.isVisible(),false);
  assert.equal(await quickHours.isVisible(),false);
  assert(await page.locator('#attendanceInboxBtn').isVisible());

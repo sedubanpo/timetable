@@ -5,7 +5,7 @@ const {studentNameKey,directorySchoolKey,isBackupSheet}=require('./alimtalk-cont
 const {buildScheduleHoursRows}=require('./hours-grid');
 const {
   readTimesheetRows,resolveStoredOrigins,referenceMonth,reimportTarget,importChanged,
-  fingerprint,timeSpan,dailyLesson,isNonStudent
+  fingerprint,timeSpan,dailyLesson,isNonStudent,attendanceLabels
 }=require('./hours-import.cjs');
 
 const hash=value=>crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -156,6 +156,17 @@ function buildPlan(source,students,stored,choices,opaque,expires) {
   return {ready,review,selectable,duplicate,total:resolved.length};
 }
 
+// Display the same per-student duration and status as the intranet daily workspace.
+// Do not serialize internal IDs, notes or billing fields for the drill-down.
+function previewLessons(plan) {
+  return plan.ready.concat(plan.selectable).map(({item,lesson,includeKey})=>({
+    teacher:lesson.teacher,name:item.name,start:lesson.start,end:lesson.end,
+    status:attendanceLabels[lesson.kind] || lesson.status,
+    minutes:absent(lesson)?0:lesson.sourceMinutes,
+    ...(includeKey?{includeKey}:{})
+  }));
+}
+
 // Only promote server-validated lessons from this exact, rechecked preview.
 function applySelections(plan,include) {
   const keys=new Set(include);
@@ -164,4 +175,4 @@ function applySelections(plan,include) {
   const review=plan.review.filter(row=>!keys.has(row.includeKey));
   return {...plan,ready:plan.ready.concat(selected),review};
 }
-module.exports={sourceRows,buildPlan,applySelections,hash,fail};
+module.exports={sourceRows,buildPlan,previewLessons,applySelections,hash,fail};

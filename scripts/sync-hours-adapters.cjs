@@ -47,6 +47,7 @@ const build=esbuild.buildSync({
     "export {resolveStoredOrigins,referenceMonth} from './src/importSchedule';",
     "export {reimportTarget,importChanged} from './src/reimport';",
     "export {fingerprint,timeSpan} from './src/domain';",
+    "export {attendanceLabels} from './src/attendanceFilters';",
     "export {isNonStudent} from './src/importMatching';",
     "export {dailyLesson} from './functions/daily.js';"
   ].join('\n'),resolveDir:intranet,loader:'ts'},

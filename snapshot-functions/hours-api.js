@@ -2,7 +2,7 @@
 const crypto=require('node:crypto');
 const core=require('./core');
 const {createSourceReader}=require('./alimtalk-source');
-const {buildPlan,applySelections,sourceRows,hash,fail}=require('./hours-plan');
+const {buildPlan,previewLessons,applySelections,sourceRows,hash,fail}=require('./hours-plan');
 const ORIGIN='https://sedubanpo.github.io';
 const INTRANET='https://sedu-intranet-prod.web.app/api/v1';
 const opaquePattern=/^[\w-]{43}$/;
@@ -95,15 +95,16 @@ async function saveReady(client,plan,remaining) {
   return {saved,review,uncertain,stop,remaining:plan.total-plan.duplicate-review.length-saved-uncertain};
 }
 function validateInput(body) {
-  if(!body || Object.keys(body).some(k=>!['action','sheet','teacher','choices','expires','proof','include'].includes(k)))fail('BAD_REQUEST');
-  const {action,sheet,teacher='',choices={},expires,proof,include=[]}=body;
+  if(!body || Object.keys(body).some(k=>!['action','sheet','teacher','choices','expires','proof','include','withDetails'].includes(k)))fail('BAD_REQUEST');
+  const {action,sheet,teacher='',choices={},expires,proof,include=[],withDetails=false}=body;
+  if(typeof withDetails!=='boolean' || (action!=='preview' && Object.hasOwn(body,'withDetails')))fail('BAD_REQUEST');
   if(!['preview','send'].includes(action)||typeof sheet!=='string'||typeof teacher!=='string'||
       teacher.length>80 || /[\r\n]/.test(sheet+teacher) || !choices || typeof choices!=='object'||Array.isArray(choices) ||
       Object.keys(choices).length>200 || Object.entries(choices).some(([k,v])=>!opaquePattern.test(k)||typeof v!=='string'||!opaquePattern.test(v)))fail('BAD_REQUEST');
   if(action==='send' && (!Number.isSafeInteger(expires)||typeof proof!=='string'||!opaquePattern.test(proof)))fail('BAD_REQUEST');
   if((action!=='send' && Object.hasOwn(body,'include')) || !Array.isArray(include) || include.length>2000 ||
     include.some(k=>typeof k!=='string'||!opaquePattern.test(k)) || new Set(include).size!==include.length)fail('BAD_REQUEST');
-  return {action,sheet,teacher,choices,expires,proof,include};
+  return {action,sheet,teacher,choices,expires,proof,include,withDetails};
 }
 function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date.now}) {
   const readSource=createSourceReader({sourceUrl,secret,deadline:45000,now,request:async(url,options)=>{
@@ -123,7 +124,7 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
     if(!req.headers['content-type']?.startsWith('application/json'))return res.status(415).json({code:'BAD_REQUEST'});
     const started=now();
     try{
-      const {action,sheet,teacher,choices,expires,proof,include}=validateInput(req.body);
+      const {action,sheet,teacher,choices,expires,proof,include,withDetails}=validateInput(req.body);
       if(!/^Bearer \S+$/.test(req.headers.authorization||''))fail('UNAUTHORIZED');
       const who=await authenticate(req);
       if(!who.uid || !who.full || !['ADMIN','STAFF'].includes(who.role))fail('FORBIDDEN');
@@ -143,7 +144,8 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
         const plan=buildPlan(source,students,existing,choices,value=>sign(secret,['choice',scope,value]),until);
         const expected=sign(secret,['plan',scope,until,hash(source.records),hash(plan)]);
         const counts={date,sheet,teacher,total:plan.total,duplicate:plan.duplicate};
-        if(!sending)return {...counts,ready:plan.ready.length,review:plan.review,proof:expected,expires:until};
+        if(!sending)return {...counts,ready:plan.ready.length,review:plan.review,proof:expected,expires:until,
+          ...(withDetails?{details:previewLessons(plan)}:{})};
         if(now()>=until || !crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(proof)))fail('PLAN_CHANGED');
         return {...counts,...await saveReady(client,applySelections(plan,include),()=>270000-(now()-started))};
       }
