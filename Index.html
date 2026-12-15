@@ -551,6 +551,9 @@
       input[type="checkbox"]:checked + .toggle-switch::after { transform: translateX(16px); }
       .toggle-input { display: none; }
       
+      #scheduleSearchEmpty { margin:32px auto; padding:16px; text-align:center; color:#23385c; }
+      #scheduleSearchEmpty button { margin-top:12px; border:1px solid #b9c9de; background:white; color:#193966; border-radius:8px; padding:10px 16px; cursor:pointer; font:inherit; }
+      #scheduleSearchEmpty:not([hidden]) + #tableContainer :is(#scheduleTable, #liveTimeline, #teacherMobileList) { display:none !important; }
       .table-container { flex-grow: 1; overflow: auto; position: relative; background-color: rgba(255, 255, 255, 0.6); scroll-behavior: smooth; }
       table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
       th { padding: 6px 2px; color: white; font-weight: 600; text-align: center; position: sticky; top: 0; z-index: 20; height: 40px; background: var(--primary); vertical-align: middle; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: width 0.3s, min-width 0.3s; font-size: 0.85rem; }
@@ -5060,6 +5063,10 @@ root.TimetableNoticeContactsUI={mount};
         <div id="operationCommonMemoContent" class="operation-common-memo-content"></div>
       </div>
       
+      <div id="scheduleSearchEmpty" hidden>
+        <div role="status">검색 결과가 없습니다. 학생 또는 강사 이름을 다시 확인해 주세요.</div>
+        <button type="button" onclick="clearScheduleSearch()">검색어 지우기</button>
+      </div>
       <div class="table-container dimming-enabled" id="tableContainer">
         <div id="liveTimeline"></div>
         <table id="scheduleTable"></table>
@@ -7916,7 +7923,7 @@ root.TimetableNoticeContactsUI={mount};
         }
         // Apply the account's visibility rules first. Never hide a day's only accessible sheet.
         var visible = (source || []).filter(function(name) {
-          return !shouldHideTeacherCopySheet(name) && !shouldHideLookupCopySheet(name);
+          return timetableTabKey(name) && !shouldHideTeacherCopySheet(name) && !shouldHideLookupCopySheet(name);
         });
         var activeDates = new Set(visible.filter(function(name) {
           return !TimetableAlimtalk.isBackupSheet(name);
@@ -8394,13 +8401,20 @@ root.TimetableNoticeContactsUI={mount};
       function buildSheetMapFromNames(names) {
         var map = {};
         (names || []).forEach(function(n) {
-          var m = String(n || "").match(/(\d+)\/(\d+)/);
-          if (!m) return;
-          var key = parseInt(m[1], 10) + "-" + parseInt(m[2], 10);
+          var key = timetableTabKey(n);
+          if (!key) return;
           if (!map[key]) map[key] = [];
           map[key].push(n);
         });
         return map;
+      }
+      // Sheet discovery also returns administrative tabs. Keep the raw list for other tools.
+      function timetableTabKey(name) {
+        var text = String(name || "").trim();
+        var date = text.match(/^(\d{1,2})\/(\d{1,2})(?=$|\([일월화수목금토]\)|[ _-]|의 원본)/);
+        if (!date || /정리|상담|조사|학교\s*일정|현황|집계|명단|통계/.test(text)) return "";
+        var month = Number(date[1]), day = Number(date[2]);
+        return month >= 1 && month <= 12 && day >= 1 && day <= new Date(2000,month,0).getDate() ? month + "-" + day : "";
       }
       function getTodaySheetNameFromMap(map) {
         var now = new Date();
@@ -9725,7 +9739,7 @@ root.TimetableNoticeContactsUI={mount};
             grid.appendChild(button);
           })(d);
         }
-        names.filter(function(name) { return !/\d+\/\d+/.test(name); }).forEach(addSheetButton);
+
         calendarPosition();
       }
       document.addEventListener('keydown', function(event) {
@@ -9766,7 +9780,30 @@ root.TimetableNoticeContactsUI={mount};
         }
         loadData(currentSheetName,true, manualRefreshId ? { attendanceManualRefreshId: manualRefreshId } : null);
       }
-      function navigateDay(offset){ var sel=document.getElementById('mainSheetSelector'); var c=sel.value; var visibleSheets=getNavigableSheetNames(); var activeMap=getCalendarSheetMap(); if(!c&&offset!==0)return; if(offset===0){ var t=new Date(); var k=(t.getMonth()+1)+"-"+t.getDate(); if(activeMap[k]){ var target=getPreferredSheetNameForDate(activeMap[k]); if(target) loadData(target,false,true); } else { alert("오늘 시간표 없음"); } return; } var idx=visibleSheets.indexOf(c); if(idx===-1)return; var n=idx+offset; if(n>=0&&n<visibleSheets.length)loadData(visibleSheets[n],false,true); else alert("이동 불가"); }
+      function navigateDay(offset) {
+        var map = getCalendarSheetMap(), now = new Date();
+        if (!offset) {
+          var today = getTodaySheetNameFromMap(map);
+          if (today) loadData(today,false,true);
+          else alert("오늘 시간표 없음");
+          return;
+        }
+        var current = document.getElementById('mainSheetSelector').value;
+        if (!timetableTabKey(current)) return;
+        // Legacy toolbar passes -1 for right (next), +1 for left (previous).
+        var base = parseTeacherLogTargetDate(current,now);
+        var nearest = Infinity, target = "";
+        Object.values(map).forEach(function(versions) {
+          var date = parseTeacherLogTargetDate(versions[0],now);
+          var distance = (base - date) * offset;
+          if (distance > 0 && distance < nearest) {
+            nearest = distance;
+            target = getPreferredSheetNameForDate(versions);
+          }
+        });
+        if (target) loadData(target,false,true);
+        else alert(offset < 0 ? "다음 수업일의 시간표가 없습니다." : "이전 수업일의 시간표가 없습니다.");
+      }
       
       function generateArrivalMessage(){ 
         if(!lastData)return; 
@@ -14508,7 +14545,15 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           textNode.replaceWith(fragment);
         });
       }
-      function searchTable() { 
+      function clearScheduleSearch() {
+        var field = document.getElementById('searchInput');
+        field.value = "";
+        searchTable();
+        field.focus();
+      }
+      function searchTable() {
+        var empty = document.getElementById('scheduleSearchEmpty');
+        empty.hidden = true;
         syncTeacherCopyButton();
         var rawInput = document.getElementById('searchInput').value.trim();
         var input = rawInput.toUpperCase(); 
@@ -14523,6 +14568,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         if (authState.loggedIn && !isLookupViewActive() && window.innerWidth <= 768) {
           var cards = mobileWrap.querySelectorAll('.teacher-hour-card, .teacher-simple-hour-card');
           var cardTexts = Array.from(cards, function(card) { return (card.innerText || card.textContent || "").toUpperCase(); });
+          empty.hidden = !input || cardTexts.some(function(text) { return text.includes(input); });
           cards.forEach(function(card, index) {
             highlightScheduleText(card, "");
             var visible = (!input || cardTexts[index].includes(input));
@@ -14571,8 +14617,9 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         });
         
         if (input) {
-           var allThs = document.querySelectorAll('th[data-col-index]'); 
-           var allTds = document.querySelectorAll('td[data-col-index]'); 
+           empty.hidden = matchColIndices.size > 0;
+           var allThs = table.querySelectorAll('th[data-col-index]');
+           var allTds = table.querySelectorAll('td[data-col-index]');
            allThs.forEach(function(th) {
              var idx = th.getAttribute('data-col-index');
              if(matchColIndices.has(idx)) th.style.display = "";
@@ -14585,7 +14632,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
              else td.style.display = "none";
            });
         } else {
-           document.querySelectorAll('th[data-col-index], td[data-col-index]').forEach(el => el.style.display = "");
+           table.querySelectorAll('th[data-col-index], td[data-col-index]').forEach(el => el.style.display = "");
         }
         scheduleTimelinePosition();
       }
