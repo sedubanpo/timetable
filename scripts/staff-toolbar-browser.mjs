@@ -261,6 +261,11 @@ try{
  await syncBox.check();await sendHours.click();
  await transfer.locator('#hoursStatus').filter({hasText:/Supabase 반영 완료 1건/}).waitFor();
  assert.equal(portalFixture.portal.length,1);assert.equal(portalFixture.writes.length,1);
+ assert.match(await transfer.locator('#hoursCounts').innerText(),/기존 저장\s*1건\s*Supabase 반영\s*1건/);
+ assert.match(await transfer.locator('#hoursStatus').innerText(),/이미 저장된 1건/);
+ await dismissHours.click();await quickHours.click();await sendHours.waitFor();
+ assert.equal(await sendHours.innerText(),'다시 확인');
+ assert.match(await transfer.locator('#hoursStatus').innerText(),/이미 반영된 1건/);
  await dismissHours.click();portalFixture=null;
  console.log('PASS Supabase only, inactive exception, opt out and receipt');
  // Preview-only check: three adjacent cells should show one literal source note.
@@ -834,7 +839,9 @@ try{
  assert.equal(await removed.isVisible(),false);
  page.once('dialog',d=>d.accept());
  await sendHours.click();await transfer.getByText(/신규 0건 · 변경 0건 · 삭제 1건/).waitFor();
- assert.deepEqual(await counts(),['1건','2건','0건']);
+ // Missing portal status in this fixture leaves the deletion on hold.
+ assert.deepEqual(await counts(),['1건','2건','1건']);
+ assert.equal(await transfer.locator('#hoursReview li').filter({hasText:'Supabase 보류'}).count(),1);
  assert.equal(f.changes.length,2);assert.equal(f.stored.filter(r=>r.deletedAt).length,1);
  await dismissHours.click();
  console.log('PASS attendance and transfer filters, scoping, comparison defaults and explicit changes in the isolated fixture');

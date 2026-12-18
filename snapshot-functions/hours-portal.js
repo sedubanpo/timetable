@@ -4,9 +4,33 @@ const {matchTeacher,diagnoseAttendance,reviewIssues}=require('./hours-import.cjs
 const pending=l=>['unsent','changed'].includes(l.supabaseStatus);
 function markPending(plan){
   for(const {display,old} of plan.changes){
-    if(display.kind==='same' && !display.confirmation && pending(old) && old.kind!=='study')
-      display.portalPending=true;
+    if(display.kind!=='same' || old.kind==='study')continue;
+    if(old.supabaseStatus==='sent')display.portalSent=true;
+    else if(!display.confirmation && pending(old))display.portalPending=true;
   }
+}
+
+// Billing reminders do not alter teacher credit. Only ignore the exact
+// reminder for a resolved makeup with the full recorded teaching duration.
+// Keep the intranet's original warning and re-run every other review rule.
+function portalIssue(l,findings){
+  const fullCredit=l.sourceMinutes>0 && l.payMinutes===l.sourceMinutes;
+  const warnings=(l.warnings||[]).filter(w=>{
+    if(!fullCredit)return true;
+    if(l.kind==='absenceMakeup' && l.status==='결석보강')
+      return w!=='출결 보강: 청구 기준 확인';
+    if(l.kind==='cancelMakeup' && ['보충','당취보충'].includes(l.status))
+      return w!=='출결 보충: 청구 기준 확인';
+    return true;
+  });
+  const issue=reviewIssues({...l,warnings})[0];
+  if(issue)return issue;
+  // Historical patterns are hints. The current timetable and the saved
+  // revision must still agree and the active teacher must match uniquely.
+  return findings.find(f=>
+    (f.severity==='priority' || (!(l.teacherReviewed||l.reviewed) &&
+      !['unfamiliar-teacher','unusual-time'].includes(f.kind))) &&
+    f.lessons.some(x=>x.id===l.id && x.studentId===l.studentId))?.title;
 }
 
 // Publish only acknowledged writes and explicitly selected identical rows. Never
@@ -45,9 +69,7 @@ async function syncPortal(client,date,teachers,rows,remaining){
     const change={lessonId:l.id,draftRevision:revision};
     if(!deleting){
       try{
-        const issue=reviewIssues(l)[0] || findings.find(f=>
-          (f.severity==='priority'||!(l.teacherReviewed||l.reviewed)) &&
-          f.lessons.some(x=>x.id===l.id && x.studentId===l.studentId))?.title;
+        const issue=portalIssue(l,findings);
         if(issue){hold(row,issue);continue;}
         const match=matchTeacher(l.teacher,teachers);
         if(!match.id || (l.teacherUid && l.teacherUid!==match.id)){

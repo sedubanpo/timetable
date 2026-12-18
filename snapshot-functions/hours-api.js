@@ -204,7 +204,12 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
         const selected=applySelections(plan,include,readyKeys,changes,portalKeys);
         const remaining=()=>270000-(now()-started),accepted=[];
         const result={...counts,...await saveReady(client,selected,remaining,accepted)};
-        if(autoPortal)result.portal=await syncPortal(client,date,teachers,accepted.concat(selected.portalOnly),remaining);
+        if(autoPortal){
+          const matches=plan.changes.filter(r=>r.display.kind==='same' && changes[r.display.key]!=='delete');
+          result.existingSame=matches.length;
+          result.previouslySent=matches.filter(r=>r.display.portalSent).length;
+          result.portal=await syncPortal(client,date,teachers,accepted.concat(selected.portalOnly),remaining);
+        }
         return result;
       }
       const result=sending?await withDayLock(db,date,execute):await execute();

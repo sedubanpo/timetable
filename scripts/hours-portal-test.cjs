@@ -99,3 +99,51 @@ test('47 identical saved lessons plus one inactive: only unsent revisions go to 
   assert.equal(f.writes.length,1);assert.equal(f.portal.length,36);
   assert.equal((await f.preview()).changes.filter(c=>c.portalPending).length,0);
 });
+
+const {syncPortal}=require('../snapshot-functions/hours-portal');
+const {diagnoseAttendance}=require('../snapshot-functions/hours-import.cjs');
+const date='2026-12-17';
+function sample(id,extra={}){
+  return {date,id,studentId:id,className:'수학-개별-가상강사',teacher:'가상강사',kind:'regular',
+    start:'17:00',end:'19:00',sourceMinutes:120,payMinutes:120,status:'출석',warnings:[],
+    draftRevision:1,supabaseStatus:'unsent',...extra};
+}
+async function verify(rows,history=[]){
+  const sent=[];
+  const client={
+    month:async m=>rows.concat(history).filter(l=>l.date.startsWith(m)),
+    portal:async (id,m,changes)=>{sent.push(...changes.map(c=>c.lessonId));}
+  };
+  const result=await syncPortal(client,date,[{uid:'t',name:'가상강사'}],
+    rows.map(lesson=>({action:'sync',lesson,item:{name:lesson.id,lesson:lesson.start}})),()=>200000);
+  return {result,sent};
+}
+test('12/17 pattern: seven verified lessons transmit despite historical differences and billing-only reminders',async()=>{
+  const makeup={kind:'absenceMakeup',status:'결석보강',warnings:['출결 보강: 청구 기준 확인']};
+  const rows=[sample('teacher',{end:'20:00',sourceMinutes:180,payMinutes:180}),
+    ...['a','b','c'].map(id=>sample(id)),
+    sample('d',{...makeup,end:'20:00',sourceMinutes:180,payMinutes:180}),
+    sample('e',{...makeup,studentId:'d',start:'20:00',end:'22:00'}),
+    sample('f',{kind:'cancelMakeup',status:'보충',warnings:['출결 보충: 청구 기준 확인']})];
+  const history=rows.slice(0,4).flatMap(l=>['2026-11-26','2026-12-03','2026-12-10'].map(date=>({
+    ...l,date,id:l.id+date,teacher:l.id==='teacher'?'이전강사':l.teacher,start:'13:00',end:l.id==='teacher'?'16:00':'15:00'
+  })));
+  const findings=diagnoseAttendance({selected:rows,history,selectedDate:date}).findings;
+  assert.equal(findings.filter(f=>f.kind==='unusual-time').length,3);
+  assert.equal(findings.filter(f=>f.kind==='unfamiliar-teacher').length,1);
+  const original=structuredClone(rows);
+  const {result,sent}=await verify(rows,history);
+  assert.deepEqual(result,{sent:7,issues:[],skipped:0});
+  assert.deepEqual(sent.sort(),rows.map(l=>l.id).sort());
+  assert.equal(rows.reduce((n,l)=>n+l.payMinutes,0),960);
+  assert.deepEqual(rows,original);
+});
+test('makeup billing hints cannot mask bad credit, different status, memo conflicts or overlaps',async()=>{
+  const makeup={kind:'cancelMakeup',status:'보충',warnings:['출결 보충: 청구 기준 확인']};
+  const rows=[sample('a',{...makeup,payMinutes:0}),sample('b',{...makeup,status:'미정'}),
+    sample('c',{...makeup,note:'확인 중'}),sample('d',{...makeup,warnings:[...makeup.warnings,'원본 시수 불일치']}),
+    sample('e',makeup),sample('f',{studentId:'e'}),sample('g',{...makeup,teacherUid:'other'}),
+    sample('h',{...makeup,payMinutes:90}),sample('i',{...makeup,supabaseStatus:'sent'})];
+  const {result,sent}=await verify(rows);
+  assert.deepEqual(sent,[]);assert.equal(result.issues.length,8);assert.equal(result.skipped,1);
+});
