@@ -189,15 +189,19 @@ function previewLessons(plan) {
 }
 
 // Only server-validated rows can be selected. Older previews have no readyKeys.
-function applySelections(plan,include,readyKeys,choices) {
+function applySelections(plan,include,readyKeys,choices,portalKeys=[]) {
+  const requested=new Set(portalKeys);
+  const portalOnly=(plan.changes||[]).filter(({display:d})=>d.portalPending && requested.has(d.key) &&
+    (choices?.[d.key]??'keep')==='keep').map(r=>({lesson:r.old,item:r.item,action:'sync'}));
+  if(portalOnly.length!==portalKeys.length)fail('PLAN_CHANGED');
   const {added,updates,deletions}=planActions(plan,choices,fail);
   const allowed=readyKeys===undefined?null:new Set(readyKeys);
   const ready=allowed?plan.ready.filter(row=>allowed.has(row.readyKey)):plan.ready;
   const keys=new Set(include);
   const selected=plan.selectable.filter(row=>keys.has(row.includeKey));
   if((allowed && ready.length!==readyKeys.length) || selected.length!==include.length ||
-    (!ready.length && !selected.length && !added.length && !updates.length && !deletions.length))fail('PLAN_CHANGED');
+    (!ready.length && !selected.length && !added.length && !updates.length && !deletions.length && !portalOnly.length))fail('PLAN_CHANGED');
   const review=plan.review.filter(row=>!keys.has(row.includeKey));
-  return {...plan,ready:ready.concat(selected,added),updates,deletions,review,excluded:plan.ready.length-ready.length};
+  return {...plan,portalOnly,ready:ready.concat(selected,added),updates,deletions,review,excluded:plan.ready.length-ready.length};
 }
 module.exports={sourceRows,buildPlan,previewLessons,applySelections,hash,fail};

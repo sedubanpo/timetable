@@ -192,7 +192,7 @@ try{
  f.cells[18]=[[],['개별 국어 연습강사T','테스트학생 검증고2 당일취소']];
  f.students.push(student('테스트학생','s4','검증고','2'));
  page.on('download',d=>downloads.push(d.suggestedFilename()));
- let truncateDetails=false;
+ let truncateDetails=false,portalFixture;
  await page.route('**/timetableHoursApi',async route=>{
    const request=route.request(),body=request.postDataJSON();
    assert.equal(request.headers().authorization,'Bearer fixture-token');
@@ -205,8 +205,10 @@ try{
      assert(!Object.hasOwn(body,'withDetails'));
      assert(Array.isArray(body.readyKeys));
    }
-   calls.push(body.action);
-   const {status,...response}=await f.call(body);
+   assert.equal(body.autoPortal,true);
+   if(body.action==='send')assert(Array.isArray(body.portalKeys));
+   if(!portalFixture)calls.push(body.action);
+   const {status,...response}=await (portalFixture||f).call(body);
    if(truncateDetails)response.details.pop();
    await route.fulfill({status,json:response,headers:{'Access-Control-Allow-Origin':'*'}});
  });
@@ -243,6 +245,24 @@ try{
  const backToPlan=transfer.getByRole('button',{name:'미리보기로 돌아가기'});
  await page.setViewportSize({width:1440,height:880});
  await page.screenshot({path:out+'/hours-toolbar.png',clip:{x:0,y:0,width:1440,height:310}});
+ // A held student must not prevent sending an identical unsent draft.
+ portalFixture=fixture();
+ portalFixture.teachers=[{uid:'t1',name:'가상강사'}];
+ portalFixture.cells[11]=portalFixture.cells[10];
+ portalFixture.cells[10][0].push('연습학생 예시고1 결석예고');
+ portalFixture.students[1].status='INACTIVE';
+ await portalFixture.send(await portalFixture.call());
+ await quickHours.click();await sendHours.waitFor();
+ assert.equal(await sendHours.innerText(),'Supabase 1건 전송');
+ assert.equal(portalFixture.portal.length,0);
+ await transfer.locator('#hoursCompareRows summary').click();
+ const syncBox=transfer.getByRole('checkbox',{name:/Supabase 전송/});
+ await syncBox.uncheck();assert.equal(await sendHours.innerText(),'다시 확인');
+ await syncBox.check();await sendHours.click();
+ await transfer.locator('#hoursStatus').filter({hasText:/Supabase 반영 완료 1건/}).waitFor();
+ assert.equal(portalFixture.portal.length,1);assert.equal(portalFixture.writes.length,1);
+ await dismissHours.click();portalFixture=null;
+ console.log('PASS Supabase only, inactive exception, opt out and receipt');
  // Preview-only check: three adjacent cells should show one literal source note.
  const sampleNote='12/12(토)확정 수업 시간 변경\n학생 확인 대기 · <확인> & <b>예시</b>';
  const marked=['개별 사탐 연습강사T','가상학생 예시고1 오늘만 확인필요 '+sampleNote];
@@ -568,7 +588,8 @@ try{
  await transfer.getByText(/4건을 저장했습니다/).waitFor();
  assert.equal(f.writes.length,1);
  assert.equal(f.writes[0].length,4);
- assert.equal(await transfer.locator('li').count(),1);
+ assert.equal(await transfer.locator('li').filter({hasNotText:'Supabase 보류'}).count(),1);
+ assert.equal(await transfer.locator('li').filter({hasText:'Supabase 보류'}).count(),4);
  await page.screenshot({path:out+'/hours-saved.png'});
  await dismissHours.click();
  await quickHours.click();await sendHours.waitFor();

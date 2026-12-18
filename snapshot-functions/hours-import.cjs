@@ -23,15 +23,18 @@ __export(stdin_exports, {
   attendanceLabels: () => attendanceLabels,
   dailyLesson: () => dailyLesson,
   dailySavePayload: () => dailySavePayload,
+  diagnoseAttendance: () => diagnoseAttendance,
   fingerprint: () => fingerprint,
   importChanged: () => importChanged,
   isNonStudent: () => isNonStudent,
+  matchTeacher: () => matchTeacher,
   mergeCourse: () => mergeCourse,
   mergeTeacher: () => mergeTeacher,
   readTimesheetRows: () => readTimesheetRows,
   referenceMonth: () => referenceMonth,
   reimportTarget: () => reimportTarget,
   resolveStoredOrigins: () => resolveStoredOrigins,
+  reviewIssues: () => reviewIssues,
   timeSpan: () => timeSpan
 });
 module.exports = __toCommonJS(stdin_exports);
@@ -69,9 +72,9 @@ function attendanceIdentity(status) {
 }
 
 // src/domain.ts
-function fingerprint(l, identity) {
+function fingerprint(l, identity2) {
   return JSON.stringify([
-    identity,
+    identity2,
     l.date,
     l.className,
     l.teacher,
@@ -158,9 +161,9 @@ var clock = (n) => String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n 
 function statedTimes(note, start, end, date) {
   if (separateLessonMemo(note) || rescheduledLessonMemo(note)) return null;
   const found = /* @__PURE__ */ new Map();
-  const normalized = note.replace(/(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분|(반))?/g, (_, h, m, half) => h + ":" + (half ? "30" : (m || "0").padStart(2, "0")));
+  const normalized2 = note.replace(/(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분|(반))?/g, (_, h, m, half) => h + ":" + (half ? "30" : (m || "0").padStart(2, "0")));
   const [year, month, day] = date.split("-").map(Number);
-  const clauses = normalized.split(/[,;\n]|\s+\/\s+/).filter((clause) => !Array.from(clause.matchAll(/(?<![\d:])(?:(20\d{2})[./-])?(\d{1,2})\s*[/.월]\s*(\d{1,2})(?!\d)/g)).some((m) => m[1] && Number(m[1]) !== year || Number(m[2]) !== month || Number(m[3]) !== day));
+  const clauses = normalized2.split(/[,;\n]|\s+\/\s+/).filter((clause) => !Array.from(clause.matchAll(/(?<![\d:])(?:(20\d{2})[./-])?(\d{1,2})\s*[/.월]\s*(\d{1,2})(?!\d)/g)).some((m) => m[1] && Number(m[1]) !== year || Number(m[2]) !== month || Number(m[3]) !== day));
   for (const clause of clauses) {
     if (/등원|도착|지각|퇴원|하원|예정|미정|기존|원래|지난|원수업|다음/.test(clause)) continue;
     for (const m of clause.matchAll(/(?<![\d:])(\d{1,2}):(\d{2})\s*(?:[-~–～]|부터)\s*(\d{1,2}):(\d{2})(?!\d)/g)) {
@@ -442,9 +445,9 @@ function reimportTarget(incoming, existing, batch) {
   const exact = candidates.filter((l) => l.start === incoming.start && l.end === incoming.end);
   if (exact.length === 1) return exact[0];
   if (exact.length > 1) return "ambiguous";
-  const overlaps = candidates.filter((l) => l.start < incoming.end && l.end > incoming.start);
-  if (overlaps.length === 1 && batch.filter((l) => same(l) && l.start < overlaps[0].end && l.end > overlaps[0].start).length === 1) return overlaps[0];
-  if (overlaps.length) return "ambiguous";
+  const overlaps2 = candidates.filter((l) => l.start < incoming.end && l.end > incoming.start);
+  if (overlaps2.length === 1 && batch.filter((l) => same(l) && l.start < overlaps2[0].end && l.end > overlaps2[0].start).length === 1) return overlaps2[0];
+  if (overlaps2.length) return "ambiguous";
   return void 0;
 }
 var importChanged = (a, b) => course(a) !== course(b) || ["status", "kind", "start", "end", "sourceMinutes", "note"].some((k) => k === "status" ? attendanceIdentity(a.status) !== attendanceIdentity(b.status) : a[k] !== b[k]);
@@ -478,6 +481,202 @@ function singleIndividualBillMinutes(l) {
 function validSingleIndividual(l) {
   const expected = singleIndividualMinutes(l);
   return !!l.singleIndividual && expected !== null && l.singleIndividual.bookedMinutes === expected && l.billMinutes === singleIndividualBillMinutes(l) && l.payMinutes === expected && ["perHour", "perClass"].includes(l.rateUnit);
+}
+
+// src/bulkReview.ts
+function reviewIssues(l) {
+  const issues = [];
+  const minutes2 = (t) => /^\d{2}:\d{2}$/.test(t) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : NaN;
+  const elapsed = minutes2(l.end) - minutes2(l.start);
+  if (!Number.isFinite(elapsed) || elapsed <= 0 || elapsed !== l.sourceMinutes) issues.push("시작·종료와 기록 시간 불일치");
+  const n = l.payMinutes;
+  if (!Number.isSafeInteger(n) || n < 0 || n > l.sourceMinutes && !validSingleIndividual(l) || (["cancel", "absence"].includes(l.kind) ? n !== 0 : n === 0) || l.kind === "study") issues.push("출결·인정시간 확인 필요");
+  if (!(l.teacherReviewed || l.reviewed)) {
+    const late = l.status === "지각";
+    const warnings = (l.warnings || []).filter((w) => w !== "특이사항 확인" && !/^출결 (지각|당일취소|결석예고): 청구 기준 확인$/.test(w));
+    if (warnings.length) issues.push(...warnings.map((w) => "시수표 확인: " + w));
+    if (!["cancel", "absence"].includes(l.kind)) {
+      const note = (l.note || "").replace(/\d{1,4}[/.]\d{1,2}(?:[/.]\d{1,2})?\s*[-~–]\s*(?:\d{1,4}[/.])?\d{1,2}(?:[/.]\d{1,2})?/g, "").replace(/\d{1,2}월\s*\d{1,2}일\s*[-~–]\s*(?:\d{1,2}월\s*)?\d{1,2}일/g, "");
+      const ranges = [...note.matchAll(/(\d{1,2})(?::(\d{2}))?\s*(?:시)?\s*[-~–]\s*(\d{1,2})(?::(\d{2}))?\s*(?:시)?/g)];
+      const range = ranges.at(-1);
+      if (range) {
+        const normalize = (h, m, reference) => h < 12 && reference >= 12 * 60 ? h * 60 + m + 12 * 60 : h * 60 + m;
+        const start = normalize(+range[1], +(range[2] || 0), minutes2(l.start));
+        const end = normalize(+range[3], +(range[4] || 0), minutes2(l.end));
+        const added = note.slice((range.index || 0) + range[0].length).match(/(\d+)\s*시간\s*추가/);
+        const duration = end - start + (added ? +added[1] * 60 : 0);
+        if (start < 0 || end > 24 * 60 || duration <= 0) issues.push("비고의 수업 시간 확인 필요");
+        else if (duration !== n) issues.push("비고 기준 " + displayMinutes(duration) + " · 강사 인정 " + displayMinutes(n) + " — 인정시간 조정 필요");
+      } else if (!late && /확인\s*중/.test(note)) issues.push("비고의 미확정 내용 확인 필요");
+    }
+  }
+  return issues;
+}
+function displayMinutes(value) {
+  if (value == null || !Number.isFinite(value)) return "미입력";
+  const hours = Math.floor(value / 60), minutes2 = value % 60;
+  return hours ? `${hours}시간${minutes2 ? ` ${minutes2}분` : ""}` : `${minutes2}분`;
+}
+
+// src/accountMatching.ts
+var normalized = (value) => (value || "").normalize("NFC").trim().replace(/\s+/g, "");
+function matchTeacher(name, accounts) {
+  const matches = normalized(name) ? accounts.filter((a) => normalized(a.name) === normalized(name)) : [];
+  return matches.length === 1 ? { id: matches[0].uid, reason: "강사 이름 일치" } : { id: "", reason: matches.length ? "같은 이름의 강사 계정이 여러 개입니다. 직접 선택하세요." : "이름이 일치하는 강사 계정이 없습니다. 직접 선택하세요." };
+}
+
+// src/presentation.ts
+function classLabel(name, teacher = "") {
+  let value = name.trim();
+  const person = teacher.trim().replace(/T$/i, "");
+  if (!person) return value;
+  const escaped = person.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  value = value.replace(new RegExp(`\\(${escaped}T?\\)`, "g"), `-${person}T`);
+  value = value.replace(
+    new RegExp(`-${escaped}(?:T)?(?=-|$)`, "g"),
+    `-${person}T`
+  );
+  if (!value.includes(`${person}T`)) {
+    value = /-\d+(?:\.\d+)?h$/i.test(value) ? value.replace(/(-\d+(?:\.\d+)?h)$/i, `-${person}T$1`) : `${value}-${person}T`;
+  }
+  return value.replace(/T(?=\d+(?:\.\d+)?h$)/i, "T-").replace(/--+/g, "-");
+}
+
+// src/fees.ts
+var feeClassKey2 = (value) => value.trim().replace(/\s+/g, "").replace(/-?\d+(?:\.\d+)?h$/i, "").replace(/\(([^)]+)\)/g, "-$1").replace(/개별정규/g, "개별").replace(/T(?=-|$)/gi, "").replace(/--+/g, "-");
+
+// src/attendanceDiagnosticRules.ts
+var absentKinds = /* @__PURE__ */ new Set(["cancel", "absence"]);
+var firstLesson = (lesson) => /첫\s*수업/.test(lesson.note || "");
+var normalizedTeacher = (teacher) => teacher.trim().replace(/T$/i, "").replace(/\s+/g, "");
+var courseKey = (lesson) => feeClassKey2(classLabel(lesson.className, normalizedTeacher(lesson.teacher)));
+var weekday = (date) => (/* @__PURE__ */ new Date(`${date}T12:00:00Z`)).getUTCDay();
+var regularAttendance = (lesson) => active(lesson) && lesson.status.trim() === "출석";
+var oneToOne = (lesson) => /(^|[\s\-(])1:1(?=$|[\s\)\-(])/.test(lesson.className);
+var clockMinutes = (value) => {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value || "");
+  if (!match) return null;
+  const hour = Number(match[1]), minute = Number(match[2]);
+  return hour < 24 && minute < 60 ? hour * 60 + minute : null;
+};
+var lessonKey = (lesson) => `${lesson.studentId}|${lesson.id}`;
+var identity = (lesson, canonical) => canonical?.(lesson.studentId) || lesson.studentId;
+var active = (lesson) => !lesson.deletedAt && !absentKinds.has(lesson.kind);
+var overlaps = (a, b) => {
+  const aStart = clockMinutes(a.start), aEnd = clockMinutes(a.end);
+  const bStart = clockMinutes(b.start), bEnd = clockMinutes(b.end);
+  return aStart !== null && aEnd !== null && bStart !== null && bEnd !== null && aStart < aEnd && bStart < bEnd && aStart < bEnd && aEnd > bStart;
+};
+var median = (values) => {
+  const ordered = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(ordered.length / 2);
+  return ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
+};
+var dayBefore = (date, days) => {
+  const [year, month, day] = date.split("-").map(Number);
+  const stamp = new Date(Date.UTC(year, month - 1, day - days));
+  return stamp.toISOString().slice(0, 10);
+};
+var distinctHistory = (rows, canonical) => {
+  const unique = /* @__PURE__ */ new Map();
+  for (const row of rows) unique.set(`${identity(row, canonical)}|${row.id}`, row);
+  return [...unique.values()];
+};
+function recurringLessonDays(lesson, history, canonical) {
+  return [...new Set(history.filter(
+    (row) => regularAttendance(row) && row.date < lesson.date && row.date >= dayBefore(lesson.date, 56) && identity(row, canonical) === identity(lesson, canonical) && normalizedTeacher(row.teacher) === normalizedTeacher(lesson.teacher) && courseKey(row) === courseKey(lesson) && weekday(row.date) === weekday(lesson.date) && row.sourceMinutes === lesson.sourceMinutes && clockMinutes(row.start) !== null && clockMinutes(row.end) !== null && clockMinutes(row.end) - clockMinutes(row.start) === row.sourceMinutes
+  ).map((row) => row.date))].sort().reverse();
+}
+function diagnoseAttendance({
+  selected,
+  history,
+  selectedDate,
+  canonicalStudentId
+}) {
+  const findings = [];
+  const activeRows = selected.filter(active);
+  const windowStart = dayBefore(selectedDate, 56);
+  const historical = distinctHistory(
+    history.filter((lesson) => active(lesson) && lesson.date < selectedDate && lesson.date >= windowStart),
+    canonicalStudentId
+  );
+  const add = (finding) => findings.push(finding);
+  for (const lesson of activeRows) {
+    const start = clockMinutes(lesson.start), end = clockMinutes(lesson.end);
+    const actual = start !== null && end !== null ? end - start : null;
+    if (start === null || end === null || actual === null || actual <= 0 || lesson.sourceMinutes <= 0 || actual !== lesson.sourceMinutes) {
+      add({ id: `invalid:${lessonKey(lesson)}`, kind: "invalid-duration", severity: "priority", title: "시간 입력을 확인하세요", detail: "시작·종료 시간, 입력된 수업 시간, 시수표가 서로 맞는지 확인하세요.", lessons: [lesson] });
+    } else if ((lesson.sourceMinutes <= 60 || lesson.sourceMinutes > 240) && recurringLessonDays(lesson, historical, canonicalStudentId).length < 3) {
+      add({ id: `duration:${lessonKey(lesson)}`, kind: "invalid-duration", severity: "review", title: lesson.sourceMinutes <= 60 ? "1시간 이하 수업" : "4시간 초과 수업", detail: "최근 8주에 같은 요일·과목·강사·시간 길이의 출석 기록이 3일 미만입니다.", lessons: [lesson] });
+    }
+  }
+  const pairSeen = /* @__PURE__ */ new Set();
+  for (let index = 0; index < activeRows.length; index += 1) {
+    for (let otherIndex = index + 1; otherIndex < activeRows.length; otherIndex += 1) {
+      const a = activeRows[index], b = activeRows[otherIndex];
+      if (!overlaps(a, b)) continue;
+      const aStudent = identity(a, canonicalStudentId), bStudent = identity(b, canonicalStudentId);
+      const pairId = [lessonKey(a), lessonKey(b)].sort().join("~");
+      if (aStudent === bStudent && !pairSeen.has(`student:${pairId}`)) {
+        pairSeen.add(`student:${pairId}`);
+        add({ id: `student-overlap:${pairId}`, kind: "overlap", severity: "priority", title: "같은 학생의 수업 시간이 겹칩니다", detail: "동시에 참여할 수 없는 두 수업입니다. 결석예고·당일취소는 비교에서 제외했습니다.", lessons: [a, b] });
+      }
+      const sameTeacher = normalizedTeacher(a.teacher) && normalizedTeacher(a.teacher) === normalizedTeacher(b.teacher);
+      const attendedOneToOne = oneToOne(a) && regularAttendance(a) || oneToOne(b) && regularAttendance(b);
+      if (sameTeacher && aStudent !== bStudent && attendedOneToOne && !pairSeen.has(`one:${pairId}`)) {
+        pairSeen.add(`one:${pairId}`);
+        add({ id: `one-to-one:${pairId}`, kind: "one-to-one-overlap", severity: "priority", title: "1:1 수업의 동시 참여 가능성", detail: "같은 강사의 1:1 출석 시간에 다른 학생 수업이 겹칩니다. 수업 유형과 실제 참여를 확인하세요.", lessons: [a, b] });
+      }
+    }
+  }
+  const limited = /* @__PURE__ */ new Set();
+  for (const lesson of activeRows) {
+    if (firstLesson(lesson)) continue;
+    const studentId = identity(lesson, canonicalStudentId);
+    const prior = historical.filter((row) => identity(row, canonicalStudentId) === studentId);
+    if (prior.length < 3) {
+      limited.add(studentId);
+      continue;
+    }
+    if (normalizedTeacher(lesson.teacher) && !prior.some((row) => normalizedTeacher(row.teacher) === normalizedTeacher(lesson.teacher))) {
+      const priorTeachers = [...new Set(prior.map((row) => row.teacher.trim()).filter(Boolean))].slice(0, 6);
+      add({
+        id: `teacher:${lessonKey(lesson)}`,
+        kind: "unfamiliar-teacher",
+        severity: "review",
+        title: "평소와 다른 강사",
+        detail: `최근 8주간 진행 수업 ${prior.length}건에서 같은 강사 기록을 찾지 못했습니다. 이전 강사: ${priorTeachers.join(", ") || "기록 없음"}.`,
+        lessons: [lesson],
+        evidence: { priorTeachers }
+      });
+    }
+    const sameCourse = prior.filter((row) => courseKey(row) === courseKey(lesson) && normalizedTeacher(row.teacher) === normalizedTeacher(lesson.teacher));
+    const sameWeekdayCourse = sameCourse.filter((row) => weekday(row.date) === weekday(lesson.date));
+    if (sameWeekdayCourse.length < 3) {
+      limited.add(studentId);
+      continue;
+    }
+    const start = clockMinutes(lesson.start);
+    const sameDuration = sameWeekdayCourse.filter((row) => regularAttendance(row) && row.sourceMinutes === lesson.sourceMinutes);
+    const knownTimeDays = new Set(sameDuration.filter((row) => clockMinutes(row.start) === start && clockMinutes(row.end) - clockMinutes(row.start) === row.sourceMinutes).map((row) => row.date));
+    if (knownTimeDays.size >= 3) continue;
+    const comparison = new Set(sameDuration.map((row) => row.date)).size >= 3 ? sameDuration : sameWeekdayCourse;
+    const usablePrior = comparison.filter((row) => clockMinutes(row.start) !== null);
+    const typicalStarts = usablePrior.map((row) => clockMinutes(row.start)).filter((value) => value !== null);
+    if (start !== null && typicalStarts.length >= 3 && Math.abs(start - median(typicalStarts)) > 90) {
+      const priorTimes = usablePrior.map((row) => ({ date: row.date, start: row.start })).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+      add({
+        id: `time:${lessonKey(lesson)}`,
+        kind: "unusual-time",
+        severity: "review",
+        title: "평소와 다른 시작 시간",
+        detail: `같은 요일·수업의 최근 시작 시각 중앙값과 90분을 초과해 차이 납니다. 기준 기록: ${priorTimes.map((row) => `${row.date} ${row.start}`).join(", ")}.`,
+        lessons: [lesson],
+        evidence: { priorTimes }
+      });
+    }
+  }
+  return { findings, limitedStudents: [...limited], inspected: activeRows.length };
 }
 
 // functions/daily.js
@@ -553,14 +752,17 @@ function dailyLesson(l, allowHistorical = false) {
   attendanceLabels,
   dailyLesson,
   dailySavePayload,
+  diagnoseAttendance,
   fingerprint,
   importChanged,
   isNonStudent,
+  matchTeacher,
   mergeCourse,
   mergeTeacher,
   readTimesheetRows,
   referenceMonth,
   reimportTarget,
   resolveStoredOrigins,
+  reviewIssues,
   timeSpan
 });

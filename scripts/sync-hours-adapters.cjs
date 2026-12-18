@@ -51,6 +51,9 @@ const build=esbuild.buildSync({
     "export {fingerprint,timeSpan} from './src/domain';",
     "export {attendanceLabels} from './src/attendanceFilters';",
     "export {isNonStudent} from './src/importMatching';",
+    "export {reviewIssues} from './src/bulkReview';",
+    "export {matchTeacher} from './src/accountMatching';",
+    "export {diagnoseAttendance} from './src/attendanceDiagnosticRules';",
     "export {dailyLesson} from './functions/daily.js';"
   ].join('\n'),resolveDir:intranet,loader:'ts'},
   bundle:true,write:false,platform:'node',target:'node22',format:'cjs',charset:'utf8',

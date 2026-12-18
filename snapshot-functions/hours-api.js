@@ -1,5 +1,6 @@
 'use strict';
 const crypto=require('node:crypto');
+const {markPending,syncPortal}=require('./hours-portal');
 const core=require('./core');
 const {createSourceReader}=require('./alimtalk-source');
 const {buildPlan,previewLessons,applySelections,sourceRows,hash,fail}=require('./hours-plan');
@@ -21,7 +22,7 @@ function intranetClient(request,authorization) {
     try {
       response=await request(INTRANET+path,{method:body?'POST':'GET',redirect:'error',
         cache:'no-store',headers:{'Content-Type':'application/json',Authorization:authorization},
-        signal:AbortSignal.timeout(body?55000:25000),...(body?{body:JSON.stringify(body)}:{})});
+        signal:AbortSignal.timeout(path==='/portal-changes'?95000:body?55000:25000),...(body?{body:JSON.stringify(body)}:{})});
       if(response.status===401 || response.status===403)fail('INTRANET_DENIED');
       data=await response.json();
     }catch(err){fail(err.code==='INTRANET_DENIED'?err.code:'INTRANET_UNAVAILABLE');}
@@ -33,10 +34,14 @@ function intranetClient(request,authorization) {
   }
   return {
     async roster(uid) {
-      const {actor,students}=await call('/bootstrap');
+      const {actor,students,teachers}=await call('/bootstrap');
       if(actor?.uid!==uid || actor.scope?.enabled!==true || actor.scope.campusId!=='banpo' || actor.scope.sendHours!==true)fail('INTRANET_DENIED');
       if(!Array.isArray(students)||!students.every(s=>s && typeof s.id==='string' && typeof s.name==='string'))fail('INTRANET_UNAVAILABLE');
-      return students;
+      return {students,teachers:Array.isArray(teachers)?teachers.filter(t=>t && typeof t.name==='string' && typeof t.uid==='string'):[]};
+    },
+    async portal(studentId,month,changes){
+      const data=await call('/portal-changes',{studentId,month,changes,confirmed:true});
+      if(data?.status!=='sent')fail('INTRANET_UNAVAILABLE');
     },
     async month(month) {
       if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month))fail('BAD_REQUEST');
@@ -71,7 +76,7 @@ async function withDayLock(db,date,fn) {
     catch{console.warn('hoursLockReleaseFailed');}
   }
 }
-async function saveReady(client,plan,remaining) {
+async function saveReady(client,plan,remaining,accepted=[]) {
   let saved=0,uncertain=0,stop='',splits=0;
   const review=plan.review.slice();
   async function send(batch) {
@@ -79,6 +84,7 @@ async function saveReady(client,plan,remaining) {
     if(remaining()<58000){stop='TIME_LIMIT';return;}
     try{
       await client.save(batch.map(r=>r.lesson));
+      accepted.push(...batch);
       saved+=batch.length;
     }catch(error) {
       // A rejected transaction wrote no lessons. Isolate a conflicting row without
@@ -107,6 +113,7 @@ async function saveReady(client,plan,remaining) {
     if(remaining()<58000){stop='TIME_LIMIT';break;}
     try{
       await client.change(row);
+      accepted.push(row);
       if(row.action==='delete'){deleted++;if(row.duplicate)duplicate--;}
       else edited++;
     }catch(error){
@@ -121,8 +128,11 @@ async function saveReady(client,plan,remaining) {
     remaining:plan.ready.length+updates.length+deletions.length-saved-edited-deleted-uncertain-rejected};
 }
 function validateInput(body) {
-  if(!body || Object.keys(body).some(k=>!['action','sheet','teacher','choices','expires','proof','include','readyKeys','withDetails','changes'].includes(k)))fail('BAD_REQUEST');
+  if(!body || Object.keys(body).some(k=>!['action','sheet','teacher','choices','expires','proof','include','readyKeys','withDetails','changes','autoPortal','portalKeys'].includes(k)))fail('BAD_REQUEST');
   const {action,sheet,teacher='',choices={},expires,proof,include=[],readyKeys,withDetails=false,changes}=body;
+  const {autoPortal=false,portalKeys}=body;
+  if(typeof autoPortal!=='boolean' || (!autoPortal && portalKeys!==undefined) ||
+    (autoPortal && (action==='preview'?withDetails!=='reconcile':!changes || !Array.isArray(portalKeys))))fail('BAD_REQUEST');
   if(![true,false,'selectable','reconcile'].includes(withDetails) || (action!=='preview' && Object.hasOwn(body,'withDetails')))fail('BAD_REQUEST');
   if(Object.hasOwn(body,'changes') && (action!=='send' || !Array.isArray(readyKeys) || !changes ||
     typeof changes!=='object' || Array.isArray(changes) || Object.keys(changes).length>2000 ||
@@ -131,13 +141,13 @@ function validateInput(body) {
       teacher.length>80 || /[\r\n]/.test(sheet+teacher) || !choices || typeof choices!=='object'||Array.isArray(choices) ||
       Object.keys(choices).length>200 || Object.entries(choices).some(([k,v])=>!opaquePattern.test(k)||typeof v!=='string'||!opaquePattern.test(v)))fail('BAD_REQUEST');
   if(action==='send' && (!Number.isSafeInteger(expires)||typeof proof!=='string'||!opaquePattern.test(proof)))fail('BAD_REQUEST');
-  for(const field of ['include','readyKeys']) {
+  for(const field of ['include','readyKeys','portalKeys']) {
     if(!Object.hasOwn(body,field))continue;
     const keys=body[field];
     if(action!=='send' || !Array.isArray(keys) || keys.length>2000 ||
       keys.some(k=>typeof k!=='string'||!opaquePattern.test(k)) || new Set(keys).size!==keys.length)fail('BAD_REQUEST');
   }
-  return {action,sheet,teacher,choices,expires,proof,include,readyKeys,withDetails,changes};
+  return {action,sheet,teacher,choices,expires,proof,include,readyKeys,withDetails,changes,autoPortal,portalKeys};
 }
 function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date.now}) {
   const readSource=createSourceReader({sourceUrl,secret,deadline:45000,now,request:async(url,options)=>{
@@ -157,13 +167,13 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
     if(!req.headers['content-type']?.startsWith('application/json'))return res.status(415).json({code:'BAD_REQUEST'});
     const started=now();
     try{
-      const {action,sheet,teacher,choices,expires,proof,include,readyKeys,withDetails,changes}=validateInput(req.body);
+      const {action,sheet,teacher,choices,expires,proof,include,readyKeys,withDetails,changes,autoPortal,portalKeys}=validateInput(req.body);
       if(!/^Bearer \S+$/.test(req.headers.authorization||''))fail('UNAUTHORIZED');
       const who=await authenticate(req);
       if(!who.uid || !who.full || !['ADMIN','STAFF'].includes(who.role))fail('FORBIDDEN');
       const date=core.dateForSheet(sheet,now());
       const client=intranetClient(request,req.headers.authorization);
-      const students=await client.roster(who.uid);
+      const {students,teachers}=await client.roster(who.uid);
       const sending=action==='send';
       if(sending && (expires<=now() || expires>now()+300000))fail('PLAN_CHANGED');
       async function execute() {
@@ -176,21 +186,26 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
         // Bind the selection protocol into the proof. A missing selection must never
         // silently fall back to saving all ready rows for an editable preview.
         const editable=compare || (sending?readyKeys!==undefined:withDetails==='selectable');
-        const scope=[compare?'hours-v4':editable?'hours-v3':'hours-v2',who.uid,date,sheet,teacher];
+        const scope=[autoPortal?'hours-v5':compare?'hours-v4':editable?'hours-v3':'hours-v2',who.uid,date,sheet,teacher];
         const until=sending?expires:now()+300000;
         const opaque=value=>sign(secret,['choice',scope,value]);
         const plan=buildPlan(source,students,existing,choices,opaque,until,compare);
         // A stable lesson key retains opt-outs across student matching within the
         // same dialog. The expiring proof still covers the full source and plan.
         if(editable)for(const row of plan.ready)row.readyKey=opaque(['ready',row.lesson.id]);
-        const expected=sign(secret,['plan',scope,until,hash(source.records),hash(plan)]);
+        if(autoPortal)markPending(plan);
+        const directory=autoPortal?[hash(teachers.map(t=>[t.uid,t.name]).sort())]:[];
+        const expected=sign(secret,['plan',scope,until,hash(source.records),hash(plan),...directory]);
         const counts={date,sheet,teacher,total:plan.total,duplicate:plan.duplicate};
         if(!sending)return {...counts,ready:plan.ready.length,review:plan.review,proof:expected,expires:until,
           ...(compare?{changes:plan.changes.map(r=>r.display)}:{}),
           ...(withDetails?{details:previewLessons(plan)}:{})};
         if(now()>=until || !crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(proof)))fail('PLAN_CHANGED');
-        const selected=applySelections(plan,include,readyKeys,changes);
-        return {...counts,...await saveReady(client,selected,()=>270000-(now()-started))};
+        const selected=applySelections(plan,include,readyKeys,changes,portalKeys);
+        const remaining=()=>270000-(now()-started),accepted=[];
+        const result={...counts,...await saveReady(client,selected,remaining,accepted)};
+        if(autoPortal)result.portal=await syncPortal(client,date,teachers,accepted.concat(selected.portalOnly),remaining);
+        return result;
       }
       const result=sending?await withDayLock(db,date,execute):await execute();
       return res.json({ok:true,...result});

@@ -13,7 +13,7 @@ function fixture(){
     instant:Date.parse(date+'T03:00:00Z'),who:staff,
     students:[student('가상학생','s1'),student('연습학생','s2'),student('신규학생','s3')],
     actor:{uid:'test',scope:{enabled:true,sendHours:true,campusId:'banpo'}},
-    sheets:[sheet,'12/12(토)_원본'],stored:[],requests:[],writes:[],changes:[],locks:new Map(),cells:{}
+    sheets:[sheet,'12/12(토)_원본'],stored:[],portal:[],requests:[],writes:[],changes:[],locks:new Map(),cells:{}
   };
   const now=()=>f.instant;
   const db={
@@ -42,8 +42,19 @@ function fixture(){
     }
     assert.equal(options.headers.Authorization,fakeAuth);
     assert.equal(options.redirect,'error');
-    if(url===endpoint+'/bootstrap')return result({actor:f.actor,students:f.students});
+    if(url===endpoint+'/bootstrap')return result({actor:f.actor,students:f.students,teachers:f.teachers});
     if(url.startsWith(endpoint+'/daily?month='))return result({lessons:f.stored.filter(l=>l.date.startsWith(url.split('=').pop()))});
+    if(url===endpoint+'/portal-changes'){
+      const body=JSON.parse(options.body);
+      f.portal.push(body);
+      if(f.portalFailure===body.studentId)return result({error:'unavailable'},502);
+      for(const c of body.changes){
+        const l=f.stored.find(l=>l.id===c.lessonId && l.studentId===body.studentId);
+        if(!body.confirmed || !l || c.draftRevision!==l.draftRevision)return result({error:'conflict'},409);
+        l.supabaseStatus=l.deletedAt?'removed':'sent';
+      }
+      return result({status:'sent'});
+    }
     if(url===endpoint+'/daily-change'){
       const body=JSON.parse(options.body),{action,lesson,reason}=body;
       f.changes.push(body);
@@ -54,6 +65,7 @@ function fixture(){
       if(action==='delete')Object.assign(old,{deletedAt:new Date(now()).toISOString(),deletionReason:reason});
       else Object.assign(old,lesson,{reason,reviewed:false,teacherReviewed:false});
       old.draftRevision=lesson.draftRevision+1;
+      if(f.teachers && old.supabaseStatus==='sent')old.supabaseStatus='changed';
       if(f.lost)throw Error('response interrupted');
       return result({ok:true,lesson:old,draftRevision:old.draftRevision});
     }
@@ -61,6 +73,7 @@ function fixture(){
     const {lessons}=JSON.parse(options.body);
     f.writes.push(lessons);
     if(f.rejected)return result({error:'conflict'},f.rejected);
+    if(f.teachers)for(const l of lessons)Object.assign(l,{draftRevision:1,supabaseStatus:'unsent'});
     f.stored.push(...lessons);
     if(f.lost)throw Error('response interrupted');
     return result({ok:true});
