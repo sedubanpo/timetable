@@ -73,7 +73,7 @@ function shouldHideStatus(status) {
 function getTypeBadgeText(text) {
   return detectClassType(text);
 }
-function parseStudentRawText(rawText) {
+function parseStudentRawText(rawText, forIntranet) {
   var text = String(rawText || "").replace("확인필요", "").trim();
   var chunks = text.match(/\S+\s*/g) || [];
   var tokens = chunks.map(function(part){ return part.trimEnd(); });
@@ -86,6 +86,11 @@ function parseStudentRawText(rawText) {
   for (var i = 1; i < tokens.length; i++) {
     var tk = tokens[i];
     if (!tk) continue;
+    // Only the school token immediately after the name can supply a G1–G12 grade.
+    if (forIntranet && i === 1 && /^[가-힣A-Za-z][가-힣A-Za-z0-9.·-]*[Gg](?:[1-9]|1[0-2])$/.test(tk)) {
+      school = tk.replace(/g(?=\d+$)/, "G");
+      continue;
+    }
     if (i === 1 && (TimetableAlimtalk.isKisJejuGrade(tk) || TimetableAlimtalk.isHomeschoolLabel(tk) || TimetableAlimtalk.isEducationOfficeYear(tk))) { school = tk; continue; }
     if (i === 1 && TimetableAlimtalk.isRetakerLabel(tk)) {
       school = "재수생";
@@ -226,7 +231,7 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
         var rawText = String(text || "").trim();
         if (!rawText || isTeacherHeader(rawText)) return;
 
-        var parsed = parseStudentRawText(rawText);
+        var parsed = parseStudentRawText(rawText, forIntranet);
         if (!parsed.name || shouldHideStatus(parsed.status)) return;
 
         var subject = subjectName || (/자습|자기주도/.test(rawText) ? "자습" : "수업");

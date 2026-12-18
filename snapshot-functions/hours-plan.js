@@ -58,7 +58,12 @@ function connection(row,students,choice,opaque) {
   const school=fold(row.school), name=studentNameKey(row.name);
   const matches=students.filter(s=>studentNameKey(s.name)===name && !s.isAlias);
   const active=matches.filter(s=>['ACTIVE','RETURNED'].includes(s.status));
-  const same=matches.filter(s=>school && [fold(s.school),fold(directorySchoolKey(s.school,s.grade))].includes(school));
+  const international=school.match(/^(.+)G([1-9]|1[0-2])$/);
+  const same=matches.filter(s=>{
+    if(!international)return school && [fold(s.school),fold(directorySchoolKey(s.school,s.grade))].includes(school);
+    const grade=String(s.grade||'').trim().match(/^G?\s*([1-9]|1[0-2])(?:학년)?$/i);
+    return fold(s.school)===international[1] && grade?.[1]===international[2];
+  });
   if(same.length===1 && active.includes(same[0]))return {student:same[0]};
   // Only the server's own candidates may be picked. Do not expose account IDs or contacts.
   const options=active.map(s=>({

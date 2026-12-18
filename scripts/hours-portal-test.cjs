@@ -147,3 +147,47 @@ test('makeup billing hints cannot mask bad credit, different status, memo confli
   const {result,sent}=await verify(rows);
   assert.deepEqual(sent,[]);assert.equal(result.issues.length,8);assert.equal(result.skipped,1);
 });
+
+test('G-grade matching requires a unique enrolled student with the same school and grade',async()=>{
+  for(const [raw,grade] of [['브랭섬G7','7'],['SchoolG12','G12'],['국제학교g1','1학년']]){
+    const f=setup();
+    f.students[0].school=raw.replace(/g\d+$/i,'');f.students[0].grade=grade;
+    f.cells[10][0][1]='가상학생 '+raw+' 정규 12/12(토) 확정';
+    const p=await f.preview();
+    assert.equal(p.ready,1);assert.equal(p.review.length,0);
+    assert.equal(f.portal.length+f.writes.length,0);
+    const r=await f.submit(p);
+    assert.equal(r.portal.sent,1);assert.equal(f.stored[0].studentId,'s1');
+    assert.doesNotMatch(f.stored[0].note,/G\d+/i);
+    assert(!f.stored[0].warnings.includes('학교 정보 확인'));
+  }
+});
+test('G-grade discrepancies, ambiguous identity and notes never silently match',async()=>{
+  for(const scenario of ['school','grade','missing','duplicate','inactive','note','invalid']){
+    const f=setup(),s=f.students[0];
+    s.school=scenario==='school'?'다른학교':'브랭섬';
+    s.grade=scenario==='grade'?'8':scenario==='missing'?'':'7';
+    if(scenario==='duplicate')f.students.push({...s,id:'duplicate'});
+    if(scenario==='inactive')s.status='INACTIVE';
+    f.cells[10][0][1]='가상학생 '+(scenario==='note'?'정규 브랭섬G7':scenario==='invalid'?'브랭섬G13 정규':'브랭섬G7 정규');
+    const p=await f.preview();
+    assert.equal(p.ready,0,scenario);assert.equal(p.review.length,1,scenario);
+  }
+});
+test('old hours in a rescheduling note do not override the matching three-hour lesson or change its note',async()=>{
+  for(const note of ['하루만 요청으로 16-19시 구성, 기존 19-21시','기존 19:00~21:00, 오늘만 16:00~19:00','16시~19시 변경, 원래 19시~21시']){
+    const f=setup();f.cells={};
+    for(const h of [16,17,18])f.cells[h]=[['개별 수학 가상강사T','가상학생 예시고1 오늘만 12/12(토) '+note]];
+    const p=await f.preview();
+    assert.equal(p.ready,1);assert.equal(p.details[0].minutes,180);
+    const r=await f.submit(p);
+    assert.equal(r.portal.sent,1,note);assert.equal(f.stored[0].payMinutes,180);
+    assert(f.stored[0].note.includes(note));
+  }
+});
+test('an unlabelled discrepancy, extra warning or unresolved note still blocks the portal',async()=>{
+  for(const note of ['16-19시 구성, 기존 19-21시','16-18시 구성, 기존 19-21시','17-19시 구성, 19-22시','17-19시 구성, 기존 19-22시 확인 중','17-19시, 16-19시, 기존 19-22시','기존 19-22시']){
+    const {result}=await verify([sample('a',{note})]);
+    assert.equal(result.issues.length,1,note);
+  }
+});

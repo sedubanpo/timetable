@@ -10,6 +10,24 @@ function markPending(plan){
   }
 }
 
+// The intranet reviewer uses the last time range. Remove an explicitly
+// historical range from its input only when the other range matches this
+// lesson exactly. Never rewrite the original note or choose a new duration.
+function reviewTiming(l){
+  const note=l.note||'';
+  if(!/기존|원래/.test(note))return {note};
+  const ranges=[...note.matchAll(/(?<![\d:])(\d{1,2})(?::([0-5]\d))?\s*시?\s*[-~–～]\s*(\d{1,2})(?::([0-5]\d))?(?![\d:])\s*시?/g)];
+  if(ranges.length!==2)return {note};
+  const historical=ranges.filter(r=>/(?:기존|원래)(?:\s*수업)?(?:\s*시간)?\s*[:：]?\s*$/.test(note.slice(0,r.index)));
+  if(historical.length!==1)return {note};
+  if(/확인\s*중|미확정|미정|협의\s*중/.test(note))return {issue:'비고의 미확정 내용 확인 필요'};
+  const old=historical[0],current=ranges.find(r=>r!==old);
+  const clock=(h,m='00')=>h.padStart(2,'0')+':'+m;
+  if(clock(current[1],current[2])!==l.start || clock(current[3],current[4])!==l.end)
+    return {issue:'변경 시간과 시간표가 다릅니다. 수업 시간을 확인해 주세요.'};
+  return {note:note.slice(0,old.index)+' '+note.slice(old.index+old[0].length)};
+}
+
 // Billing reminders do not alter teacher credit. Only ignore the exact
 // reminder for a resolved makeup with the full recorded teaching duration.
 // Keep the intranet's original warning and re-run every other review rule.
@@ -23,7 +41,9 @@ function portalIssue(l,findings){
       return w!=='출결 보충: 청구 기준 확인';
     return true;
   });
-  const issue=reviewIssues({...l,warnings})[0];
+  const timing=reviewTiming(l);
+  if(timing.issue && !(l.teacherReviewed||l.reviewed))return timing.issue;
+  const issue=reviewIssues({...l,warnings,note:timing.note??l.note})[0];
   if(issue)return issue;
   // Historical patterns are hints. The current timetable and the saved
   // revision must still agree and the active teacher must match uniquely.
