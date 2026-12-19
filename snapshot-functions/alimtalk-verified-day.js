@@ -1,4 +1,5 @@
 'use strict';
+const {dayChoiceMatches}=require('./alimtalk-day-choice');
 const {hash}=require('./alimtalk-service');
 const {directorySchoolKey,studentNameKey}=require('./alimtalk-contract');
 const fail=code=>{throw Object.assign(Error(code),{code});};
@@ -17,7 +18,7 @@ async function verifiedStudentDay({actor,date,id,signal,audience,loadSource,reso
   const confirmedAlias=alias&&studentNameKey(alias.name)===nameKey && alias.school===student.school && alias.grade===student.grade &&
     alias.confirmedSourceSchool===entries[0].sourceSchool;
   const confirmedWithoutSchool=entries[0].sourceSchool===''&&m?.confirmedMissingSchool===true;
-  if(!confirmedWithoutSchool&&(!directorySchool||entries[0].sourceSchool!==directorySchool&&!confirmedAlias))fail('STUDENT_SCHOOL_MISMATCH');
+  if(!dayChoiceMatches(m,student,source,entries)&&!confirmedWithoutSchool&&(!directorySchool||entries[0].sourceSchool!==directorySchool&&!confirmedAlias))fail('STUDENT_SCHOOL_MISMATCH');
   let revision;
   const match=(audience==='guardian'||audience==='student') && source.directoryMatches?.find(candidate=>candidate.id===id);
   if(match && match.identityRevision===student.identityRevision){

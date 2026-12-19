@@ -134,6 +134,15 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
     seen.add(e.sourceName);rows.push({id:null,name:e.sourceName,state:'unsent',issue:src.linkIssues?.[e.sourceName]||'학생과 받는 번호 확인 필요',items:[],past:[]});
    }
   }
+  if(a.canSendTimetable&&!src.snapshotDiffers){
+   for(const row of rows){
+    const choices=src.schoolChoices?.[row.name];
+    if(row.issue&&Array.isArray(choices)&&choices.length){
+     row.schoolChoices=choices.map(({studentId,school,sourceSchool,contacts,token})=>({studentId,school,sourceSchool,contacts,token}));
+     row.issue='학교·학년이 달라요 · 학생 선택';
+    }
+   }
+  }
   // Keep removed students in history/change review if a delivery was attempted.
   const currentNames=new Set(src.entries.map(e=>e.sourceName));
   const buildings=new Map();
@@ -157,13 +166,15 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   if(row.items.some(item=>item.state==='sent'))return '일부 수신자만 수신 완료';
   return '현재 수신 번호로 수신 완료된 기록 없음';
  }
- const summary=r=>({studentId:r.id,name:r.name,state:r.state,issue:r.issue,building:r.building,...(r.memoWarnings?{memoWarnings:r.memoWarnings}:{}),...(r.timeReviewDetails?{timeReviewDetails:r.timeReviewDetails}:{}),...(r.repair?{repair:r.repair}:{}),
+ const summary=r=>({studentId:r.id,...(r.schoolChoices?{schoolChoices:r.schoolChoices}:{}),name:r.name,state:r.state,issue:r.issue,building:r.building,...(r.memoWarnings?{memoWarnings:r.memoWarnings}:{}),...(r.timeReviewDetails?{timeReviewDetails:r.timeReviewDetails}:{}),...(r.repair?{repair:r.repair}:{}),
   ...(r.state==='unsent'&&!r.issue?{waitReason:waitReason(r)}:{}),
   ...(r.policyPreview?{policyPreview:r.text,...(r.smsPreview?{smsPreview:r.smsPreview,smsOnly:r.smsOnly}:{})}:{}),
   ...(r.state==='changed'?{current:r.text,comparisons:r.comparisons,...(r.absentSubjects?.length?{absentSubjects:r.absentSubjects}:{}),...(r.stoppedWithoutLessons?{stoppedWithoutLessons:true}:{})}:{}),failed:!!r.failed,trackingMissing:(r.past||[]).some(x=>outstanding.has(x.state)&&(!x.messageId||!x.groupId))});
  async function roster(session,input){
   const a=await reviewer(session);validate(input);await store.rate(a.uid,'batchRoster',now(),30);
-  const {rows,sourceProblem,snapshotAt,snapshotDiffers}=await scan(a,input,input.studentIds,true);await reviewer(session);return {rows:rows.map(summary),...(snapshotAt?{snapshotAt,snapshotDiffers:!!snapshotDiffers}:{}),...(sourceProblem?{sourceProblem}:{})};
+  const {rows,sourceProblem,snapshotAt,snapshotDiffers}=await scan(a,input,input.studentIds,true);const access=await reviewer(session);
+  if(!access.canSendTimetable)for(const row of rows)delete row.schoolChoices;
+  return {rows:rows.map(summary),...(snapshotAt?{snapshotAt,snapshotDiffers:!!snapshotDiffers}:{}),...(sourceProblem?{sourceProblem}:{})};
  }
  async function prepare(session,input){
   const {date,audience,mode}=input;
@@ -179,6 +190,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   if(tickets.some(x=>x.recipient.channel!=='LMS')&&(mode==='unsent'||a.canSendTimetable)&&!rules.verifyTemplate(await provider.getTemplate(rules.templateId)))fail('TEMPLATE_MISMATCH');
   const access=await reviewer(session);
   if(!access.canSendTimetable||!a.canSendTimetable){
+   for(const row of rows)delete row.schoolChoices;
    const eligibleStudents=mode==='unsent'?rows.flatMap(r=>{
     const n=r.items.filter(x=>x.state==='unsent').length;
     return n?[{name:r.name,count:n,text:r.text}]:[];

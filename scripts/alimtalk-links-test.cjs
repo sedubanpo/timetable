@@ -155,3 +155,76 @@ test('staff compares a reused slot and corrects only the selected day before dis
  assert.equal(day.students[0].mappingVerified,true);
  await assert.rejects(review.correctRowLinks('',args),{code:'SOURCE_CHANGED'});
 });
+
+async function daySchoolFixture(){
+ const x=await setup();
+ Object.assign(x.actor,{role:'STAFF',active:true,canSendTimetable:true});
+ const entry=x.source.entries[0];
+ Object.assign(entry,{sourceSchool:'재수생',originalSchool:'교육청1'});
+ Object.assign(entry.lesson,{start:'12:00',end:'13:00',teacher:'가상',type:'개별',subject:'수학',room:'1강의실',building:'1관',date:x.source.date,sourceId:entry.id,reviewReasons:[]});
+ const loadSource=async(a,d,signal,audience)=>x.link(a,x.source,audience);
+ const authorize=async()=>x.actor;
+ const review=require('../snapshot-functions/alimtalk-review').createReviewService({authorize,loadSource,store:x.store,resolveStudent:x.resolveStudent});
+ const service=require('../snapshot-functions/alimtalk-batch').createBatch({authorize,loadSource,reviewStore:x.store,resolveStudent:x.resolveStudent,store:{dayHistory:async()=>[],rate:async()=>{}}});
+ const roster=async(audience='guardian')=>(await service.batchRoster('',{date:x.source.date,audience})).rows[0];
+ const choose=(choice,more={})=>review.confirmDayStudent('',{date:x.source.date,audience:'guardian',studentId:choice.studentId,token:choice.token,confirmed:true,...more});
+ return {...x,roster,choose};
+}
+test('a school spelling difference offers a single day link, retaining normal phone checks and no permanent alias',async()=>{
+ const x=await daySchoolFixture(),before=await x.roster();
+ assert(before.issue);assert.equal(before.schoolChoices.length,1);
+ const [choice]=before.schoolChoices;
+ assert.equal(choice.sourceSchool,'교육청1');assert.equal(choice.school,'가상중2');
+ assert.deepEqual(choice.contacts,['모 010-****-0001']);
+ assert(!JSON.stringify(before).includes('01000000001'));assert(!choice.entries);assert(!choice.identityRevision);
+ assert.equal(await x.store.mapping('banpo',x.source.date,'s1'),null);
+ await x.choose(choice);
+ const after=await x.roster();assert.equal(after.issue,'');assert.equal(after.studentId,'s1');assert.equal(after.state,'unsent');assert(!after.schoolChoices);
+ assert.equal((await x.roster('student')).issue,'');
+ const mapping=await x.store.mapping('banpo',x.source.date,'s1');
+ assert.equal(mapping.daySchoolChoice,'재수생');assert(!mapping.identityLink);
+ assert.equal((await x.store.rememberedMapping('banpo','s1')).revision,'human-proof');
+ await assert.rejects(x.choose(choice),{code:'SOURCE_CHANGED'});
+ x.student.recipients[0].verified=false;assert.match((await x.roster()).issue,/학부모 번호/);
+ x.source.entries[0].fingerprint='edited';assert((await x.roster()).schoolChoices);
+ x.source.date='2026-11-09';assert((await x.roster()).schoolChoices);
+});
+test('school choice rejects stale sheet, switched audience, replacement identity, changed phone, unauthorized or forged input',async()=>{
+ for(const change of ['sheet','audience','identity','phone','auth','id','token','confirmation','inactive','mixed']){
+  const x=await daySchoolFixture(),[c]=(await x.roster()).schoolChoices,more={};
+  if(change==='sheet')x.source.revision='v3';
+  if(change==='audience')more.audience='student';
+  if(change==='identity')x.student.identityRevision='new';
+  if(change==='phone')x.student.recipients[0].phone='01000000003';
+  if(change==='auth')x.actor.canSendTimetable=false;
+  if(change==='id')more.studentId='s2';
+  if(change==='token')more.token='bad';
+  if(change==='confirmation')more.confirmed=false;
+  if(change==='inactive')x.student.registrationInactive=true;
+  if(change==='mixed')x.source.entries.push({...x.source.entries[0],id:'cell2',sourceSchool:'가상고2'});
+  await assert.rejects(x.choose(c,more),{code:change==='auth'?'FORBIDDEN':change==='confirmation'?'INVALID_REQUEST':'SOURCE_CHANGED'});
+  assert.equal(await x.store.mapping('banpo',x.source.date,'s1'),null);
+ }
+});
+test('a school choice cannot steal a cell or appear on an outdated snapshot',async()=>{
+ const x=await daySchoolFixture(),[choice]=(await x.roster()).schoolChoices;
+ x.source.snapshotDiffers=true;assert(!(await x.roster()).schoolChoices);
+ delete x.source.snapshotDiffers;
+ await x.store.saveMapping({academyId:'banpo',date:x.source.date,studentId:'other',revision:'other',entries:[{id:'new-cell',fingerprint:'other'}]},null);
+ await assert.rejects(x.choose(choice),{code:'SOURCE_CHANGED'});
+});
+test('same-name candidates stay distinct and only the chosen one can pass verification',async()=>{
+ const x=await daySchoolFixture();
+ const second={...x.student,id:'s2',school:'다른고',identityRevision:'other'};
+ const resolveStudent=async id=>id==='s2'?second:x.student;
+ const link=createLinkResolver({store:x.store,resolveStudent,findCandidates:async()=>['s1','s2']});
+ const loadSource=async()=>link(x.actor,x.source,'guardian');
+ const svc=require('../snapshot-functions/alimtalk-review').createReviewService({authorize:async()=>x.actor,loadSource,resolveStudent,store:x.store});
+ const choices=(await loadSource()).schoolChoices[x.student.name];assert.equal(choices.length,2);
+ const c=choices.find(c=>c.studentId==='s2');
+ await svc.confirmDayStudent('',{studentId:c.studentId,token:c.token,audience:'guardian',date:x.source.date,confirmed:true});
+ const verify=id=>verifiedStudentDay({actor:x.actor,date:x.source.date,id,audience:'guardian',loadSource,resolveStudent,reviewStore:x.store});
+ assert((await verify('s2')).students[0].mappingVerified);
+ await assert.rejects(verify('s1'));assert.equal(await x.store.rememberedMapping('banpo','s2'),null);
+ assert(!(await loadSource()).schoolChoices[x.student.name]);
+});

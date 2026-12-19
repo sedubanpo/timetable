@@ -213,6 +213,49 @@ function rosterChangeType(row){
  return types.size===1?[...types][0]:types.size?'mixed':'other';
 }
 // Use the delivered body, not a reconstruction of a former timetable.
+const pendingDayChoices=new Set();
+function renderDayStudentChoices(out,row){
+ const key=rosterKey(),ctx=cardBatchContext(),name=row.name,scope=JSON.stringify([ctx.session,ctx.date,name]);
+ const make=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;return n;};
+ const panel=document.createElement('section'),status=make('div','');
+ panel.className='day-student-choice';status.setAttribute('role','status');
+ const date=ctx.date.slice(5).replace('-','/');
+ panel.append(make('strong','시간표의 '+name+' · '+row.schoolChoices[0].sourceSchool),
+  make('p','이름이 같은 원장 학생을 선택하세요. '+date+' 알림톡에만 연결되며, 발송은 별도입니다.'));
+ const buttons=[];
+ for(const choice of row.schoolChoices){
+  const button=document.createElement('button'),info=document.createElement('span');
+  button.type='button';button.disabled=pendingDayChoices.has(scope);
+  info.append(make('strong',name+' · '+choice.school),make('small',choice.contacts.join(' · ')||'등록 번호 확인 필요'));
+  button.append(info,make('b','이 학생 연결'));
+  button.onclick=async()=>{
+   if(pendingDayChoices.has(scope)||key!==rosterKey()||name!==selectedStudentForImage||!out.contains(button)||cardBulkUI?.isSending())return;
+   pendingDayChoices.add(scope);
+   buttons.forEach(b=>b.disabled=true);status.textContent='시간표와 학생 정보를 다시 확인 중입니다…';
+   let saved=false;
+   try{
+    await cardAlimtalkApi('batchConfirmDayStudent',{date:ctx.date,audience:ctx.audience,studentId:choice.studentId,token:choice.token,confirmed:true},true);
+    saved=true;
+    cardRosterCache.clear();
+    if(key!==rosterKey()||!isStudentImageModalOpen())return;
+    if(selectedStudentForImage===name)cardAlimtalkSelections[cardAlimtalkKey()]=choice.studentId;
+    status.textContent='연결했습니다. 수신자와 발송 상태를 확인 중입니다…';
+    pendingDayChoices.delete(scope);
+    await reloadCardRoster({background:true});
+    if(key===rosterKey()&&selectedStudentForImage===name&&rosterStudentId()===choice.studentId){
+     const feedback=make('span',date+' · '+choice.school+' 학생으로 연결됨');
+     feedback.setAttribute('role','status');document.getElementById('rosterDetail')?.prepend(feedback);
+    }
+   }catch(e){
+    if(key!==rosterKey()||name!==selectedStudentForImage)return;
+    status.textContent=saved?'연결 후 명단을 불러오지 못했습니다. ':['TIMEOUT','RESULT_UNCERTAIN','NETWORK_UNAVAILABLE'].includes(e.code)?'연결 결과를 확인해 주세요. ':'시간표나 학생 정보가 변경됐거나 연결할 수 없습니다. ';
+    const reload=make('button','명단 다시 확인');reload.type='button';reload.onclick=()=>reloadCardRoster();status.append(reload);
+   }finally{pendingDayChoices.delete(scope);}
+  };
+  buttons.push(button);panel.append(button);
+ }
+ panel.append(status);out.replaceChildren(panel);
+}
 function renderRosterComparison(row){
  const host=document.getElementById('rosterComparison');
  if(!host)return;
@@ -386,7 +429,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
    panel.append(confirm,status);controls.push(panel);
   }
   details.set(name,{summary:sub||groups[group][0],controls,row});
-  b.onclick=()=>{if(!studentImageScheduleMap[name]&&!row?.studentId&&row?.state!=='changed'){openCardBulk('history');return;}
+  b.onclick=()=>{if(!studentImageScheduleMap[name]&&!row?.studentId&&!row?.schoolChoices?.length&&row?.state!=='changed'){openCardBulk('history');return;}
    selectStudentImageItem(name,{skipListRender:true});refreshStudentImageListSelectionState();showDetail(name);};
   const tile=make('div');tile.className='roster-student-card';tile.append(b);
   const actionLabel={unsent:'발송',failed:'재발송',changed:'변경 발송',pending:'결과 확인',unconfirmed:'접수 확인'}[state];
@@ -444,7 +487,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
  if(!visible.length&&!cardRosterError)list.append(make('p',keyword?'검색 결과가 없습니다.':ready?'해당 상태의 학생이 없습니다.':'발송 상태를 확인하고 있습니다.'));
  // The editor owns its current student until the operator returns to the list.
  const keepPanel=options.background && document.getElementById('cardAlimtalkPanel')?.hidden===false;
- const selectable=visible.filter(n=>Object.hasOwn(studentImageScheduleMap,n)||byName.get(n)?.studentId||byName.get(n)?.state==='changed');
+ const selectable=visible.filter(n=>Object.hasOwn(studentImageScheduleMap,n)||byName.get(n)?.schoolChoices?.length||byName.get(n)?.studentId||byName.get(n)?.state==='changed');
  if(!keepPanel&&!selectable.includes(selectedStudentForImage)){
   if(selectable.length)selectStudentImageItem(selectable[0],{skipListRender:true});
   else if(selectedStudentForImage){selectedStudentForImage='';resetCardAlimtalk();renderCardMessageReference();}

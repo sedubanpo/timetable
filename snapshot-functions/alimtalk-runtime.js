@@ -195,6 +195,11 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   }
   if(snapshot.noticeLive)parsed.snapshotRef={sheet:snapshot.sheet,version:snapshot.data.version,source:'live'};
   if(snapshot.snapshotDiffers)parsed.snapshotDiffers=true;
+  if(options.dayChoiceStudent){
+   const candidate=await resolveStudent(options.dayChoiceStudent,signal);
+   parsed.entries=parsed.entries.filter(e=>e.sourceName===rules.studentNameKey(candidate.name));
+   return linkSource(actor,parsed,audience,{choiceOnly:true});
+  }
   return linkSource(actor,parsed,audience);
  };
  const review=createReviewService({authorize,loadSource,resolveStudent,store:rs,now,searchStudents:async(actor,query)=>{

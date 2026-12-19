@@ -50,7 +50,7 @@ function firestoreReviewStore(db){
    if(saved)return {...saved,proofKey:ref.id||key(a,'identity',id)};
    const records=await maps.where('studentId','==',id).limit(101).get();
    if(records.size>100)fail('IDENTITY_MAPPING_LIMIT');
-   const candidates=records.docs.map(d=>({...d.data(),proofKey:d.id})).filter(m=>m.academyId===a&&m.studentId===id&&!m.rowCorrectionOnly&&m.verifiedBy&&m.revision&&m.identityRevision&&Number.isFinite(m.verifiedAt)&&m.entries?.length);
+   const candidates=records.docs.map(d=>({...d.data(),proofKey:d.id})).filter(m=>m.academyId===a&&m.studentId===id&&!m.rowCorrectionOnly&&!m.daySchoolChoice&&m.verifiedBy&&m.revision&&m.identityRevision&&Number.isFinite(m.verifiedAt)&&m.entries?.length);
    return candidates.sort((a,b)=>b.verifiedAt-a.verifiedAt)[0]||null;
   },
   async synchronizeMappings(actor,source,plans,at){
@@ -90,6 +90,7 @@ function firestoreReviewStore(db){
    bounded(value);const ref=maps.doc(key(value.academyId,value.date,value.studentId)),dayRef=days.doc(key(value.academyId,value.date,'day'));
    return db.runTransaction(async tx=>{const [oldSnap,daySnap]=await Promise.all([tx.get(ref),tx.get(dayRef)]),old=oldSnap.data(),day=daySnap.data()||{assignments:{}};
     if((old?.revision||null)!==expected)fail('MAPPING_CONFLICT');
+    if(value.daySchoolChoice&&old?.sourceCapturedAt>value.sourceCapturedAt)fail('SOURCE_CHANGED');
     const assignments={...day.assignments};
     if(replacements.length){
      if(old?.sourceCapturedAt>value.sourceCapturedAt)fail('SOURCE_CHANGED');
@@ -120,7 +121,7 @@ function firestoreReviewStore(db){
     for(const e of value.entries){const k=hash(e.id);if(assignments[k]&&assignments[k].studentId!==value.studentId)fail('ENTRY_ALREADY_ASSIGNED');assignments[k]={studentId:value.studentId,fingerprint:e.fingerprint,revision:value.revision};}
     const next={academyId:value.academyId,date:value.date,assignments};bounded(next);
     if(value.identityLink)tx.set(maps.doc(key(value.academyId,'identity',value.studentId)),{academyId:value.academyId,date:'identity',studentId:value.studentId,...value.identityLink,identityRevision:value.identityRevision,revision:value.revision,verifiedBy:value.verifiedBy,verifiedAt:value.verifiedAt});
-    tx.set(ref,value);tx.set(dayRef,next);tx.create(audit.doc(value.revision),{kind:replacements.length?'row-link-correction':'mapping',...(replacements.length?{replacements}:{}),...value});
+    tx.set(ref,value);tx.set(dayRef,next);tx.create(audit.doc(value.revision),{kind:value.daySchoolChoice?'day-school-choice':replacements.length?'row-link-correction':'mapping',...(replacements.length?{replacements}:{}),...value});
    });
   },
   async saveClearance(value,expected,mappingRevision){

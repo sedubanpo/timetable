@@ -20,3 +20,9 @@ test('provider retry bundles above 100 KB and 100 events are acknowledged only a
  await h({path:'/webhook',method:'POST',headers:{},body},x.res);
  assert.equal(x.res.code,200);assert(persisted);
 });
+
+test('one-day student confirmation routes only to the review service',async()=>{
+ const x=setup();x.req.body.action='batchConfirmDayStudent';
+ await x.handler(x.req,x.res);
+ assert.equal(x.res.code,200);assert.deepEqual(x.calls.map(c=>c.action),['confirmDayStudent']);
+});
