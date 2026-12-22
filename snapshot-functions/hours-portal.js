@@ -31,7 +31,8 @@ function reviewTiming(l){
 // Billing reminders do not alter teacher credit. Only ignore the exact
 // reminder for a resolved makeup with the full recorded teaching duration.
 // Keep the intranet's original warning and re-run every other review rule.
-function portalIssue(l,findings){
+function portalIssue(l,findings,approved=false){
+  if(approved)l={...l,teacherReviewed:true};
   const fullCredit=l.sourceMinutes>0 && l.payMinutes===l.sourceMinutes;
   const warnings=(l.warnings||[]).filter(w=>{
     if(!fullCredit)return true;
@@ -43,6 +44,14 @@ function portalIssue(l,findings){
   });
   const timing=reviewTiming(l);
   if(timing.issue && !(l.teacherReviewed||l.reviewed))return timing.issue;
+  // A morning slot ending at noon must not turn 10–11:30 into 10–23:30.
+  // Suggest only a single, unambiguous range fully inside this morning slot.
+  const ranges=[...(timing.note||'').matchAll(/(?<![\d:./])(\d{1,2})(?::([0-5]\d))?\s*[-~–～]\s*(\d{1,2})(?::([0-5]\d))?(?![\d:./])/g)];
+  if(!l.teacherReviewed && !l.reviewed && !['absence','cancel'].includes(l.kind) &&
+      l.start<'12:00' && l.end>='12:00' && ranges.length===1 && +ranges[0][3]<12){
+    const [,a,b,c,d]=ranges[0],start=+a*60+Number(b||0),end=+c*60+Number(d||0);
+    if(start>=Number(l.start.slice(0,2))*60+Number(l.start.slice(3)) && start<end)return '비고 '+ranges[0][0]+' · '+(end-start)+'분, 강사 인정 시수를 확인해 주세요.';
+  }
   const issue=reviewIssues({...l,warnings,note:timing.note??l.note})[0];
   if(issue)return issue;
   // Historical patterns are hints. The current timetable and the saved
@@ -89,7 +98,8 @@ async function syncPortal(client,date,teachers,rows,remaining){
     const change={lessonId:l.id,draftRevision:revision};
     if(!deleting){
       try{
-        const issue=portalIssue(l,findings);
+        if(row.approved && l.status!==lesson.status){hold(row,'저장된 출결이 달라졌습니다. 다시 확인해 주세요.');continue;}
+        const issue=portalIssue(l,findings,row.approved);
         if(issue){hold(row,issue);continue;}
         const match=matchTeacher(l.teacher,teachers);
         if(!match.id || (l.teacherUid && l.teacherUid!==match.id)){
@@ -121,4 +131,4 @@ async function syncPortal(client,date,teachers,rows,remaining){
   await Promise.all(Array.from({length:Math.min(groups.size,4)},worker));
   return result;
 }
-module.exports={markPending,syncPortal};
+module.exports={markPending,syncPortal,portalIssue};

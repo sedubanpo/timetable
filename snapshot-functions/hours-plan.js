@@ -87,7 +87,7 @@ function validateLesson(row) {
     l.warnings.some(w=>/보강 유형|비고 시간과|원본 시수 불일치/.test(w)))return '출결 유형과 원수업을 확인해 주세요.';
   return '';
 }
-function buildPlan(source,students,stored,choices,opaque,expires,compare=false) {
+function buildPlan(source,students,stored,choices,opaque,expires,compare=false,reviewHours=false) {
   const {date,rows}=source;
   const byName=new Map();
   for(const s of students) {
@@ -108,7 +108,13 @@ function buildPlan(source,students,stored,choices,opaque,expires,compare=false) 
   let duplicate=0;
   for(const row of resolved) {
     const {student,key,reason,options,linked}=connections.get(row.candidate);
-    const problem=validateLesson(row);
+    // Attendance ambiguities are correctable. Invalid times, headers,
+    // competing lessons and unresolved identities remain blocking.
+    const mustChoose=reviewHours && (row.errors.includes('출결과 수업 유형을 확인해 주세요.') ||
+      row.lesson.status==='병결' || (row.lesson.status==='보강' && row.lesson.kind==='regular') ||
+      row.lesson.warnings.some(w=>/보강 유형/.test(w)));
+    const problem=validateLesson(mustChoose?{...row,errors:row.errors.filter(e=>e!=='출결과 수업 유형을 확인해 주세요.'),
+      lesson:{...row.lesson,status:'출석',warnings:row.lesson.warnings.filter(w=>!/보강 유형/.test(w))}}:row);
     const item={name:row.name,school:row.school,lesson:label(row.lesson)};
     // Source row numbers include the workbook header. Use exact row links, never a name lookup.
     const indices=row.mergedSourceRows || [row.lesson.sourceRow];
@@ -126,8 +132,8 @@ function buildPlan(source,students,stored,choices,opaque,expires,compare=false) 
     // Stable across new tabs, retry, sheet version, notes, changed duration and teacher filters.
     const id='live-'+hash(['banpo',student.id,date,l.start,l.className,l.teacher]);
     const lesson={...l,id,studentId:student.id,fingerprint:fingerprint(l,student.id)};
-    const confirmation=[marked && '시간표에 확인 표시가 있습니다.',linked && '직접 연결한 학생 · '+linked].filter(Boolean).join(' ');
-    try{batch.push({item,lesson:dailyLesson(lesson),confirmation});}
+    const confirmation=[mustChoose && '출결 유형을 선택해 주세요.',marked && '시간표에 확인 표시가 있습니다.',linked && '직접 연결한 학생 · '+linked].filter(Boolean).join(' ');
+    try{batch.push({item,lesson:dailyLesson(lesson),confirmation,mustChoose});}
     catch{review.push({...item,reason:'반명·강사·시간 또는 비고를 확인해 주세요.'});}
   }
   const day=stored.filter(l=>l.date===date);
@@ -136,7 +142,7 @@ function buildPlan(source,students,stored,choices,opaque,expires,compare=false) 
   const seen=new Set();
   const reconciler=compare?reconciliation({source,day,students,ids,batch,opaque,conflict,review}):null;
   batch.sort((a,b)=>Number(!!b.confirmation)-Number(!!a.confirmation));
-  for(const {item,lesson:l,confirmation} of batch) {
+  for(const {item,lesson:l,confirmation,mustChoose} of batch) {
     const other=incoming.find(b=>b!==l && conflict(l,b) && (!sameAssignment(l,b)||importChanged(l,b)));
     if(other) {
       review.push({...item,reason:'시간표 안에서 수업이 겹칩니다.',existing:label(other)});continue;
@@ -144,7 +150,7 @@ function buildPlan(source,students,stored,choices,opaque,expires,compare=false) 
     if(seen.has(l.id)) { duplicate++;continue; }
     if(reconciler){
       seen.add(l.id);
-      const match=reconciler.match({item,lesson:l,confirmation});
+      const match=reconciler.match({item,lesson:l,confirmation,mustChoose});
       if(match==='same')duplicate++;
       if(match!=='new')continue;
     } else {
@@ -170,7 +176,7 @@ function buildPlan(source,students,stored,choices,opaque,expires,compare=false) 
     if(confirmation) {
       const includeKey=opaque(['include',expires,l,item,confirmation]);
       review.push({...item,reason:confirmation,includeKey});
-      selectable.push({item,lesson:l,includeKey});
+      selectable.push({item,lesson:l,includeKey,mustChoose});
     } else ready.push({item,lesson:l});
   }
   const changes=reconciler?.finish();
@@ -182,7 +188,7 @@ function buildPlan(source,students,stored,choices,opaque,expires,compare=false) 
 // Display the same per-student duration and status as the intranet daily workspace.
 // Do not serialize internal IDs, notes or billing fields for the drill-down.
 function previewLessons(plan) {
-  const edits=(plan.changes||[]).filter(r=>r.display.kind==='changed').map(r=>({...r,changeKey:r.display.key}));
+  const edits=(plan.changes||[]).filter(r=>r.display.kind==='changed' || r.display.approval).map(r=>({...r,lesson:r.display.kind==='same'?r.old:r.lesson,changeKey:r.display.key}));
   return plan.ready.concat(plan.selectable,edits).map(({item,lesson,includeKey,readyKey,changeKey})=>({
     teacher:lesson.teacher,name:item.name,start:lesson.start,end:lesson.end,
     status:attendanceLabels[lesson.kind] || lesson.status,
@@ -197,7 +203,7 @@ function previewLessons(plan) {
 function applySelections(plan,include,readyKeys,choices,portalKeys=[]) {
   const requested=new Set(portalKeys);
   const portalOnly=(plan.changes||[]).filter(({display:d})=>d.portalPending && requested.has(d.key) &&
-    (choices?.[d.key]??'keep')==='keep').map(r=>({lesson:r.old,item:r.item,action:'sync'}));
+    (choices?.[d.key]??'keep')==='keep').map(r=>({lesson:r.old,item:r.item,action:'sync',changeKey:r.display.key}));
   if(portalOnly.length!==portalKeys.length)fail('PLAN_CHANGED');
   const {added,updates,deletions}=planActions(plan,choices,fail);
   const allowed=readyKeys===undefined?null:new Set(readyKeys);

@@ -2,6 +2,7 @@
 const crypto=require('node:crypto');
 const {markPending,syncPortal}=require('./hours-portal');
 const core=require('./core');
+const {prepareReviews,applyReviews}=require('./hours-review');
 const {createSourceReader}=require('./alimtalk-source');
 const {buildPlan,previewLessons,applySelections,sourceRows,hash,fail}=require('./hours-plan');
 const ORIGIN='https://sedubanpo.github.io';
@@ -128,9 +129,14 @@ async function saveReady(client,plan,remaining,accepted=[]) {
     remaining:plan.ready.length+updates.length+deletions.length-saved-edited-deleted-uncertain-rejected};
 }
 function validateInput(body) {
-  if(!body || Object.keys(body).some(k=>!['action','sheet','teacher','choices','expires','proof','include','readyKeys','withDetails','changes','autoPortal','portalKeys'].includes(k)))fail('BAD_REQUEST');
+  if(!body || Object.keys(body).some(k=>!['action','sheet','teacher','choices','expires','proof','include','readyKeys','withDetails','changes','autoPortal','portalKeys','reviewHours','decisions'].includes(k)))fail('BAD_REQUEST');
   const {action,sheet,teacher='',choices={},expires,proof,include=[],readyKeys,withDetails=false,changes}=body;
-  const {autoPortal=false,portalKeys}=body;
+  const {autoPortal=false,portalKeys,reviewHours=false,decisions}=body;
+  if(typeof reviewHours!=='boolean' || (reviewHours&&!autoPortal) ||
+      (decisions!==undefined && (!reviewHours || action!=='send')) ||
+      (reviewHours && action==='send' && (!decisions || typeof decisions!=='object' || Array.isArray(decisions) ||
+        Object.keys(decisions).length>2000 || Object.entries(decisions).some(([key,v])=>!opaquePattern.test(key) ||
+          !v || typeof v.kind!=='string' || !Number.isSafeInteger(v.minutes) || Object.keys(v).length!==2))))fail('BAD_REQUEST');
   if(typeof autoPortal!=='boolean' || (!autoPortal && portalKeys!==undefined) ||
     (autoPortal && (action==='preview'?withDetails!=='reconcile':!changes || !Array.isArray(portalKeys))))fail('BAD_REQUEST');
   if(![true,false,'selectable','reconcile'].includes(withDetails) || (action!=='preview' && Object.hasOwn(body,'withDetails')))fail('BAD_REQUEST');
@@ -147,7 +153,7 @@ function validateInput(body) {
     if(action!=='send' || !Array.isArray(keys) || keys.length>2000 ||
       keys.some(k=>typeof k!=='string'||!opaquePattern.test(k)) || new Set(keys).size!==keys.length)fail('BAD_REQUEST');
   }
-  return {action,sheet,teacher,choices,expires,proof,include,readyKeys,withDetails,changes,autoPortal,portalKeys};
+  return {action,sheet,teacher,choices,expires,proof,include,readyKeys,withDetails,changes,autoPortal,portalKeys,reviewHours,decisions};
 }
 function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date.now}) {
   const readSource=createSourceReader({sourceUrl,secret,deadline:45000,now,request:async(url,options)=>{
@@ -167,7 +173,7 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
     if(!req.headers['content-type']?.startsWith('application/json'))return res.status(415).json({code:'BAD_REQUEST'});
     const started=now();
     try{
-      const {action,sheet,teacher,choices,expires,proof,include,readyKeys,withDetails,changes,autoPortal,portalKeys}=validateInput(req.body);
+      const {action,sheet,teacher,choices,expires,proof,include,readyKeys,withDetails,changes,autoPortal,portalKeys,reviewHours,decisions}=validateInput(req.body);
       if(!/^Bearer \S+$/.test(req.headers.authorization||''))fail('UNAUTHORIZED');
       const who=await authenticate(req);
       if(!who.uid || !who.full || !['ADMIN','STAFF'].includes(who.role))fail('FORBIDDEN');
@@ -182,14 +188,21 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
         catch(error){fail(error.code==='SOURCE_TIMEOUT'?'SOURCE_TIMEOUT':'SOURCE_UNAVAILABLE');}
         const compare=sending?changes!==undefined:withDetails==='reconcile';
         const source=sourceRows(snapshot,teacher,now(),compare);
-        const existing=(await Promise.all(source.months.map(client.month))).flat();
+        const months=new Set(source.months);
+        if(reviewHours && source.rows.some(r=>r.lesson.sourceMinutes<=60 || r.lesson.sourceMinutes>240)){
+          const [year,m]=date.split('-').map(Number);
+          for(const n of [1,2])months.add(new Date(Date.UTC(year,m-1-n,1)).toISOString().slice(0,7));
+        }
+        const existing=(await Promise.all([...months].map(client.month))).flat();
         // Bind the selection protocol into the proof. A missing selection must never
         // silently fall back to saving all ready rows for an editable preview.
         const editable=compare || (sending?readyKeys!==undefined:withDetails==='selectable');
-        const scope=[autoPortal?'hours-v5':compare?'hours-v4':editable?'hours-v3':'hours-v2',who.uid,date,sheet,teacher];
+        const scope=[reviewHours?'hours-v6':autoPortal?'hours-v5':compare?'hours-v4':editable?'hours-v3':'hours-v2',who.uid,date,sheet,teacher];
         const until=sending?expires:now()+300000;
         const opaque=value=>sign(secret,['choice',scope,value]);
-        const plan=buildPlan(source,students,existing,choices,opaque,until,compare);
+        const plan=buildPlan(source,students,existing,choices,opaque,until,compare,reviewHours);
+        const signReview=value=>sign(secret,value);
+        if(reviewHours)prepareReviews(plan,existing,date,opaque,signReview);
         // A stable lesson key retains opt-outs across student matching within the
         // same dialog. The expiring proof still covers the full source and plan.
         if(editable)for(const row of plan.ready)row.readyKey=opaque(['ready',row.lesson.id]);
@@ -202,10 +215,18 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
           ...(withDetails?{details:previewLessons(plan)}:{})};
         if(now()>=until || !crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(proof)))fail('PLAN_CHANGED');
         const selected=applySelections(plan,include,readyKeys,changes,portalKeys);
+        if(reviewHours)applyReviews(plan,selected,decisions,signReview,fail,existing);
         const remaining=()=>270000-(now()-started),accepted=[];
         const result={...counts,...await saveReady(client,selected,remaining,accepted)};
         if(autoPortal){
           const matches=plan.changes.filter(r=>r.display.kind==='same' && changes[r.display.key]!=='delete');
+          if(reviewHours){
+            const picked=new Set(portalKeys);
+            for(const {display:d,item} of plan.changes){
+              if(!d.approval || picked.has(d.key) || (changes[d.key]||'keep')!=='keep')continue;
+              result.review.push({...item,retained:true,reason:'기존 기록 유지 · 승인 전이라 이번 전송에서 제외했습니다.'});
+            }
+          }
           result.existingSame=matches.length;
           result.previouslySent=matches.filter(r=>r.display.portalSent).length;
           result.portal=await syncPortal(client,date,teachers,accepted.concat(selected.portalOnly),remaining);

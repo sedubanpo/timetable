@@ -36,7 +36,7 @@ function reconciliation({source,day,students,ids,batch,opaque,conflict,review}) 
       ...(lesson?{after:courseLabel(lesson)}:{}),...(confirmation?{confirmation}:{}),
       ...(lesson && old.note!==lesson.note?{noteChanged:true}:{}),
       ...(item.sourceNotes?{sourceNotes:item.sourceNotes}:{})};
-    changes.push({old,lesson,item,display});
+    changes.push({old,lesson,item,display,mustChoose:entry.mustChoose});
   }
   function match(entry) {
     const l=entry.lesson;
@@ -101,7 +101,7 @@ function planActions(plan,choices,fail) {
     const row=byKey.get(key);
     if(!row || !row.display.actions.includes(action))fail('PLAN_CHANGED');
     const {old,lesson,item}=row;
-    if(action==='add'){added.push({lesson,item});continue;}
+    if(action==='add'){added.push({lesson:{...lesson},item,changeKey:key});continue;}
     if(action==='keep')continue;
     const identity={id:old.id,date:old.date,studentId:old.studentId,draftRevision:old.draftRevision||0};
     if(action==='delete') {
@@ -118,7 +118,7 @@ function planActions(plan,choices,fail) {
       delete edit.teacherUid;delete edit.teacherId;
     }
     delete edit.supabaseStatus;
-    updates.push({item,action,lesson:edit,reason:'시수표 재가져오기: '+lesson.source});
+    updates.push({item,action,changeKey:key,lesson:edit,reason:'시수표 재가져오기: '+lesson.source});
   }
   return {added,updates,deletions};
 }
