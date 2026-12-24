@@ -2433,7 +2433,7 @@
       .staff-toolbar-enabled .top-bar > .toolbar-row-break,
       .staff-toolbar-embedded .staff-context, .staff-date > .nav-group { display:none!important; }
       .staff-toolbar {
-        --tool-line:#d6dfec; --tool-text:#243959; --tool-active:#eef4ff; --tool-height:40px;
+        --tool-line:#d6dfec; --tool-text:#243959; --tool-active:#eef4ff; --tool-height:35px;
         width:100%; color:var(--tool-text); font-family:"SEDU Pretendard",Pretendard,"Apple SD Gothic Neo",sans-serif; letter-spacing:-.015em;
       }
       .staff-toolbar :is(button,summary,input):focus-visible { outline:2px solid #2561bf; outline-offset:2px; }
@@ -2475,17 +2475,21 @@
       .staff-context .loading-text-overlay { width:auto; position:static; font-size:13px; color:#314765; font-variant-numeric:tabular-nums; text-shadow:none; }
       .staff-date, .staff-query, .staff-actions { display:flex; align-items:center; gap:7px; min-width:0; }
       .staff-date, .staff-actions { flex:none; }
-      .staff-query { flex:1; }
-      .staff-actions { margin-left:auto; }
-      .staff-toolbar .staff-query .search-wrapper { flex:1; min-width:0; max-width:320px; margin:0; order:0; }
-      .staff-query .toolbar-search-icon { top:50%; transform:translateY(-50%); left:12px; color:#506480; }
-      .staff-toolbar #searchInput { box-sizing:border-box; width:100%; height:var(--tool-height)!important; border:1px solid var(--tool-line)!important; border-radius:8px!important; background:#f6f8fc!important; padding:0 8px 0 38px; font:500 14px "SEDU Pretendard",Pretendard,sans-serif; }
+      .staff-query { flex:0 0 auto; }
+      .staff-actions { gap:4px; }
+      .staff-controls { padding:8px 14px; gap:12px; }
+      .staff-toolbar .staff-query .search-wrapper { flex:none; width:148px; min-width:0; margin:0; order:0; }
+      .staff-toolbar .staff-query .search-wrapper.has-teacher-copy #searchInput { padding-right:40px!important; }
+      .staff-toolbar .has-teacher-copy #searchInput::-webkit-search-cancel-button { display:none; }
+      .staff-toolbar #teacherSearchCopy { right:4px; }
+      .staff-query .toolbar-search-icon { top:50%; transform:translateY(-50%); left:10px; color:#506480; }
+      .staff-toolbar #searchInput { box-sizing:border-box; width:100%; height:var(--tool-height)!important; border:1px solid var(--tool-line)!important; border-radius:8px!important; background:#f6f8fc!important; padding:0 8px 0 33px; font:500 13px "SEDU Pretendard",Pretendard,sans-serif; }
       .staff-toolbar #searchInput:focus { background:white!important; }
       .staff-toolbar #searchInput::placeholder { color:#5f708b; font-weight:500; }
       .staff-controls :is(.staff-date>.nav-btn,.calendar-trigger,.teacher-picker-trigger,[id="roomOverviewBtn"],.staff-primary>button,.mobile-toolbar-toggle,.staff-menu summary,.staff-menu-panel button) {
-        box-sizing:border-box; min-height:var(--tool-height); height:auto; min-width:0; width:auto; padding:8px 12px;
+        box-sizing:border-box; min-height:var(--tool-height); height:auto; min-width:0; width:auto; padding:6px 9px;
         border:1px solid var(--tool-line); border-radius:8px; background:white; color:var(--tool-text);
-        box-shadow:none; font:620 14px/20px "SEDU Pretendard",Pretendard,sans-serif; letter-spacing:-.02em;
+        box-shadow:none; font:620 13px/18px "SEDU Pretendard",Pretendard,sans-serif; letter-spacing:-.02em;
         white-space:nowrap; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;
         transition:background-color 140ms,border-color 140ms,color 140ms;
       }
@@ -2507,18 +2511,22 @@
       .staff-toolbar .staff-query #teacherPickerTrigger { display:block; max-width:155px; }
       .staff-toolbar .staff-query #teacherPickerTrigger::after { margin:0 2px 3px 10px; }
       .staff-toolbar .staff-query #teacherPickerTrigger[aria-expanded=true]::after { margin-bottom:0; }
-      .staff-toolbar .staff-query #roomOverviewBtn, .staff-toolbar .staff-query #teacherPickerTrigger { border-color:transparent; padding-inline:9px; }
+      .staff-toolbar .staff-query #roomOverviewBtn, .staff-toolbar .staff-query #teacherPickerTrigger { border-color:transparent; min-height:var(--tool-height); padding-inline:9px; }
       .staff-toolbar .staff-actions button > span:not(.attendance-inbox-count) { display:inline; }
       .staff-toolbar .staff-controls .staff-menu summary { border-color:transparent; padding-inline:9px; }
       .staff-toolbar .staff-controls .staff-menu summary:hover { background:var(--tool-active); }
       .staff-toolbar .staff-options { gap:4px; }
       .staff-toolbar .staff-controls .staff-menu-panel button:focus-visible { outline-offset:-2px; }
-      .staff-toolbar .staff-primary > button svg { width:18px; height:18px; flex:none; }
-      .staff-toolbar .staff-actions #attendanceInboxBtn { background:#edf3fe!important; color:#184482; border-color:#ceddf7; }
-      .staff-toolbar .staff-actions #attendanceInboxBtn:hover { background:#deeaff!important; }
-      .staff-toolbar .attendance-inbox-count.is-visible { position:static; display:inline-flex; box-sizing:border-box; height:20px; min-width:20px; border-radius:6px; padding:0 5px; background:#2459ac; color:white; font-size:12px; }
-      .staff-toolbar .staff-actions #studentImageBtn { background:#142958; border-color:#142958; color:white; padding-inline:16px; }
-      .staff-toolbar .staff-actions #studentImageBtn:hover { background:#20417e; }
+      .staff-toolbar .staff-primary { margin-left:4px; gap:5px; }
+      .staff-toolbar .staff-primary > button { gap:5px; padding-inline:10px; border-radius:7px; font-weight:680; }
+      .staff-toolbar .staff-primary > button svg { width:16px; height:16px; flex:none; }
+      .staff-toolbar .staff-primary #attendanceInboxBtn { background:#fff!important; color:#234c85; border-color:#c6d6ed; }
+      .staff-toolbar .staff-primary #attendanceInboxBtn:hover { background:#edf4ff!important; border-color:#9bbce8; }
+      .staff-toolbar .attendance-inbox-count.is-visible { position:static; display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; height:18px; min-width:18px; border-radius:9px; padding:0 5px; background:#275caa; color:white; font:720 11px/1 "SEDU Pretendard",sans-serif; font-variant-numeric:tabular-nums; }
+      .staff-toolbar .staff-primary #studentImageBtn { background:#18376c; border-color:#18376c; color:white; }
+      .staff-toolbar .staff-primary #studentImageBtn:hover { background:#234e95; border-color:#234e95; }
+      .staff-toolbar .staff-primary #hoursTransferQuickBtn { background:#eaf7f3; color:#11614f; border-color:#b7ded3; }
+      .staff-toolbar .staff-primary #hoursTransferQuickBtn:hover { background:#d7f1e9; border-color:#8bc7b5; }
       .staff-menu { position:relative; }
       .staff-menu-panel section { padding:4px 0 6px; }
       .staff-menu-panel section + section { border-top:1px solid #edf0f5; }
@@ -2535,25 +2543,55 @@
       .staff-status .attendance-window-items { height:36px; }
       .staff-status .attendance-window-chip { height:32px; border-radius:6px; }
       .staff-status .attendance-window-empty { padding:0; font-size:12px; color:#536582; }
-      .staff-status .staff-refresh-actions { display:flex; align-items:center; gap:3px; margin-left:auto; flex:none; }
-      @media (max-width:374px) {
-        .staff-status .staff-refresh-actions #hoursTransferQuickBtn svg { display:none; }
-      }
-      .staff-status #snapshotQuickSaveBtn:disabled { opacity:.6; cursor:progress; }
-      .staff-status .refresh-container { margin:0!important; }
-      .staff-status #snapshotNotice { margin:0 0 0 auto; padding:0; background:transparent; border:0; min-height:32px; gap:6px; font-size:12px; }
+      /* Only incoming messages, errors, save results and backup notices need a second line. */
+      .staff-status #snapshotNotice[data-default-message],
+      .staff-status:not(:has(#attendanceWindow:not([hidden]),#snapshotNotice:not([hidden],[data-default-message]))) { display:none; }
+      .staff-status #snapshotNotice { margin:0; padding:0; background:transparent; border:0; min-height:32px; gap:6px; font-size:12px; }
       .staff-status #snapshotNoticeText { flex:0 1 auto; }
       .staff-status #snapshotNotice[data-source=live] #snapshotNoticeText { color:#536582; }
-      .staff-status :is(#snapshotNotice button,.attendance-message-refresh,#refreshBtn,#snapshotQuickSaveBtn,#hoursTransferQuickBtn) {
+      .staff-refresh-actions { display:flex; align-items:center; justify-content:center; gap:3px; flex:1; }
+      .staff-refresh-actions .refresh-container { margin:0!important; }
+      .staff-refresh-actions button, .staff-status #snapshotNotice button {
         display:inline-flex; align-items:center; justify-content:center; flex-direction:row; gap:5px; height:auto; width:auto;
-        min-height:32px; min-width:32px; padding:5px 8px; border:1px solid transparent; border-radius:6px; background:transparent;
-        color:#22477d; font:600 12px/1.3 "SEDU Pretendard",Pretendard,sans-serif; white-space:nowrap; cursor:pointer;
+        min-height:32px; min-width:0; padding:5px 8px; border:0; border-radius:6px; background:transparent;
+        color:#37547b; font:620 12px/1.3 "SEDU Pretendard",Pretendard,sans-serif; letter-spacing:-.015em; white-space:nowrap; cursor:pointer;
+        transition:background-color 120ms, color 120ms;
       }
-      .staff-status .attendance-message-refresh span { font:inherit; }
-      .staff-status :is(#snapshotNotice button,.attendance-message-refresh,#refreshBtn,#snapshotQuickSaveBtn,#hoursTransferQuickBtn):hover { background:#e5edfb; }
-      .staff-status #refreshBtn.attendance-refresh-recommended { background:#fff1f2; border-color:#fb7185; color:#9f1239; }
-      .staff-status #snapshotNotice .snapshot-history-icon { padding:4px; }
-      .staff-status :is(#refreshBtn,#snapshotQuickSaveBtn,#hoursTransferQuickBtn,.attendance-message-refresh,.snapshot-history-icon) svg { width:16px; height:16px; }
+      .staff-refresh-actions button svg { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; }
+      .staff-refresh-actions .attendance-message-refresh span { font:inherit; }
+      .staff-refresh-actions button:hover, .staff-status #snapshotNotice button:hover { color:#113b81; background:#edf3ff; }
+      .staff-refresh-actions #refreshBtn.attendance-refresh-recommended {
+        background:#fff1f2; box-shadow:inset 0 0 0 1px #fb7185; color:#9f1239; animation:none;
+      }
+      @media(prefers-reduced-motion:no-preference) {
+        .staff-refresh-actions #refreshBtn.attendance-refresh-recommended svg { animation:attendanceRefreshNudge 1.6s ease-in-out 2; }
+      }
+      .staff-refresh-actions #snapshotQuickSaveBtn:disabled { opacity:.6; cursor:progress; }
+      .staff-refresh-actions #attendanceMessagesRefreshResult:not(:empty) { left:0; right:auto; top:calc(100% + 5px); }
+      @media(min-width:769px) {
+        .staff-refresh-actions { container: refresh-actions / inline-size; min-width:0; }
+        @container refresh-actions (max-width:365px) {
+          .staff-refresh-actions button { padding-inline:4px; gap:3px; }
+        }
+        @container refresh-actions (max-width:325px) {
+          .staff-refresh-actions button { flex-direction:column; padding:2px 4px; gap:2px; font-size:11.5px; line-height:1.2; }
+          .staff-refresh-actions button svg { width:14px; height:14px; }
+        }
+        @container refresh-actions (max-width:245px) {
+          .staff-refresh-actions button { padding-inline:2px; font-size:11px; }
+        }
+      }
+      @media(min-width:1280px) and (max-width:1519px) {
+        .staff-toolbar .staff-controls { gap:7px; padding-inline:10px; }
+        .staff-toolbar .staff-refresh-actions { gap:1px; }
+        .staff-toolbar .staff-query .search-wrapper { width:134px; }
+        .staff-toolbar .staff-controls .staff-primary button { padding-inline:8px; }
+        .staff-toolbar .staff-controls .staff-menu summary, .staff-toolbar .staff-query :is(#teacherPickerTrigger,#roomOverviewBtn) { padding-inline:6px; }
+        .staff-toolbar .staff-query #teacherPickerTrigger { max-width:102px; }
+        .staff-toolbar .staff-date #calendarTrigger { max-width:110px; }
+        .staff-toolbar .staff-date > button:not(.nav-btn-today) { width:32px; }
+        .staff-toolbar .staff-options, .staff-toolbar .staff-filters { gap:2px; }
+      }
       @media(max-width:1239px) {
         .staff-context,.staff-controls,.staff-status { gap:8px; padding-inline:12px; }
         .staff-toolbar .staff-controls :is(.staff-date>.nav-btn,#calendarTrigger,#teacherPickerTrigger,#roomOverviewBtn,.staff-primary>button,.mobile-toolbar-toggle,.staff-menu summary) { font-size:13px; padding-inline:8px; }
@@ -2562,22 +2600,31 @@
         .staff-toolbar .staff-date #calendarTrigger { max-width:155px; }
       }
       .staff-filters,.staff-options,.staff-primary { display:flex; align-items:center; gap:6px; }
-      .staff-primary { margin-left:6px; }
+
       .short-label { display:none; }
-      @media(max-width:1080px) {
-        .staff-controls { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px; padding-block:7px; position:relative; }
+      @media(max-width:1279px) {
+        .staff-controls { display:grid; grid-template-columns:auto auto minmax(0,1fr) auto; gap:4px 8px; padding-block:7px; position:relative; }
         .staff-query, .staff-actions { display:contents; }
         .staff-date { grid-area:1 / 1 / 2 / 3; }
-        .staff-primary { grid-area:1 / 3; margin:0; justify-self:end; }
-        .staff-toolbar .staff-query .search-wrapper { grid-area:2 / 1; width:100%; max-width:none; }
+        .staff-toolbar .staff-primary { grid-area:1 / 3 / 2 / 5; margin:0; justify-self:end; }
+        .staff-toolbar .staff-query .search-wrapper { grid-area:2 / 1; }
         .staff-filters { grid-area:2 / 2; }
-        .staff-options { grid-area:2 / 3; justify-self:end; }
+        .staff-refresh-actions { grid-area:2 / 3; }
+        .staff-options { grid-area:2 / 4; justify-self:end; }
         .staff-context .loading-bar-container { display:none; }
-        .staff-status #snapshotNotice[data-default-message] #snapshotNoticeText { display:none; }
         .staff-menu-panel { max-height:calc(100dvh - 175px); }
       }
+      @media(min-width:769px) and (max-width:930px) {
+        .staff-controls { gap:4px; padding-inline:8px; }
+        .staff-toolbar .staff-controls .staff-menu summary, .staff-toolbar .staff-query :is(#teacherPickerTrigger,#roomOverviewBtn) { padding-inline:4px; font-size:12px; }
+        .staff-toolbar .staff-query #teacherPickerTrigger { max-width:92px; }
+        .staff-toolbar .staff-query .search-wrapper { width:132px; }
+        .staff-toolbar .staff-refresh-actions { gap:0; }
+        .staff-refresh-actions button { gap:3px; padding-inline:4px; font-size:11.5px; }
+        .staff-refresh-actions button svg { width:14px; height:14px; }
+      }
       @media(max-width:768px) {
-        .staff-toolbar { --tool-height:44px; }
+        .staff-toolbar { --tool-height:40px; }
         .staff-context { padding:2px 10px; gap:10px; }
         .staff-context .toolbar-home { font-size:16px; gap:5px; min-height:44px; }
         .staff-context .header-logo-img { width:25px; height:25px; }
@@ -2587,7 +2634,16 @@
         .ticker-wrap summary { min-height:44px; gap:5px; }
         .ticker { left:8px; right:8px; width:auto; }
         .staff-context #digitalClock .clock-time { font-size:14px; }
-        .staff-controls { padding:6px 10px; }
+        .staff-controls { grid-template-columns:minmax(0,1fr) auto auto; gap:5px; padding:6px 10px; }
+        .staff-toolbar .staff-query .search-wrapper { width:100%; max-width:155px; }
+        .staff-refresh-actions { grid-area:3 / 1 / 4 / -1; justify-content:space-between; gap:0; }
+        .staff-refresh-actions button { min-height:36px; gap:4px; padding-inline:6px; }
+        .staff-refresh-actions button svg { width:14px; height:14px; }
+        .staff-refresh-actions:has(#attendanceMessageTools[hidden]):has(#snapshotQuickSaveBtn[hidden]) {
+          grid-area:2 / 2; margin-left:auto;
+        }
+        .staff-controls:has(#attendanceMessageTools[hidden]):has(#snapshotQuickSaveBtn[hidden]) .staff-primary { grid-column:3; }
+        .staff-toolbar .staff-primary { grid-area:2 / 2 / 3 / 4; }
         .staff-date { grid-area:1 / 1 / 2 / 3; min-width:0; }
         .staff-date .calendar-picker { flex:1; min-width:0; max-width:230px; }
         .staff-toolbar .staff-controls .staff-date #calendarTrigger { max-width:100%; width:100%; }
@@ -2596,20 +2652,17 @@
         .staff-actions > .mobile-toolbar-toggle { display:inline-flex!important; grid-area:1 / 3; justify-self:end; }
         .staff-actions .mobile-toolbar-toggle[aria-expanded=true] { background:#edf3ff; }
         .staff-toolbar:not(.mobile-tools-open) :is(.staff-filters,.staff-options) { display:none; }
-        .staff-primary { grid-area:2 / 2 / 3 / 4; }
-        .staff-filters { grid-area:3 / 1 / 4 / 3; gap:0; }
-        .staff-options { grid-area:3 / 3; gap:0; }
+        .staff-filters { grid-area:4 / 1 / 5 / 3; gap:0; }
+        .staff-options { grid-area:4 / 3; gap:0; }
         .staff-actions .staff-menu { position:static; }
         .staff-menu-panel { left:8px; right:8px; top:100%; width:auto; max-height:calc(100dvh - 218px); }
         .staff-options .staff-menu-panel section { grid-template-columns:repeat(2,minmax(0,1fr)); display:grid; }
         .staff-options .staff-menu-panel section h3 { grid-column:1/-1; }
         .staff-toolbar .staff-options .staff-menu-panel section button { padding:6px; gap:6px; font-size:13px; }
         .staff-status { gap:4px; padding:0 10px; }
-        .staff-status .attendance-window { min-width:0; flex-basis:calc(100% - 104px); }
-        .staff-status .attendance-window:has(span.attendance-window-empty) { display:none; }
+        .staff-status .attendance-window { min-width:0; flex-basis:100%; }
         .staff-status #snapshotNotice { gap:2px; font-size:11px; }
-        .staff-status :is(.attendance-message-refresh,#refreshBtn,#snapshotQuickSaveBtn,#hoursTransferQuickBtn,#snapshotNotice button) { min-height:40px; min-width:40px; padding-inline:5px; }
-        .staff-status #attendanceMessagesRefreshResult:not(:empty) { left:0; right:auto; }
+        .staff-status #snapshotNotice button { min-height:40px; padding-inline:5px; }
         .staff-toolbar .staff-controls #searchInput { padding-left:32px; font-size:16px; }
         .staff-toolbar .staff-controls #searchInput::placeholder { font-size:13px; }
         .staff-query .toolbar-search-icon { left:9px; width:16px; }
@@ -2617,12 +2670,27 @@
       @media(max-width:540px) {
         .staff-toolbar .staff-primary > button svg { display:none; }
         .staff-toolbar .staff-primary { gap:4px; }
-        .staff-toolbar .staff-controls .staff-primary > button { padding-inline:7px; gap:4px; }
+        .staff-toolbar .staff-controls .staff-primary > button { padding-inline:6px; gap:4px; font-size:12px; }
+        .staff-controls { padding-inline:8px; }
+        .staff-refresh-actions button { padding-inline:3px; font-size:11.5px; }
+        .staff-toolbar .staff-controls #searchInput { padding-left:28px; padding-right:3px; }
+        .staff-toolbar .staff-controls #searchInput::placeholder { font-size:12px; }
+        .staff-toolbar .staff-controls .toolbar-search-icon { left:8px; width:14px; }
+        .staff-toolbar .staff-query .search-wrapper:focus-within { max-width:none; }
+        .staff-toolbar .attendance-inbox-count.is-visible { font-size:10px; min-width:16px; height:16px; padding-inline:4px; }
         .staff-toolbar .staff-controls .staff-menu summary,.staff-toolbar .staff-controls :is(#teacherPickerTrigger,#roomOverviewBtn) { font-size:12px; padding-inline:6px; gap:3px; }
-        .staff-toolbar .staff-controls .staff-filters #teacherPickerTrigger { max-width:105px; }
-        .staff-filters { grid-area:3 / 1 / 4 / 4; justify-self:start; }
-        .staff-options { grid-area:3 / 1 / 4 / 4; justify-self:end; }
+        .staff-toolbar .staff-controls .staff-filters #teacherPickerTrigger { max-width:100px; }
+        .staff-filters { grid-area:4 / 1 / 5 / 4; justify-self:start; }
+        .staff-options { grid-area:4 / 1 / 5 / 4; justify-self:end; }
         .staff-toolbar .staff-controls .staff-filters .teacher-picker { max-width:100px; }
+      }
+      @media(max-width:404px) {
+        .staff-controls { padding-inline:6px; }
+        .staff-refresh-actions button { gap:2px; padding-inline:2px; font-size:11px; }
+        .staff-toolbar .staff-controls .staff-primary > button { padding-inline:5px; gap:3px; }
+        .staff-toolbar .staff-primary { gap:3px; }
+        .staff-actions .staff-primary #attendanceInboxBtn > span:not(.attendance-inbox-count) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+        .staff-actions #attendanceInboxBtn .short-label { display:inline; font-style:normal; }
       }
       @media(max-width:374px) {
         .staff-actions .staff-primary button > span:not(.attendance-inbox-count) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
@@ -2630,7 +2698,7 @@
         .staff-actions .staff-menu-panel { max-height:calc(100dvh - 267px); }
         .staff-toolbar .staff-options .staff-menu-panel section button { padding:4px; font-size:12px; }
         .staff-filters, .staff-options { justify-self:stretch; justify-content:space-evenly; }
-        .staff-options { grid-row:4; }
+        .staff-options { grid-row:5; }
         .staff-toolbar .staff-context .ticker-wrap svg { display:none; }
       }
       @media(max-height:460px) {
@@ -2669,10 +2737,9 @@
 
 #studentImageModal .student-dashboard-layout{grid-template-rows:minmax(0,1fr);align-items:stretch}#studentImageModal .student-preview-panel{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}#studentImageModal .student-preview-panel-head{padding:18px 24px;background:white;margin:0;border-bottom:1px solid #dce3eb}#studentImageModal .card-workarea{overflow:auto;min-height:0;display:flex;gap:22px;align-items:flex-start;justify-content:center;padding:24px}#studentImageModal #studentImagePreview{flex:0 0 520px;width:520px;max-width:none;padding:0;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible}#studentImageModal #cardEditorSidebar{flex:0 0 220px;width:220px}#studentImageModal #studentCardDeliveryEditor{padding:16px 0;border:0;border-top:1px solid #cad6e8;background:transparent}#studentImageModal .preview-note-editor{margin-top:18px;padding:12px;background:white;border:1px solid #dce3eb}#studentImageModal .preview-note-field textarea{box-sizing:border-box;width:100%}.card-modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}.card-modal-head .modal-title{font-size:26px;font-weight:800;margin:0}.card-modal-head button,#studentCardDeliveryEditor button{background:white;border:1px solid #cbd5e1;border-radius:8px;padding:10px 16px;color:#183755;cursor:pointer}#studentImageSearch{width:100%;padding:12px;border:1px solid #bac8d9;border-radius:7px;margin:14px 0}#studentImageModal .student-list-group{background:transparent}#studentImageModal .student-list-group-head{background:#f5f7fa}#studentImageModal .student-list-item.active{border-left:1px solid #a2bff2}#studentImageModal .card-hide-note{font-weight:700;font-size:14px}#studentImageModal .card-hide-note input{width:16px;height:16px;accent-color:#215ed4}#studentImageModal button:disabled{opacity:.5;cursor:default}
 @media(max-width:1200px){#studentImageModal .card-workarea{flex-direction:column;align-items:center}#studentImageModal #cardEditorSidebar{width:100%;flex:auto;max-width:520px;order:-1}#studentImageModal .student-card-preview-frame>div{zoom:1}}@media(max-width:800px){#studentImageModal #studentImagePreview{width:338px;flex-basis:auto}#studentImageModal .student-card-preview-frame>div{zoom:.65}#studentImageModal .card-workarea{padding:16px}}@media(max-width:560px){#studentImageModal .student-dashboard-layout{display:flex;flex-direction:column}#studentImageModal .student-list-panel{flex:0 0 250px}#studentImageModal .student-preview-panel{overflow:visible;flex:none}#studentImageModal .card-workarea{overflow:visible}#studentImageModal #studentImagePreview{width:302px}#studentImageModal .student-card-preview-frame>div{zoom:.58}.card-modal-head .modal-title{font-size:22px}}
-/* First-lesson notice stays in layout: it never covers timetable cells. */
+/* First-lesson trigger and information dialog. The summary floats above the board. */
 .first-lesson-trigger{font:inherit;font-size:12px;font-weight:700;color:#174b83;background:#edf5ff;border:1px solid #adc9e8;border-radius:6px;padding:5px 7px;cursor:pointer;white-space:nowrap}
-#firstLessonNotice{display:flex;flex:0 0 auto;align-items:center;gap:12px;padding:8px 16px;background:#edf5ff;border-bottom:1px solid #c8d9ec;color:#173d68;font-size:13px;max-height:76px;box-sizing:border-box}
-#firstLessonNotice[hidden]{display:none}#firstLessonNotice strong{flex-shrink:0}.first-lesson-notice-list{display:flex;gap:8px;overflow:auto;min-width:0;flex:1}.first-lesson-notice-list button{white-space:nowrap}
+#firstLessonNotice[hidden],#firstLessonList[hidden]{display:none}
 #firstLessonNotice button,#firstLessonDialog button{font:inherit;cursor:pointer;min-height:44px;border:1px solid #a5b9d0;border-radius:8px;padding:8px 12px;background:#fff;color:#173d68;font-weight:700;flex-shrink:0}
 #firstLessonDialog{box-sizing:border-box;width:min(640px,calc(100vw - 32px));max-height:80vh;max-height:80dvh;padding:0;border:0;border-radius:12px;background:#fff;color:#172b43;box-shadow:0 18px 60px #0b254b40;font-family:inherit}
 #firstLessonDialog[open]{display:flex;flex-direction:column}#firstLessonDialog::backdrop{background:#11243d55}
@@ -2682,7 +2749,7 @@
 #firstLessonBody article+article{margin-top:24px;padding-top:20px;border-top:1px solid #dce3eb}.first-lesson-meta{font-size:13px;color:#526379;margin:0 0 8px}.first-lesson-content{white-space:pre-wrap}
 #firstLessonDialog footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-top:1px solid #dce3eb;flex-shrink:0;font-size:12px;color:#526379}
 #firstLessonDialog button:disabled{opacity:.5;cursor:wait}.first-lesson-trigger:focus-visible,#firstLessonNotice button:focus-visible,#firstLessonDialog :focus-visible{outline:3px solid #3269b1;outline-offset:2px}
-@media(max-width:600px){.first-lesson-trigger{min-height:44px}#firstLessonNotice{padding:6px 10px;gap:8px;font-size:12px}#firstLessonDialog{width:calc(100vw - 20px);max-height:76vh;max-height:76dvh}#firstLessonDialog header{padding:16px}#firstLessonBody{padding:16px}#firstLessonDialog footer{padding:10px 16px}#firstLessonDialog h2{font-size:18px}}
+@media(max-width:600px){.first-lesson-trigger{min-height:44px}#firstLessonDialog{width:calc(100vw - 20px);max-height:76vh;max-height:76dvh}#firstLessonDialog header{padding:16px}#firstLessonBody{padding:16px}#firstLessonDialog footer{padding:10px 16px}#firstLessonDialog h2{font-size:18px}}
 
 /* Keep navigation and search available; secondary tools expand in place on phones. */
 .mobile-toolbar-toggle{display:none!important}
@@ -2690,12 +2757,6 @@
 .first-lesson-notice-name{font-weight:800;flex-shrink:0}
 .first-lesson-notice-meta{font-size:12px;font-weight:500;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:768px){
- #firstLessonNotice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;max-height:none;padding:4px 10px;font-size:12px}
- #firstLessonNotice>strong{grid-column:1;grid-row:1;font-size:11px}
- #firstLessonNotice>.first-lesson-dismiss{grid-column:2;grid-row:1 / span 2;padding:4px 8px}
- .first-lesson-notice-list{grid-column:1;grid-row:2;width:100%;gap:6px}
- #firstLessonNotice .first-lesson-notice-list button{padding:4px 8px;gap:6px;flex-shrink:0;max-width:100%;font-size:13px}
- .first-lesson-notice-meta{font-size:11px;line-height:1.35;max-width:210px}
  #teacherMobileList{padding:6px 8px 80px}
  .teacher-mobile-toolbar{padding:4px 10px;margin-bottom:6px;min-height:44px;border-radius:8px;box-shadow:none}
  .teacher-simple-hour-card{padding:6px 8px;margin-bottom:8px;border-radius:8px;box-shadow:none}
@@ -4535,7 +4596,7 @@ root.TimetableNoticeContactsUI={mount};
     <link rel="stylesheet" href="https://sedubanpo.github.io/timetable/classroom-guide.css?v=20261202-3">
     <script defer src="https://sedubanpo.github.io/timetable/classroom-guide.js?v=20261202-3"></script>
     <script defer src="https://sedubanpo.github.io/timetable/classroom-itinerary.js?v=20261202-3"></script>
-    <link rel="stylesheet" href="https://sedubanpo.github.io/timetable/timetable-board.css?v=20261224-1">
+    <link rel="stylesheet" href="https://sedubanpo.github.io/timetable/timetable-board.css?v=20261224-2">
     <script defer src="https://sedubanpo.github.io/timetable/teacher-changes.js?v=20261224-1"></script>
 </head>
   <body>
@@ -4990,7 +5051,7 @@ root.TimetableNoticeContactsUI={mount};
 
 
           <button id="attendanceInboxBtn" class="review-btn attendance-inbox-btn" onclick="openAttendanceInbox()" style="display:none;" title="보낸 출결과 접수·처리 기록 확인">
-            <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 3a2 2 0 00-2 2v9a2 2 0 002 2h3.586l2.707 2.707a1 1 0 001.414 0L13.414 16H17a2 2 0 002-2V5a2 2 0 00-2-2H3zm3 5a1 1 0 100 2h8a1 1 0 100-2H6zm0 3a1 1 0 100 2h5a1 1 0 100-2H6z" clip-rule="evenodd"/></svg><span>출결 전달함</span><i class="short-label" aria-hidden="true">출결</i><span id="attendanceInboxCount" class="attendance-inbox-count"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18H5a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V16a2 2 0 0 1-2 2h-7l-5 3.5zM7 8.5h10M7 13h6"/></svg><span>출결 전달함</span><i class="short-label" aria-hidden="true">출결</i><span id="attendanceInboxCount" class="attendance-inbox-count"></span>
           </button>
           <button id="timetableHandoffBtn" class="review-btn" type="button" onclick="openTimetableHandoff()" title="강사 일일 시간표 작성 및 검토"><svg class="icon work-tool-art" aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
                 <rect width="32" height="32" rx="9" fill="#def1fc"/>
@@ -4999,7 +5060,7 @@ root.TimetableNoticeContactsUI={mount};
                 <path stroke="#8fc3d9" d="M9 14h8m-8 4h5"/><path fill="#247b9e" d="M16 18h5v-4l7 6-7 6v-4h-5z"/>
               </svg><span>시간표 매니저</span></button>
           <button id="snapshotSaveBtn" class="review-btn" type="button" hidden onclick="saveScheduleSnapshot()" title="선택 날짜의 원본 시간표를 스냅샷으로 저장">
-            <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3h11l3 3v11H3zM6 3v5h7V3M6 17v-6h8v6"/></svg><span>스냅샷 저장</span>
+            <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path fill="none" stroke-linecap="round" stroke-linejoin="round" d="M3.5 2.5h9L17.5 7v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 16V4a1.5 1.5 0 0 1 1-1.5ZM6 2.5V8h6V2.5M6 17v-5h8v5"/></svg><span>스냅샷 저장</span>
           </button>
           <button class="fullscreen-btn" onclick="toggleFullscreen()" title="전체화면 (F11)" aria-label="전체화면">
             <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 4a1 1 0 011-1h4a1 1 0 010 2H6.414l2.293 2.293a1 1 0 11-1.414 1.414L5 6.414V8a1 1 0 01-2 0V4zm9 1a1 1 0 010-2h4a1 1 0 011 1v4a1 1 0 01-2 0V6.414l-2.293 2.293a1 1 0 11-1.414-1.414L13.586 5H12zm-9 7a1 1 0 012 0v1.586l2.293-2.293a1 1 0 011.414 1.414L6.414 15H8a1 1 0 010 2H4a1 1 0 01-1-1v-4zm13-1a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 010-2h1.586l-2.293-2.293a1 1 0 011.414-1.414L15 13.586V12a1 1 0 011-1z" clip-rule="evenodd" /></svg><span>전체화면</span>
@@ -5008,13 +5069,13 @@ root.TimetableNoticeContactsUI={mount};
         </div>
 <div class="toolbar-row-break" aria-hidden="true"></div><div class="search-wrapper"><svg class="toolbar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" class="search-input" id="searchInput" aria-label="학생 또는 강사 검색" placeholder="학생 / 강사 검색" oninput="searchTable()"></div>
         <section id="attendanceWindow" class="attendance-window" aria-label="오늘 접수된 출결 메시지" hidden></section>
-        <div id="attendanceMessageTools" class="attendance-message-tools" hidden><button class="attendance-message-refresh" type="button" onclick="refreshAttendanceMessages(this)" title="시간표를 다시 불러오지 않고 출결 메시지만 새로고침" aria-label="출결 메시지만 새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-3l2 3M4 16l2 3a8 8 0 0 0 13-3"/></svg><span>출결 갱신</span></button><span id="attendanceMessagesRefreshResult" role="status" aria-live="polite"></span></div>
+        <div id="attendanceMessageTools" class="attendance-message-tools" hidden><button class="attendance-message-refresh" type="button" onclick="refreshAttendanceMessages(this)" title="시간표를 다시 불러오지 않고 출결 메시지만 새로고침" aria-label="출결 갱신"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><g stroke-linecap="round" stroke-linejoin="round"><path d="M20 4v5h-5M4 20v-5h5M3.5 9a9 9 0 0 1 16-2l.5 2M4 15l.5 2a9 9 0 0 0 16-2M9 12l2 2 4-4"/></g></svg><span>출결 갱신</span></button><span id="attendanceMessagesRefreshResult" role="status" aria-live="polite"></span></div>
         <div id="attendanceRefreshNotice" class="attendance-refresh-notice" role="status" aria-live="assertive">
           <div class="attendance-refresh-notice-main"><div class="attendance-refresh-notice-title">데스크 답변이 도착했습니다</div><div id="attendanceRefreshNoticeCopy" class="attendance-refresh-notice-copy">최신 상태 확인을 위해 새로고침해 주세요.</div></div>
           <button type="button" onclick="refreshData()">새로고침</button>
         </div>
       </div>
-      <div id="snapshotNotice" class="snapshot-notice" hidden role="status" aria-live="polite"><strong id="snapshotSourceLabel"></strong><button id="snapshotHistoryBtn" type="button" class="snapshot-history-icon" hidden onclick="openSnapshotHistory()" aria-label="스냅샷 저장 이력 조회" title="스냅샷 저장 이력 조회"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M10 7v3l2 2"/></svg></button><span id="snapshotNoticeText"></span><button id="snapshotRetryBtn" type="button" class="nav-btn" onclick="refreshData()">최신 시간표 재시도</button></div>
+      <div id="snapshotNotice" class="snapshot-notice" hidden role="status" aria-live="polite"><strong id="snapshotSourceLabel"></strong><button id="snapshotHistoryBtn" type="button" class="snapshot-history-icon" hidden onclick="openSnapshotHistory()" aria-label="스냅샷 이력" title="스냅샷 저장 이력 조회" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4v5h5M3.3 9a9 9 0 1 1 .4 7M12 7v5l3.5 2"/></svg><span>스냅샷 이력</span></button><span id="snapshotNoticeText"></span><button id="snapshotRetryBtn" type="button" class="nav-btn" onclick="refreshData()">최신 시간표 재시도</button></div>
 
       <dialog id="hoursTransferDialog" class="hours-dialog" aria-labelledby="hoursTitle" aria-describedby="hoursScope">
         <div class="hours-heading">
@@ -6143,10 +6204,9 @@ root.TimetableNoticeContactsUI={mount};
         if (!host) return;
         var state = attendanceRealtimeState;
         var allowed = authState.loggedIn && !authState.isLookup && state.firebaseAdmin;
-        host.hidden = !allowed;
         var tools = document.getElementById("attendanceMessageTools");
         if (tools) tools.hidden = !allowed;
-        if (!allowed) { host.replaceChildren(); attendanceWindowRenderKey = ""; return; }
+        if (!allowed) { host.hidden = true; host.replaceChildren(); attendanceWindowRenderKey = ""; return; }
         var now = new Date();
         var privacy = document.body.classList.contains("privacy-active");
         var key = [attendanceLocalDateKey(now), privacy, state.loading, state.error].join("|");
@@ -6154,6 +6214,7 @@ root.TimetableNoticeContactsUI={mount};
         attendanceWindowRenderKey = key;
         attendanceWindowReports = state.reports;
         if (state.loading || state.error) {
+          host.hidden = false;
           host.innerHTML = "<div class='attendance-window-empty' role='status'>" +
             (state.error ? "출결 연결 확인 필요 · 전달함에서 다시 확인해 주세요." : "출결 메시지 불러오는 중…") + "</div>";
           return;
@@ -6162,6 +6223,8 @@ root.TimetableNoticeContactsUI={mount};
         var previous = host.querySelector(".attendance-window-items");
         var scrollLeft = previous ? previous.scrollLeft : 0;
         var reports = attendanceWindowMessages(state.reports, now);
+        host.hidden = !reports.length;
+        if (host.hidden) { host.replaceChildren(); return; }
         var chips = reports.map(function(report) {
           var teacher = document.body.classList.contains("teacher-privacy-active") ? "강사" : attendanceReporterLabel(report).replace(/\s*강사$/, "T");
           var detail = privacy ? "학생 정보 보호 중" : [report.studentName || "학생", report.status || "기타", report.note || ""].filter(Boolean).join(" · ");
@@ -6171,8 +6234,7 @@ root.TimetableNoticeContactsUI={mount};
             "' aria-label='" + escapeHtml(hour + teacher + " · " + detail + " 상세 보기") +
             "'><strong>" + escapeHtml(teacher) + "</strong><span>" + escapeHtml(detail) + "</span></button>";
         }).join("");
-        host.innerHTML = chips ? "<div class='attendance-window-items' aria-label='오늘 접수된 출결 메시지 " + reports.length + "건 · 좌우로 더 보기'>" + chips + "</div>" :
-          "<span class='attendance-window-empty'>오늘 접수된 출결 메시지가 없습니다.</span>";
+        host.innerHTML = "<div class='attendance-window-items' aria-label='오늘 접수된 출결 메시지 " + reports.length + "건 · 좌우로 더 보기'>" + chips + "</div>";
         host.onclick = function(event) {
           var button = event.target.closest("button[data-report-id]");
           if (button && host.contains(button)) openAttendanceWindowDetail(button.dataset.reportId);
@@ -8539,7 +8601,7 @@ root.TimetableNoticeContactsUI={mount};
         if(staffToolbarRoot)return;
         var bar=document.querySelector('#mainPage .top-bar');
         staffToolbarRoot=document.createElement('div');staffToolbarRoot.className='staff-toolbar';
-        staffToolbarRoot.innerHTML='<div class="staff-context"></div><div class="staff-controls"><div class="staff-date" role="group" aria-label="날짜 이동"></div><div class="staff-query"></div><div class="staff-actions"><div class="staff-options" id="staffOptions"></div><div class="staff-primary" role="group" aria-label="출결 및 발송"></div></div></div><div class="staff-status"></div>';
+        staffToolbarRoot.innerHTML='<div class="staff-context"></div><div class="staff-controls"><div class="staff-date" role="group" aria-label="날짜 이동"></div><div class="staff-query"></div><div class="staff-refresh-actions" role="group" aria-label="갱신 및 스냅샷"></div><div class="staff-actions"><div class="staff-options" id="staffOptions"></div><div class="staff-primary" role="group" aria-label="출결 및 발송"></div></div></div><div class="staff-status"></div>';
         bar.appendChild(staffToolbarRoot);
         var compactToggle=document.createElement('button');compactToggle.type='button';compactToggle.className='mobile-toolbar-toggle';compactToggle.textContent='도구';compactToggle.setAttribute('aria-expanded','false');compactToggle.setAttribute('aria-label','시간표 도구 펼치기');
         compactToggle.onclick=function(){
@@ -8589,10 +8651,11 @@ root.TimetableNoticeContactsUI={mount};
         var labels={privacyToggle:'학생 이름 가리기',teacherPrivacyToggle:'강사 이름 가리기',timelineToggle:'현재 시간선 표시',dimmingToggle:'지난 수업 흐리게',hide9amToggle:'9시 요약표 숨기기'};
         Object.keys(labels).forEach(function(id){var span=document.getElementById(id).parentElement.querySelector('span');if(span){var original=span.textContent;span.textContent=labels[id];staffToolbarMoves.push({node:span,marker:{replaceWith:function(){span.textContent=original;}}});}});
         move('.fullscreen-btn',view);
-        ['#attendanceWindow','#attendanceMessageTools','#snapshotNotice'].forEach(function(s){move(s,status);});
-        var shortcuts=document.createElement('div');
-        shortcuts.className='staff-refresh-actions';
-        status.appendChild(shortcuts);
+        move('#attendanceWindow',status);
+        move('#snapshotNotice',status);
+        var shortcuts=staffToolbarRoot.querySelector('.staff-refresh-actions');
+        move('#attendanceMessageTools',shortcuts);
+        move('#snapshotHistoryBtn',shortcuts);
         move('.refresh-container',shortcuts);
         var quickSave=document.getElementById('snapshotSaveBtn').cloneNode(true);
         quickSave.id='snapshotQuickSaveBtn';
@@ -8605,7 +8668,12 @@ root.TimetableNoticeContactsUI={mount};
         hoursShortcut.style.removeProperty('display');
         hoursShortcut.querySelector('span').textContent='시수 전송';
         hoursShortcut.hidden=true;
-        shortcuts.appendChild(hoursShortcut);
+        var shortHours=document.createElement('i');
+        shortHours.className='short-label';
+        shortHours.setAttribute('aria-hidden','true');
+        shortHours.textContent='시수';
+        hoursShortcut.append(shortHours);
+        primary.appendChild(hoursShortcut);
         tools.addEventListener('click',function(e){if(e.target.closest('button,a'))tools.parentElement.open=false;});
       }
       document.addEventListener('click',function(e){if(staffToolbarRoot)staffToolbarRoot.querySelectorAll('details[open]').forEach(function(d){if(!d.contains(e.target))d.open=false;});});
@@ -10091,7 +10159,33 @@ root.TimetableNoticeContactsUI={mount};
       function ensureFirstLessonUI() {
         if(document.getElementById('firstLessonDialog'))return;
         var notice=document.createElement('section');notice.id='firstLessonNotice';notice.hidden=true;notice.setAttribute('aria-label','신규생·첫수업 안내');
+        notice.innerHTML='<div class="first-lesson-controls">'+
+          '<button type="button" class="first-lesson-summary" aria-controls="firstLessonList" aria-expanded="false">'+
+          '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.5C9 5.4 6 5.4 2.5 6.4v12c3.5-1 6.5-1 9.5 1.1 3-2.1 6-2.1 9.5-1.1v-8M12 7.5v12M18 2v6m-3-3h6"/></svg>'+
+          '<span>신규생·첫수업</span><strong></strong><svg class="first-lesson-arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg></button>'+
+          '<button type="button" class="first-lesson-dismiss" aria-label="첫수업 안내 닫기" title="이 날짜의 안내 닫기"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg></button></div>'+
+          '<div class="first-lesson-notice-list" id="firstLessonList" hidden></div>';
         document.querySelector('#mainPage .top-bar').after(notice);
+        var summary=notice.querySelector('.first-lesson-summary'),list=notice.querySelector('#firstLessonList');
+        function setOpen(open) {
+          list.hidden=!open;
+          summary.setAttribute('aria-expanded',String(open));
+        }
+        summary.onclick=function(){setOpen(list.hidden);};
+        notice.querySelector('.first-lesson-dismiss').onclick=function(){
+          firstLessonUI.dismissed=firstLessonContext();
+          setOpen(false);
+          notice.hidden=true;
+        };
+        notice.addEventListener('keydown',function(e){
+          if(e.key==='Escape'&&!list.hidden){e.preventDefault();setOpen(false);summary.focus({preventScroll:true});}
+        });
+        document.addEventListener('click',function(e){
+          if(!list.hidden && !notice.contains(e.target) && !dialog.contains(e.target)) setOpen(false);
+        });
+        notice.addEventListener('focusout',function(e){
+          if(e.relatedTarget && !notice.contains(e.relatedTarget) && !dialog.contains(e.relatedTarget)) setOpen(false);
+        });
         var dialog=document.createElement('dialog');dialog.id='firstLessonDialog';dialog.setAttribute('aria-labelledby','firstLessonTitle');
         dialog.innerHTML='<header><div><h2 id="firstLessonTitle">첫수업 정보</h2><p id="firstLessonStudent"></p></div><button type="button" class="first-lesson-close" aria-label="첫수업 정보 닫기">닫기</button></header><div id="firstLessonBody" tabindex="0" role="region" aria-label="첫수업 기록" aria-live="polite"></div><footer><span>S-LMS · 일반 학생 기록</span><button type="button" id="firstLessonRetry">다시 조회</button></footer>';
         document.body.append(dialog);
@@ -10104,7 +10198,14 @@ root.TimetableNoticeContactsUI={mount};
       function updateFirstLessonNotice() {
         if(!canShowFirstLesson()){invalidateFirstLesson();return;}
         ensureFirstLessonUI();var notice=document.getElementById('firstLessonNotice'),context=firstLessonContext();
-        if(firstLessonUI.context!==context){closeFirstLesson();firstLessonUI.context=context;firstLessonUI.dismissed='';}
+        var list=notice.querySelector('#firstLessonList');
+        if(firstLessonUI.context!==context){
+          closeFirstLesson(false);
+          firstLessonUI.context=context;
+          firstLessonUI.dismissed='';
+          list.hidden=true;
+          notice.querySelector('.first-lesson-summary').setAttribute('aria-expanded','false');
+        }
         var targets=[],seen=new Set(),lessonLabels=new Map();
         document.querySelectorAll('#mainPage [data-first-lesson-name]').forEach(function(b){
           if(b.closest('#firstLessonNotice')||!b.getClientRects().length)return;
@@ -10113,22 +10214,36 @@ root.TimetableNoticeContactsUI={mount};
           if(!lessonLabels.has(key))lessonLabels.set(key,new Set());if(label)lessonLabels.get(key).add(label);
           if(!seen.has(key)){seen.add(key);targets.push(b);}
         });
-        if(!targets.length||firstLessonUI.dismissed===context){notice.hidden=true;return;}
+        if(!targets.length||firstLessonUI.dismissed===context){
+          notice.hidden=true;
+          list.hidden=true;
+          notice.querySelector('.first-lesson-summary').setAttribute('aria-expanded','false');
+          list.replaceChildren();
+          return;
+        }
         // Keep detail retry and focus targets current when responsive redraws replace buttons.
         var activeTrigger=firstLessonUI.trigger,noticeOpener=!!(firstLessonUI.opener&&notice.contains(firstLessonUI.opener));
         var activeKey=activeTrigger?JSON.stringify([activeTrigger.dataset.firstLessonName,activeTrigger.dataset.firstLessonSchool]):'';
-        notice.replaceChildren();var heading=document.createElement('strong');heading.textContent='신규생·첫수업 '+targets.length+'명';
-        var list=document.createElement('div');list.className='first-lesson-notice-list';
+        var focused=list.contains(document.activeElement)?document.activeElement.dataset.firstLessonKey:'';
+        var oldScroll=list.scrollTop;
+        notice.querySelector('strong').textContent=targets.length+'명';
+        list.replaceChildren();
         targets.forEach(function(target){var b=document.createElement('button');b.type='button';var name=document.createElement('span');name.className='first-lesson-notice-name';name.textContent=target.dataset.firstLessonName;b.append(name);
           var meta=document.createElement('span');meta.className='first-lesson-notice-meta';meta.textContent=Array.from(lessonLabels.get(JSON.stringify([target.dataset.firstLessonName,target.dataset.firstLessonSchool]))||[]).join(' / ');if(meta.textContent)b.append(meta);b.onclick=function(){openFirstLesson(target,b);};list.append(b);
-          if(document.getElementById('firstLessonDialog').open&&activeKey===JSON.stringify([target.dataset.firstLessonName,target.dataset.firstLessonSchool])){
+          b.dataset.firstLessonKey=JSON.stringify([target.dataset.firstLessonName,target.dataset.firstLessonSchool]);
+          b.setAttribute('aria-haspopup','dialog');
+          if(document.getElementById('firstLessonDialog').open&&activeKey===b.dataset.firstLessonKey){
             firstLessonUI.trigger=target;
             if(noticeOpener)firstLessonUI.opener=b;
             else if(firstLessonUI.opener&&!firstLessonUI.opener.isConnected)firstLessonUI.opener=target;
           }
         });
-        var dismiss=document.createElement('button');dismiss.type='button';dismiss.className='first-lesson-dismiss';dismiss.textContent='접기';dismiss.setAttribute('aria-label','자동 안내 접기');dismiss.onclick=function(){firstLessonUI.dismissed=context;notice.hidden=true;};
-        notice.append(heading,list,dismiss);notice.hidden=false;
+        notice.hidden=false;
+        list.scrollTop=oldScroll;
+        if(focused){
+          var replacement=Array.from(list.children).find(function(b){return b.dataset.firstLessonKey===focused;});
+          (replacement||notice.querySelector('.first-lesson-summary')).focus({preventScroll:true});
+        }
       }
       function closeFirstLesson(restoreFocus) {
         firstLessonUI.sequence++;clearTimeout(firstLessonUI.timer);
@@ -10139,7 +10254,8 @@ root.TimetableNoticeContactsUI={mount};
       }
       function invalidateFirstLesson() {
         closeFirstLesson();firstLessonUI.dismissed='';firstLessonUI.context='';clearTimeout(firstLessonUI.noticeTimer);
-        var n=document.getElementById('firstLessonNotice');if(n)n.hidden=true;
+        var n=document.getElementById('firstLessonNotice');
+        if(n){n.hidden=true;n.querySelector('#firstLessonList').replaceChildren();}
       }
       async function openFirstLesson(button,opener) {
         if(!canShowFirstLesson()||!button.isConnected)return;
@@ -13720,7 +13836,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           }
           trHead.appendChild(th); 
         });
-        table.style.setProperty('--board-columns', Math.max(1,trHead.cells.length-1));
         thead.appendChild(trHead); table.appendChild(thead);
         
         var tbody = document.createElement('tbody');
@@ -14685,6 +14800,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           return;
         }
 
+        scheduleFirstLessonNotice();
         if (authState.loggedIn && !isLookupViewActive() && window.innerWidth <= 768) {
           var cards = mobileWrap.querySelectorAll('.teacher-hour-card, .teacher-simple-hour-card');
           var cardTexts = Array.from(cards, function(card) { return (card.innerText || card.textContent || "").toUpperCase(); });
@@ -14698,10 +14814,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           return;
         }
         
-        var isMobile = window.innerWidth <= 768;
-        if (isMobile && input) { table.style.minWidth = "100%"; table.style.tableLayout = "auto"; } 
-        else { table.style.minWidth = "100%"; table.style.tableLayout = "fixed"; } 
-        
+        // Let the same intrinsic room widths apply before, during and after search.
         var cells = table.querySelectorAll('.cell-inner');
         var matchColIndices = new Set();
         // Snapshot rendered text before any filtering/highlighting writes. Reading
@@ -14754,7 +14867,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         } else {
            table.querySelectorAll('th[data-col-index], td[data-col-index]').forEach(el => el.style.display = "");
         }
-        table.style.setProperty('--board-columns', Math.max(1, input ? matchColIndices.size : table.querySelectorAll('th[data-col-index]').length));
         scheduleTimelinePosition();
       }
       // Each source owns its successful cache and request. Consumers never own shared cancellation.

@@ -2,7 +2,7 @@ import fs from 'node:fs';import http from 'node:http';import path from 'node:pat
 import pw from '/Users/anjongseong/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
 const baseline=process.env.DENSITY_BASELINE==='1';
 const root=path.resolve(baseline?'evidence/mobile-baseline':'docs'),out=path.resolve(baseline?'evidence/mobile-baseline/results':'evidence/mobile-density');fs.mkdirSync(out,{recursive:true});
-const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!f.startsWith(root+'/')||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.setHeader('Content-Type',/\.m?js$/.test(f)?'text/javascript':f.endsWith('.html')?'text/html':'application/octet-stream');res.end(fs.readFileSync(f));});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!f.startsWith(root+'/')||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.setHeader('Content-Type',/\.m?js$/.test(f)?'text/javascript':f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':f.endsWith('.woff2')?'font/woff2':'application/octet-stream');res.end(fs.readFileSync(f));});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
 const browser=await pw.chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});const results=[];
 try{for(const role of ['teacher-simple','teacher-detail','admin'])for(const [size,width,height] of [['desktop',1440,900],['mobile',390,844],['small',320,568]]){
 const label=role+'-'+size;
@@ -21,16 +21,24 @@ await p.evaluate(role=>{
  table.querySelectorAll('.fixture-student').forEach(el=>{el.dataset.scheduleSubject='영어';el.dataset.scheduleTeacher='합성강사';renderTableItem(el,'합성학생 합성고1 신규생');});
  syncStaffToolbar();
  document.getElementById('attendanceInboxBtn').hidden=false;document.getElementById('attendanceInboxBtn').style.display='';
- document.getElementById('attendanceWindow').hidden=false;document.getElementById('attendanceWindow').innerHTML='<span class="attendance-window-empty">오늘 접수된 출결 메시지가 없습니다.</span>';
+ document.getElementById('attendanceWindow').hidden=true;
  document.getElementById('attendanceMessageTools').hidden=false;
- document.getElementById('snapshotNotice').hidden=false;document.getElementById('snapshotNotice').style.display='flex';document.getElementById('snapshotNotice').textContent='실시간 시간표 · 원본 조회 기준 · 자동 갱신';
+ setSnapshotNotice(null,'원본 조회 기준 · 자동 갱신');
  if(innerWidth<=768){teacherMobileSimpleView=role==='teacher-simple';renderTeacherMobileView({headers:['1강의실'],grid:{16:[['개별 영어 합성강사T','합성학생 합성고1 신규생','예시학생 합성중2 정규','가상학생 합성고2 정규']]}});}
 },role);
 await p.waitForTimeout(160);assert.equal(await p.evaluate(()=>F.calls.length),0);assert(await p.locator('#firstLessonNotice').isVisible());
 const density=await p.evaluate(()=>({toolbarHeight:document.querySelector('.top-bar').getBoundingClientRect().height,noticeText:document.getElementById('firstLessonNotice').innerText,noticeHeight:document.getElementById('firstLessonNotice').getBoundingClientRect().height,firstStudentTop:(Array.from(document.querySelectorAll('.teacher-simple-student,.teacher-student-item,#scheduleTable .fixture-student')).find(e=>e.getClientRects().length)?.getBoundingClientRect().top||0)}));
-if(!baseline)assert(density.noticeText.includes('영어')&&density.noticeText.includes('합성강사'));
+if(!baseline){assert(density.noticeText.includes('1명'));assert(await p.locator('#firstLessonList').isHidden());}
 if(width<=768&&!baseline){await p.getByRole('button',{name:'시간표 도구 펼치기',exact:true}).click();assert(await p.getByRole('button',{name:'시간표 도구 접기',exact:true}).isVisible());await p.getByRole('button',{name:'시간표 도구 접기',exact:true}).click();}
-await p.screenshot({path:path.join(out,label+'-notice.png')});if(baseline){results.push({role,viewport:label,density});await ctx.close();continue;}await p.locator('#firstLessonNotice .first-lesson-notice-list button').first().click();await p.waitForFunction(()=>!document.getElementById('firstLessonRetry').disabled);
+await p.screenshot({path:path.join(out,label+'-notice.png')});if(baseline){results.push({role,viewport:label,density});await ctx.close();continue;}
+const boardTop=()=>p.locator('#tableContainer').evaluate(el=>el.getBoundingClientRect().top);
+const topBefore=await boardTop();
+assert.equal(await p.locator('#firstLessonNotice').evaluate(e=>getComputedStyle(e).position),'fixed');
+await p.locator('.first-lesson-summary').click();
+assert.equal(await boardTop(),topBefore);
+assert.equal(await p.evaluate(()=>F.calls.length),0);
+const details=await p.locator('#firstLessonList').innerText();assert(details.includes('영어')&&details.includes('합성강사'));
+await p.locator('#firstLessonNotice .first-lesson-notice-list button').first().click();await p.waitForFunction(()=>!document.getElementById('firstLessonRetry').disabled);
 assert((await p.locator('#firstLessonBody').textContent()).includes('학습 진도'));assert(!(await p.locator('#firstLessonBody').textContent()).includes('다른 태그'));assert.equal(await p.locator('#firstLessonBody img').count(),0);
 assert.equal(await p.evaluate(()=>authState.isMaster),role==='admin');
 assert(await p.evaluate(()=>F.auth>0&&F.calls.every(q=>q.where.fieldFilter.op==='EQUAL'&&q.limit<=101)));
@@ -45,7 +53,7 @@ for(const [mode,text] of [['empty','등록된 첫수업 정보가 없습니다']
 await p.evaluate(()=>{F.mode='hold';openFirstLesson(Array.from(document.querySelectorAll('[data-first-lesson-name]')).find(b=>b.getClientRects().length));});await p.waitForFunction(()=>F.resolve);await p.evaluate(()=>{invalidateFirstLesson();F.resolve();});assert(!(await p.locator('#firstLessonDialog').isVisible()));
 await p.evaluate(()=>{const original=Array.from(document.querySelectorAll('[data-first-lesson-name]')).find(b=>b.getClientRects().length);const extra=original.cloneNode(true);extra.dataset.firstLessonSubject='수학';extra.dataset.firstLessonTeacher='다른강사';original.parentElement.append(extra);updateFirstLessonNotice();});
 assert.equal(await p.locator('#firstLessonNotice .first-lesson-notice-list button').count(),1);
-assert((await p.locator('#firstLessonNotice').innerText()).includes('수학 · 다른강사'));
+await p.locator('.first-lesson-summary').click();assert((await p.locator('#firstLessonList').innerText()).includes('수학 · 다른강사'));
 if(width<=768){await p.locator('#searchInput').fill('없는검색어');assert.equal(await p.locator('.teacher-simple-hour-card:visible,.teacher-hour-card:visible').count(),0);await p.locator('#searchInput').fill('');}
 await p.clock.install();await p.evaluate(()=>{F.mode='never';openFirstLesson(Array.from(document.querySelectorAll('[data-first-lesson-name]')).find(b=>b.getClientRects().length));});await p.clock.runFor(8600);assert((await p.locator('#firstLessonBody').textContent()).includes('응답이 지연'));assert(!(await p.locator('#firstLessonRetry').isDisabled()));await p.keyboard.press('Escape');
 await p.evaluate(()=>{document.querySelectorAll('[data-first-lesson-name]').forEach(b=>b.remove());updateFirstLessonNotice();});assert(!(await p.locator('#firstLessonNotice').isVisible()));

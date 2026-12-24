@@ -8,12 +8,38 @@
         if(!canShowFirstLesson() || !/^(신규생|첫수업)$/.test(normalizeStatusLabel(status||'')))return '';
         clearTimeout(firstLessonUI.noticeTimer);
         firstLessonUI.noticeTimer=setTimeout(updateFirstLessonNotice,100);
-        return '<button type="button" class="first-lesson-trigger" data-first-lesson-name="'+escapeHtml(name)+'" data-first-lesson-school="'+escapeHtml(school||'')+'" data-first-lesson-subject="'+escapeHtml(subject||'')+'" data-first-lesson-teacher="'+escapeHtml(teacher||'')+'" aria-haspopup="dialog" aria-label="'+escapeHtml(name)+' 첫수업 정보 보기">첫수업 정보</button>';
+        return '<button type="button" class="first-lesson-trigger" data-first-lesson-name="'+escapeHtml(name)+'" data-first-lesson-school="'+escapeHtml(school||'')+'" data-first-lesson-subject="'+escapeHtml(subject||'')+'" data-first-lesson-teacher="'+escapeHtml(teacher||'')+'" aria-haspopup="dialog" aria-label="'+escapeHtml(name)+' 첫수업 정보 보기" title="첫수업 정보 보기"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><g stroke-linecap="round" stroke-linejoin="round"><path d="M12 7.5C9 5.4 6 5.4 2.5 6.4v12c3.5-1 6.5-1 9.5 1.1 3-2.1 6-2.1 9.5-1.1v-8M12 7.5v12M18 2v6m-3-3h6"/></g></svg></button>';
       }
       function ensureFirstLessonUI() {
         if(document.getElementById('firstLessonDialog'))return;
         var notice=document.createElement('section');notice.id='firstLessonNotice';notice.hidden=true;notice.setAttribute('aria-label','신규생·첫수업 안내');
+        notice.innerHTML='<div class="first-lesson-controls">'+
+          '<button type="button" class="first-lesson-summary" aria-controls="firstLessonList" aria-expanded="false">'+
+          '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.5C9 5.4 6 5.4 2.5 6.4v12c3.5-1 6.5-1 9.5 1.1 3-2.1 6-2.1 9.5-1.1v-8M12 7.5v12M18 2v6m-3-3h6"/></svg>'+
+          '<span>신규생·첫수업</span><strong></strong><svg class="first-lesson-arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 5-5 5 5"/></svg></button>'+
+          '<button type="button" class="first-lesson-dismiss" aria-label="첫수업 안내 닫기" title="이 날짜의 안내 닫기"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg></button></div>'+
+          '<div class="first-lesson-notice-list" id="firstLessonList" hidden></div>';
         document.querySelector('#mainPage .top-bar').after(notice);
+        var summary=notice.querySelector('.first-lesson-summary'),list=notice.querySelector('#firstLessonList');
+        function setOpen(open) {
+          list.hidden=!open;
+          summary.setAttribute('aria-expanded',String(open));
+        }
+        summary.onclick=function(){setOpen(list.hidden);};
+        notice.querySelector('.first-lesson-dismiss').onclick=function(){
+          firstLessonUI.dismissed=firstLessonContext();
+          setOpen(false);
+          notice.hidden=true;
+        };
+        notice.addEventListener('keydown',function(e){
+          if(e.key==='Escape'&&!list.hidden){e.preventDefault();setOpen(false);summary.focus({preventScroll:true});}
+        });
+        document.addEventListener('click',function(e){
+          if(!list.hidden && !notice.contains(e.target) && !dialog.contains(e.target)) setOpen(false);
+        });
+        notice.addEventListener('focusout',function(e){
+          if(e.relatedTarget && !notice.contains(e.relatedTarget) && !dialog.contains(e.relatedTarget)) setOpen(false);
+        });
         var dialog=document.createElement('dialog');dialog.id='firstLessonDialog';dialog.setAttribute('aria-labelledby','firstLessonTitle');
         dialog.innerHTML='<header><div><h2 id="firstLessonTitle">첫수업 정보</h2><p id="firstLessonStudent"></p></div><button type="button" class="first-lesson-close" aria-label="첫수업 정보 닫기">닫기</button></header><div id="firstLessonBody" tabindex="0" role="region" aria-label="첫수업 기록" aria-live="polite"></div><footer><span>S-LMS · 일반 학생 기록</span><button type="button" id="firstLessonRetry">다시 조회</button></footer>';
         document.body.append(dialog);
@@ -26,31 +52,52 @@
       function updateFirstLessonNotice() {
         if(!canShowFirstLesson()){invalidateFirstLesson();return;}
         ensureFirstLessonUI();var notice=document.getElementById('firstLessonNotice'),context=firstLessonContext();
-        if(firstLessonUI.context!==context){closeFirstLesson();firstLessonUI.context=context;firstLessonUI.dismissed='';}
+        var list=notice.querySelector('#firstLessonList');
+        if(firstLessonUI.context!==context){
+          closeFirstLesson(false);
+          firstLessonUI.context=context;
+          firstLessonUI.dismissed='';
+          list.hidden=true;
+          notice.querySelector('.first-lesson-summary').setAttribute('aria-expanded','false');
+        }
         var targets=[],seen=new Set(),lessonLabels=new Map();
         document.querySelectorAll('#mainPage [data-first-lesson-name]').forEach(function(b){
           if(b.closest('#firstLessonNotice')||!b.getClientRects().length)return;
           var key=JSON.stringify([b.dataset.firstLessonName,b.dataset.firstLessonSchool]);
-          var label=[b.dataset.firstLessonSubject,b.dataset.firstLessonTeacher].filter(Boolean).join(' · ');
+          var label=[b.dataset.firstLessonSubject,document.body.classList.contains('teacher-privacy-active')?'':b.dataset.firstLessonTeacher].filter(Boolean).join(' · ');
           if(!lessonLabels.has(key))lessonLabels.set(key,new Set());if(label)lessonLabels.get(key).add(label);
           if(!seen.has(key)){seen.add(key);targets.push(b);}
         });
-        if(!targets.length||firstLessonUI.dismissed===context){notice.hidden=true;return;}
+        if(!targets.length||firstLessonUI.dismissed===context){
+          notice.hidden=true;
+          list.hidden=true;
+          notice.querySelector('.first-lesson-summary').setAttribute('aria-expanded','false');
+          list.replaceChildren();
+          return;
+        }
         // Keep detail retry and focus targets current when responsive redraws replace buttons.
         var activeTrigger=firstLessonUI.trigger,noticeOpener=!!(firstLessonUI.opener&&notice.contains(firstLessonUI.opener));
         var activeKey=activeTrigger?JSON.stringify([activeTrigger.dataset.firstLessonName,activeTrigger.dataset.firstLessonSchool]):'';
-        notice.replaceChildren();var heading=document.createElement('strong');heading.textContent='신규생·첫수업 '+targets.length+'명';
-        var list=document.createElement('div');list.className='first-lesson-notice-list';
+        var focused=list.contains(document.activeElement)?document.activeElement.dataset.firstLessonKey:'';
+        var oldScroll=list.scrollTop;
+        notice.querySelector('strong').textContent=targets.length+'명';
+        list.replaceChildren();
         targets.forEach(function(target){var b=document.createElement('button');b.type='button';var name=document.createElement('span');name.className='first-lesson-notice-name';name.textContent=target.dataset.firstLessonName;b.append(name);
           var meta=document.createElement('span');meta.className='first-lesson-notice-meta';meta.textContent=Array.from(lessonLabels.get(JSON.stringify([target.dataset.firstLessonName,target.dataset.firstLessonSchool]))||[]).join(' / ');if(meta.textContent)b.append(meta);b.onclick=function(){openFirstLesson(target,b);};list.append(b);
-          if(document.getElementById('firstLessonDialog').open&&activeKey===JSON.stringify([target.dataset.firstLessonName,target.dataset.firstLessonSchool])){
+          b.dataset.firstLessonKey=JSON.stringify([target.dataset.firstLessonName,target.dataset.firstLessonSchool]);
+          b.setAttribute('aria-haspopup','dialog');
+          if(document.getElementById('firstLessonDialog').open&&activeKey===b.dataset.firstLessonKey){
             firstLessonUI.trigger=target;
             if(noticeOpener)firstLessonUI.opener=b;
             else if(firstLessonUI.opener&&!firstLessonUI.opener.isConnected)firstLessonUI.opener=target;
           }
         });
-        var dismiss=document.createElement('button');dismiss.type='button';dismiss.className='first-lesson-dismiss';dismiss.textContent='접기';dismiss.setAttribute('aria-label','자동 안내 접기');dismiss.onclick=function(){firstLessonUI.dismissed=context;notice.hidden=true;};
-        notice.append(heading,list,dismiss);notice.hidden=false;
+        notice.hidden=false;
+        list.scrollTop=oldScroll;
+        if(focused){
+          var replacement=Array.from(list.children).find(function(b){return b.dataset.firstLessonKey===focused;});
+          (replacement||notice.querySelector('.first-lesson-summary')).focus({preventScroll:true});
+        }
       }
       function closeFirstLesson(restoreFocus) {
         firstLessonUI.sequence++;clearTimeout(firstLessonUI.timer);
@@ -61,7 +108,8 @@
       }
       function invalidateFirstLesson() {
         closeFirstLesson();firstLessonUI.dismissed='';firstLessonUI.context='';clearTimeout(firstLessonUI.noticeTimer);
-        var n=document.getElementById('firstLessonNotice');if(n)n.hidden=true;
+        var n=document.getElementById('firstLessonNotice');
+        if(n){n.hidden=true;n.querySelector('#firstLessonList').replaceChildren();}
       }
       async function openFirstLesson(button,opener) {
         if(!canShowFirstLesson()||!button.isConnected)return;

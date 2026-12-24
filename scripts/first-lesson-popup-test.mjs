@@ -1,7 +1,7 @@
 import fs from 'node:fs';import http from 'node:http';import path from 'node:path';import assert from 'node:assert/strict';
 import pw from '/Users/anjongseong/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
 const root=path.resolve('docs'),out=path.resolve('evidence/first-lesson');fs.mkdirSync(out,{recursive:true});
-const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!f.startsWith(root+'/')||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.setHeader('Content-Type',/\.m?js$/.test(f)?'text/javascript':f.endsWith('.html')?'text/html':'application/octet-stream');res.end(fs.readFileSync(f));});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!f.startsWith(root+'/')||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.setHeader('Content-Type',/\.m?js$/.test(f)?'text/javascript':f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':f.endsWith('.woff2')?'font/woff2':'application/octet-stream');res.end(fs.readFileSync(f));});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
 const browser=await pw.chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});const results=[];
 try{for(const [label,width,height] of [['desktop',1440,900],['mobile',390,844],['small',320,568]]){
 const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});await ctx.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(base+'/index.html');
@@ -19,7 +19,15 @@ await p.evaluate(()=>{
  table.querySelectorAll('.fixture-student').forEach(el=>renderTableItem(el,'합성학생 합성고1 신규생'));
 });
 await p.waitForTimeout(160);assert.equal(await p.evaluate(()=>F.calls.length),0);assert(await p.locator('#firstLessonNotice').isVisible());
-await p.screenshot({path:path.join(out,label+'-notice.png')});await p.locator('#firstLessonNotice .first-lesson-notice-list button').first().click();await p.waitForFunction(()=>!document.getElementById('firstLessonRetry').disabled);
+await p.screenshot({path:path.join(out,label+'-notice.png')});assert(await p.locator('#firstLessonList').isHidden());
+const boardTop=()=>p.locator('#tableContainer').evaluate(el=>el.getBoundingClientRect().top);
+const topBefore=await boardTop();
+assert.equal(await p.locator('#firstLessonNotice').evaluate(e=>getComputedStyle(e).position),'fixed');
+await p.locator('.first-lesson-summary').click();
+assert.equal(await boardTop(),topBefore);
+assert.equal(await p.evaluate(()=>F.calls.length),0);
+assert.equal(await p.locator('#firstLessonList button').count(),1);
+await p.locator('#firstLessonNotice .first-lesson-notice-list button').first().click();await p.waitForFunction(()=>!document.getElementById('firstLessonRetry').disabled);
 assert((await p.locator('#firstLessonBody').textContent()).includes('학습 진도'));assert(!(await p.locator('#firstLessonBody').textContent()).includes('다른 태그'));assert.equal(await p.locator('#firstLessonBody img').count(),0);
 const bounds=await p.locator('#firstLessonDialog').boundingBox();assert(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=height+1);
 assert(await p.locator('#firstLessonBody').evaluate(e=>e.scrollHeight>e.clientHeight&&e.scrollWidth<=e.clientWidth+1));await p.screenshot({path:path.join(out,label+'-detail.png')});

@@ -44,7 +44,9 @@ if (require.main === module) {
   context.attendanceRealtimeState.firebaseAdmin=true;context.authState.loggedIn=false;context.renderAttendanceWindow(true);assert(host.hidden);assert.equal(host.innerHTML,'');
   context.authState.loggedIn=true;context.attendanceRealtimeState.loading=true;context.renderAttendanceWindow(true);assert(host.innerHTML.includes('불러오는 중'));context.attendanceRealtimeState.loading=false;
   context.attendanceRealtimeState.firebaseAdmin=true;context.attendanceRealtimeState.error='offline';context.renderAttendanceWindow(true);assert(host.innerHTML.includes('연결 확인'));
-  context.attendanceRealtimeState.error='';context.attendanceRealtimeState.reports=[];context.renderAttendanceWindow(true);assert(host.innerHTML.includes('오늘 접수된 출결 메시지가 없습니다'));assert(!host.innerHTML.includes('data-report-id='));
+  context.attendanceRealtimeState.error='';context.attendanceRealtimeState.reports=[];context.renderAttendanceWindow(true);assert(host.hidden);assert.equal(host.innerHTML,'');
+  context.renderAttendanceWindow(false);assert(host.hidden);
+  context.attendanceRealtimeState.reports=[rows[0]];context.renderAttendanceWindow(false);assert(!host.hidden);assert(host.innerHTML.includes('data-report-id='));
   context.attendanceRealtimeState.reports=[{__id:'fixture-detail',dateKey:'2026-09-17'}];context.openAttendanceWindowDetail('missing');assert.equal(calls,0);
   context.openAttendanceWindowDetail('fixture-detail');assert.equal(calls,2);assert(article.focused&&article.scrolled);assert.equal(search.value,'');assert.equal(filter.value,'ALL');assert.equal(context.attendanceInboxSelectedDateKey,'2026-09-17');
   assert(!/fetch\(|onSnapshot\(|setInterval\(/.test(names.slice(0,3).map(extract).join('\n')));
