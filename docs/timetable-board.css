@@ -767,3 +767,150 @@ body:not(.staff-toolbar-enabled) #teacherPrivacyControl { display: none; }
   #teacherConfirmationStatus .tcr-counter, #teacherConfirmationStatus footer { display:none; }
   #teacherConfirmationStatus .tcr-filters button { padding:4px; font-size:12px; }
 }
+/* Drill into one instructor without changing the timetable filter or preview. */
+#teacherConfirmationStatus .tcr-count-cell { padding:4px 1px; }
+#teacherConfirmationStatus .tcr-count {
+  min-height:34px; min-width:54px; max-width:100%; padding:4px 9px; font-size:14px; font-weight:730;
+  gap:6px; color:#124e9e; border-color:#cfdef6; background:#f0f6ff; border-radius:8px;
+}
+#teacherConfirmationStatus .tcr-count::after {
+  content:""; display:inline-block; width:5px; height:5px; flex:none; transform:rotate(45deg);
+  border:solid currentColor; border-width:1.6px 1.6px 0 0;
+}
+#teacherConfirmationStatus .tcr-at {
+  background:none; border:none; max-width:100%; color:#144f99; min-height:32px;
+  font-size:inherit; text-align:right; white-space:normal; padding:2px 0; justify-content:flex-end;
+}
+#teacherConfirmationStatus .tcr-at time { margin-top:0; }
+#teacherConfirmationStatus .tcr-at time span:last-child { text-decoration:underline; text-decoration-color:#a2bde1; text-underline-offset:3px; }
+#teacherConfirmationStatus details .tcr-at { display:flex; margin-left:auto; }
+#teacherConfirmationStatus .tcr-back { width:36px; height:36px; padding:0; flex:none; }
+#teacherConfirmationStatus.tcr-detail-open { height:min(86dvh,700px); }
+#teacherConfirmationStatus.tcr-detail-open header { padding-bottom:12px; }
+#teacherConfirmationStatus.tcr-detail-open .tcr-notice:not(:empty) { padding:12px var(--pad); }
+#teacherConfirmationStatus.tcr-detail-open header>div { min-width:0; }
+#teacherConfirmationStatus.tcr-detail-open .tcr-close { flex:none; }
+#teacherConfirmationStatus.tcr-detail-open h2 { overflow-wrap:anywhere; }
+#teacherConfirmationStatus .tcr-detail { display:flex; flex-direction:column; min-height:0; flex:1; }
+#teacherConfirmationStatus.tcr-detail-open footer { margin-top:auto; }
+#teacherConfirmationStatus .tcd-stats {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:3px 12px;
+  margin:0 var(--pad) 9px; color:var(--muted); font-size:13px;
+}
+#teacherConfirmationStatus .tcd-stats strong { color:#183456; font-size:15px; font-weight:690; }
+#teacherConfirmationStatus .tcd-stats .tcd-complete { color:#096856; }
+#teacherConfirmationStatus .tcr-detail time { display:inline; font-size:inherit; white-space:nowrap; font-variant-numeric:tabular-nums; }
+#teacherConfirmationStatus .tcd-tabs {
+  display:flex; gap:21px; align-items:stretch; flex:none; padding:0 var(--pad); border-bottom:1px solid var(--line);
+}
+#teacherConfirmationStatus .tcd-tabs button {
+  color:var(--muted); padding:10px 1px; border:none; border-radius:0; font-size:14px; font-weight:660;
+  min-height:43px; margin-bottom:-1px; border-bottom:3px solid transparent; background:transparent;
+}
+#teacherConfirmationStatus .tcd-tabs button span { font-size:12px; min-width:22px; border-radius:6px; padding:1px 6px; background:#eff3f7; }
+#teacherConfirmationStatus .tcd-tabs [aria-pressed="true"] { color:#154d9d; border-bottom-color:#245ab2; }
+#teacherConfirmationStatus .tcd-tabs [aria-pressed="true"] span { background:#e5efff; }
+#teacherConfirmationStatus .tcd-scroll {
+  min-height:0; overflow:auto; overscroll-behavior:contain; scroll-padding:8px;
+  flex:1; scrollbar-gutter:stable; background:#fff;
+}
+#teacherConfirmationStatus .tcd-scroll:focus-visible { outline:2px solid #3974c3; outline-offset:-2px; }
+#teacherConfirmationStatus :is(.tcd-student-row,.tcd-item) {
+  padding:16px var(--pad); margin:0; border-bottom:1px solid var(--line); text-align:left;
+}
+#teacherConfirmationStatus :is(.tcd-student-row,.tcd-item):last-child { border-bottom:none; }
+#teacherConfirmationStatus .tcd-row-title { display:flex; flex-wrap:wrap; align-items:center; gap:5px 9px; }
+#teacherConfirmationStatus .tcr-detail h3 { margin:0; font-weight:730; font-size:16px; line-height:1.5; color:var(--ink); }
+#teacherConfirmationStatus .tcd-kind { color:var(--muted); font-size:13px; }
+#teacherConfirmationStatus .tcd-row-title .tcr-flag { margin-left:auto; display:inline-flex; gap:4px; align-items:center; }
+#teacherConfirmationStatus .tcd-fact { font-weight:700; color:#154c94; font-size:15px; margin:5px 0 9px; letter-spacing:-.015em; }
+#teacherConfirmationStatus .tcd-compare { border-radius:9px; background:#f4f7fb; border:1px solid #e0e8f3; overflow:hidden; }
+#teacherConfirmationStatus .tcd-lesson {
+  display:grid; grid-template-columns:64px minmax(0,1fr); align-items:baseline; gap:6px;
+  padding:7px 12px; color:var(--muted); line-height:1.55; font-size:13px;
+}
+#teacherConfirmationStatus .tcd-lesson+.tcd-lesson { border-top:1px solid #e1e9f3; }
+#teacherConfirmationStatus .tcd-compare .tcd-lesson:last-child { color:var(--ink); font-weight:600; background:#f1f7ff; }
+#teacherConfirmationStatus .tcd-label { font-weight:620; color:var(--muted); font-size:12px; }
+#teacherConfirmationStatus .tcd-compare .tcd-lesson:last-child .tcd-label { color:#1b539b; }
+#teacherConfirmationStatus .tcd-slots { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 7px; }
+#teacherConfirmationStatus .tcd-slots+.tcd-slots { padding-top:4px; margin-top:4px; border-top:1px dashed #d5e0ed; }
+#teacherConfirmationStatus .tcd-time { font-weight:680; }
+#teacherConfirmationStatus .tcd-slots mark {
+  background:#dceaff; color:#123e83; font-weight:710; border-radius:4px; padding:0 4px;
+}
+#teacherConfirmationStatus .tcd-slots :is(mark.tcd-status,mark.tcd-attendance) { color:#8a390a; background:#ffebd4; }
+#teacherConfirmationStatus .tcd-row-bottom { display:flex; justify-content:space-between; gap:2px 12px; flex-wrap:wrap; align-items:baseline; }
+#teacherConfirmationStatus .tcd-previous { margin:8px 0 0 auto; font-size:12px; color:var(--muted); }
+#teacherConfirmationStatus .tcd-history { padding-top:4px; }
+#teacherConfirmationStatus .tcd-history[open] { flex:1 1 100%; }
+#teacherConfirmationStatus .tcd-history summary { font-size:13px; padding:7px 0 3px; }
+#teacherConfirmationStatus .tcd-history summary span { margin-left:5px; }
+#teacherConfirmationStatus .tcd-timeline { list-style:none; margin:7px 0 0 5px; padding:0 0 0 14px; border-left:1px solid #cddbec; }
+#teacherConfirmationStatus .tcd-step { position:relative; margin:0; padding:0 0 13px 0; }
+#teacherConfirmationStatus .tcd-step:last-child { padding-bottom:0; }
+#teacherConfirmationStatus .tcd-step::before {
+  content:""; position:absolute; top:5px; left:-19px; width:9px; height:9px; border-radius:50%; background:#8197b4; box-shadow:0 0 0 3px white;
+}
+#teacherConfirmationStatus .tcd-step[data-event="checked"]::before { background:#128070; }
+#teacherConfirmationStatus .tcd-step[data-event="observed"]::before { background:#2663bf; }
+#teacherConfirmationStatus .tcd-event-title { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 9px; font-size:13px; }
+#teacherConfirmationStatus .tcd-event-title time { color:var(--muted); font-size:12px; font-weight:520; }
+#teacherConfirmationStatus .tcd-step .tcd-fact { font-size:13px; margin:2px 0; }
+#teacherConfirmationStatus :is(.tcd-step,.tcd-past) .tcd-lesson { padding:2px 0; border:none; grid-template-columns:54px minmax(0,1fr); }
+#teacherConfirmationStatus .tcd-note { margin:9px var(--pad); padding:10px 12px; background:#fff6e8; color:#81401b; font-size:13px; border-radius:8px; }
+#teacherConfirmationStatus :is(.tcd-step,.tcd-student-row,.tcd-item) .tcd-note { margin:6px 0; }
+#teacherConfirmationStatus h3.tcd-past-title { padding:11px var(--pad); background:#f1f5fa; color:var(--muted); font-size:13px; }
+#teacherConfirmationStatus .tcd-past .tcd-student { margin-bottom:4px; font-size:15px; }
+#teacherConfirmationStatus .tcd-receipt { border-bottom:1px solid var(--line); }
+#teacherConfirmationStatus .tcd-receipt>summary { padding:13px var(--pad); font-size:14px; background:#f5f8fd; }
+#teacherConfirmationStatus .tcd-receipt-title { display:inline-flex; width:calc(100% - 22px); flex-wrap:wrap; align-items:baseline; gap:3px 12px; }
+#teacherConfirmationStatus .tcd-receipt-title strong { color:#184a8c; }
+#teacherConfirmationStatus .tcd-receipt-title time { font-weight:620; color:var(--ink); }
+#teacherConfirmationStatus .tcd-receipt-title b { margin-left:auto; color:var(--muted); }
+#teacherConfirmationStatus .tcd-receipt:first-child strong { color:#086756; }
+.privacy-active #teacherConfirmationStatus .tcd-student { filter:blur(4.5px); user-select:none; }
+@media(hover:hover) {
+  #teacherConfirmationStatus .tcr-count:enabled:hover { background:#dfeeff; border-color:#9cbdee; }
+  #teacherConfirmationStatus .tcd-tabs button:enabled:hover { color:#124e9e; background:transparent; }
+  #teacherConfirmationStatus .tcd-receipt>summary:hover { background:#eaf2fc; }
+}
+@media(max-width:660px) {
+  #teacherConfirmationStatus .tcr-count { min-width:0; width:100%; padding:2px; gap:3px; font-size:13px; min-height:39px; }
+  #teacherConfirmationStatus .tcr-at { min-height:39px; }
+  #teacherConfirmationStatus.tcr-detail-open { height:min(93dvh,736px); }
+  #teacherConfirmationStatus.tcr-detail-open header { padding-bottom:9px; }
+  #teacherConfirmationStatus .tcr-back { height:40px; width:40px; }
+  #teacherConfirmationStatus.tcr-detail-open .tcr-refresh { width:40px; height:40px; flex:none; }
+  #teacherConfirmationStatus.tcr-detail-open .tcr-refresh span { display:none; }
+  #teacherConfirmationStatus .tcd-stats { font-size:12px; gap:2px 6px; margin-bottom:4px; }
+  #teacherConfirmationStatus .tcd-stats strong { font-size:14px; }
+  #teacherConfirmationStatus .tcd-tabs { gap:14px; }
+  #teacherConfirmationStatus .tcd-tabs button { font-size:13px; min-height:42px; }
+  #teacherConfirmationStatus .tcd-scroll { scrollbar-gutter:auto; }
+  #teacherConfirmationStatus :is(.tcd-student-row,.tcd-item) { padding-block:14px; }
+  #teacherConfirmationStatus .tcd-lesson { padding:7px 9px; grid-template-columns:52px minmax(0,1fr); gap:3px; }
+  #teacherConfirmationStatus .tcd-slots { gap:1px 5px; }
+  #teacherConfirmationStatus .tcd-fact { font-size:14px; }
+  #teacherConfirmationStatus .tcd-history summary { min-height:39px; padding:10px 0 4px; }
+  #teacherConfirmationStatus .tcd-row-title { gap:4px 7px; }
+  #teacherConfirmationStatus .tcd-row-title .tcr-flag { font-size:12px; }
+  #teacherConfirmationStatus.tcr-detail-open footer { padding-block:10px max(10px,env(safe-area-inset-bottom)); }
+  #teacherConfirmationStatus.tcr-detail-open footer small { display:none; }
+}
+@media(max-width:360px) {
+  #teacherConfirmationStatus .tcr-count::after { display:none; }
+  #teacherConfirmationStatus .tcd-lesson { font-size:12px; padding-inline:6px; grid-template-columns:47px minmax(0,1fr); }
+  #teacherConfirmationStatus .tcd-slots { column-gap:4px; letter-spacing:-.01em; }
+  #teacherConfirmationStatus .tcr-detail .tcd-row-title .tcr-flag { font-size:11.5px; padding:3px 5px; }
+  #teacherConfirmationStatus .tcd-receipt-title { gap:2px 7px; font-size:13px; }
+  #teacherConfirmationStatus.tcr-detail-open .tcr-date { font-size:11px; }
+  #teacherConfirmationStatus.tcr-detail-open h2 { font-size:17px; }
+}
+@media(max-height:520px) {
+  #teacherConfirmationStatus.tcr-detail-open { height:98dvh; }
+  #teacherConfirmationStatus.tcr-detail-open header { padding-block:4px; }
+  #teacherConfirmationStatus.tcr-detail-open .tcr-date { display:none; }
+  #teacherConfirmationStatus .tcd-stats { margin-bottom:1px; }
+  #teacherConfirmationStatus .tcd-tabs button { padding-block:5px; min-height:34px; }
+}

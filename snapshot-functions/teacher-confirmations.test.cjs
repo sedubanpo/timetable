@@ -9,15 +9,16 @@ const date='2026-12-24',sheet='12/24(목)',secret='only-for-tests'.repeat(4);
 const instructor={uid:'uid-one',name:'강하늘',role:'TEACHER',full:false};
 const admin={uid:'uid-manager',name:'관리',role:'ADMIN',full:true};
 const another={...instructor,uid:'uid-two',role:'INSTRUCTOR'};
-const fixture=t=>{
+const fixture=(t,two=false)=>{
   let now=Date.parse(date+'T02:00Z');
   t.mock.method(Date,'now',()=>now);
-  function grid(status,other='정규',version='v1'){
+  function grid(status,other='정규',version='v1',second='정규'){
     const snap={date,sheet,capturedAt:now,schema:1,owners:{},rooms:{},data:{version,headers:['1관 2강의실','2관 2강의실'],grid:{}}};
     for(let h=8;h<=23;h++) {
       snap.data.grid[h]=[h===17&&status?['개별 수학 강하늘T','가학생 가상고1 '+status]:[],
         h===16?['개별 국어 김나래T','나학생 가상고1 '+other]:[]];
       snap.owners[h]=[h===17&&status?['강하늘']:[],h===16?['김나래']:[]];
+      if(h===17&&two&&status)snap.data.grid[h][0].push('다학생 가상고1 '+second);
     }
     return parseSnapshot(snap,now,{},attendance);
   }
@@ -27,7 +28,7 @@ const fixture=t=>{
     return {date,academyId:'banpo',studentId:student.id,kind:'daily-lessons',state:'DELIVERED',variables:msg.variables,createdAt:now-30000};
   });
   let source=grid('결석예고'),reads=[],writes=0;
-  const stored=new Map();
+  const stored=new Map(),details=new Map();
   const users=[
     ['uid-one',{role:'TEACHER',name:instructor.name}],
     ['uid-two',{role:'INSTRUCTOR'}],
@@ -51,25 +52,33 @@ const fixture=t=>{
       return {doc:day=>({collection(key){
         assert.equal(key,'accounts');
         return {
-          doc:id=>({id:day+id,get:async()=>get(day+id,stored)}),
+          doc:id=>({id:day+id,get:async()=>get(day+id,stored),collection:key=>{
+            assert.equal(key,'details');
+            return {doc:at=>({id:at,path:day+id+'/'+at})};
+          }}),
           limit(){return this;},
           async get(){return {size:stored.size,docs:[...stored.keys()].filter(k=>k.startsWith(day)).map(k=>({...get(k,stored),id:k.slice(10)}))};}
         };
       }})};
     },
     getAll(...refs){
+      if(refs[0].path)return refs.map(ref=>({...get(ref.path,details),id:ref.id})).reverse();
       assert(refs.pop().fieldMask);
       return refs.map(({name,id})=>({id,data:()=>name==='userProfiles'?(id==='uid-two'?{displayName:instructor.name}:{}):
         id==='uid-three'?{instructorName:'김나래'}:id==='uid-denied'?{apps:{liveTimetable:false}}:{}}));
     },
-    runTransaction(fn){return fn({get:ref=>ref.get(),set(ref,data){writes++;stored.set(ref.id,structuredClone(data));}});}
+    runTransaction(fn){return fn({get:ref=>ref.get(),set(ref,data){
+      if(ref.path)details.set(ref.path,structuredClone(data));
+      else {writes++;stored.set(ref.id,structuredClone(data));}
+    },delete(ref){details.delete(ref.path);}});}
   };
   const reader=async args=>{reads.push(args);return {source,records};};
   const request=(who,action,extra={})=>handle(db,who,{action,sheet,version:source.revision,...extra},'',secret,reader);
   const view=(who=instructor,extra={})=>request(who,'teacher_changes',{includeConfirmation:true,includeHistory:true,...extra});
   const mark=(revision,who=instructor,extra={})=>request(who,'teacher_confirmation_mark',{revision,...extra});
   const status=(who=admin)=>request(who,'teacher_confirmation_status');
-  return {view,mark,request,status,reads,stored,users,records,writes:()=>writes,tick:(ms=1000)=>now+=ms,
+  const detail=(detailKey,who=admin,extra={})=>request(who,'teacher_confirmation_detail',{detailKey,...extra});
+  return {view,mark,request,status,reads,stored,users,records,detail,details,writes:()=>writes,tick:(ms=1000)=>now+=ms,
     change:(...args)=>{source=grid(...args);},setTime:ms=>{source.capturedAt=ms;}};
 };
 test('each account and date is isolated, duplicate names never inherit another acknowledgement',async t=>{
@@ -166,4 +175,128 @@ test('an invalid or inaccessible receipt never hides a change or produces a fals
   await assert.rejects(f.mark(revision),{code:'UNAVAILABLE'});
   const row=(await f.status()).rows[0];
   assert.equal(row.unavailable,true);assert.equal(row.confirmedAt,null);
+});
+
+test('drill-down is manager-only, revalidates the active instructor and isolates date and same-name accounts',async t=>{
+  const f=fixture(t),{revision}=await f.view();
+  const before=await f.status();
+  const [first,second,none]=before.rows;
+  assert(first.detailKey&&second.detailKey&&first.detailKey!==second.detailKey);
+  assert(!none.detailKey);
+  for(const role of ['TEACHER','INSTRUCTOR','STAFF','LOOKUP','DESK']) {
+    await assert.rejects(f.detail(first.detailKey,{...instructor,role}),{code:'FORBIDDEN'});
+  }
+  for(const extra of [{teacher:'강하늘'},{uid:'uid-one'},{accountId:'u'},{sheet:'12/25(금)'},{detailKey:'?'},{detailKey:'x'.repeat(43)}]) {
+    await assert.rejects(f.detail(first.detailKey,admin,extra),{code:'FORBIDDEN'});
+  }
+  assert.equal(f.reads.length,2);
+  const pending=await f.detail(first.detailKey);
+  assert.equal(pending.checks.length,0);
+  assert.equal(pending.changes.length,1);assert.equal(pending.changes[0].name,'가학생');
+  assert.equal(pending.changes[0].before[0].status,'정규');
+  assert.equal(pending.changes[0].after[0].status,'결석예고');
+  assert.equal(f.writes(),0);
+  assert.doesNotMatch(JSON.stringify(pending),/uid-|김나래|나학생|student-|signature|variables|revision|phone|가상고|#\{/);
+  const saved=await f.mark(revision);
+  assert.equal((await f.detail(first.detailKey,{...admin,role:'STAFF'})).confirmedAt,saved.confirmedAt);
+  assert.equal((await f.detail(second.detailKey)).confirmedAt,null);
+  assert.equal(f.details.size,1);
+  assert.doesNotMatch(JSON.stringify([...f.details]),/강하늘|가학생|정규|결석|수학|uid-|student-/);
+  f.users[0][1].employmentStatus='퇴사';
+  await assert.rejects(f.detail(first.detailKey),{code:'FORBIDDEN'});
+  assert.equal(f.writes(),1);
+});
+test('two changed students, only one changes again, then a recheck and a return to baseline',async t=>{
+  const f=fixture(t,true);
+  f.change('결석예고','정규','v2','보강');
+  const active=await f.view();
+  assert.equal(active.changes.length,2);
+  const key=(await f.status()).rows[0].detailKey;
+  const first=await f.mark(active.revision);
+  const original=await f.detail(key);
+  assert.equal(original.checks[0].items.length,2);
+  assert(original.changes.every(c=>c.confirmedAt===first.confirmedAt));
+  f.tick();f.change('지각','정규','v3','보강');
+  const partial=await f.detail(key);
+  assert.equal(partial.confirmedAt,null);
+  const c=partial.changes.find(c=>c.name==='가학생');
+  assert.equal(c.lastConfirmed.at,first.confirmedAt);
+  assert.equal(c.lastConfirmed.after[0].status,'결석예고');
+  assert.equal(c.after[0].status,'지각');
+  assert(!c.confirmedAt);
+  assert.equal(partial.changes.find(c=>c.name==='다학생').confirmedAt,first.confirmedAt);
+  assert.equal(partial.checks[0].items.find(c=>c.name==='가학생').after[0].status,'결석예고');
+  const b=await f.view(),second=await f.mark(b.revision);
+  await f.mark(b.revision);
+  assert.equal(f.details.size,2);
+  f.tick();f.change('정규','정규','v4');
+  const unchanged=(await f.status()).rows[0];
+  assert.equal(unchanged.changeCount,0);assert(unchanged.detailKey);
+  const none=await f.detail(unchanged.detailKey);
+  assert.equal(none.changes.length,0);
+  assert.deepEqual(none.checks.map(r=>[r.confirmedAt,r.items.find(i=>i.name==='가학생').after[0].status]),
+    [[second.confirmedAt,'지각'],[first.confirmedAt,'결석예고']]);
+  assert.equal(f.writes(),2);
+});
+test('old aggregate records prove an identical current set only, never a guessed historical list',async t=>{
+  const f=fixture(t),{revision}=await f.view(),first=await f.mark(revision);
+  const key=(await f.status()).rows[0].detailKey;
+  f.details.clear();
+  const original=await f.detail(key);
+  assert.equal(original.checks[0].items.length,1);
+  assert.equal(original.changes[0].confirmedAt,first.confirmedAt);
+  f.tick();f.change('지각');
+  const changed=await f.detail(key);
+  assert.equal(changed.checks[0].legacy,true);
+  assert(!changed.checks[0].items&&!changed.changes[0].confirmedAt&&!changed.changes[0].lastConfirmed);
+  assert.equal(changed.confirmedAt,null);
+});
+test('unverified or unavailable historical detail cannot assign confirmation to an item',async t=>{
+  const f=fixture(t),a=await f.view();
+  await f.mark(a.revision);
+  const key=(await f.status()).rows[0].detailKey;
+  f.tick();f.change('지각');
+  f.details.values().next().value.content[0]^=1;
+  const changed=await f.detail(key);
+  assert.equal(changed.checks[0].unavailable,true);
+  assert(!changed.checks[0].items&&!changed.changes[0].confirmedAt&&!changed.changes[0].lastConfirmed);
+  f.stored.values().next().value.confirmedAt+=1000;
+  const invalid=await f.detail(key);
+  assert(invalid.unavailable);assert.equal(invalid.checks.length,0);
+  assert.equal(invalid.changes.length,1);
+});
+test('a detail view must not describe a cached day older than the teacher confirmation as a new change',async t=>{
+  const f=fixture(t);
+  const first=await f.mark((await f.view()).revision);
+  const key=(await f.status()).rows[0].detailKey;
+  f.setTime(first.confirmedAt-2000);
+  const n=f.reads.length;
+  await assert.rejects(f.detail(key),{code:'UNAVAILABLE'});
+  assert.deepEqual(f.reads.slice(n).map(r=>r.fresh),[false,true]);
+  f.setTime(first.confirmedAt);
+  assert.equal((await f.detail(key)).confirmedAt,first.confirmedAt);
+  assert.equal(f.writes(),1);
+});
+test('a reassigned name does not expose a former student’s historical lessons',async t=>{
+  const f=fixture(t);
+  await f.mark((await f.view()).revision);
+  const key=(await f.status()).rows[0].detailKey;
+  f.tick();f.change('지각');
+  f.records.find(r=>r.variables['#{학생명}']==='가학생').studentId='replacement';
+  const changed=await f.detail(key);
+  assert.deepEqual(changed.checks[0].items,[{unresolved:true}]);
+  assert.equal(changed.changes[0].confirmedAt,undefined);
+  assert.equal(changed.changes[0].lastConfirmed,undefined);
+  assert.equal(f.writes(),1);
+});
+test('confirmation detail follows the same 50-entry retention as the signed account ledger',async t=>{
+  const f=fixture(t);
+  for(let i=0;i<52;i++) {
+    f.tick();f.change(i%2?'지각':'결석예고');
+    await f.mark((await f.view()).revision);
+  }
+  const detail=await f.detail((await f.status()).rows[0].detailKey);
+  assert.equal(f.details.size,50);assert.equal(detail.checks.length,50);
+  assert(detail.checks.every(c=>c.items?.length===1));
+  assert(detail.checks.every((c,i)=>!i||c.confirmedAt<detail.checks[i-1].confirmedAt));
 });

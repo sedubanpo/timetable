@@ -193,14 +193,14 @@ test('schedule changes require an active instructor, and a quiet day never write
 });
 test('confirmation routes validate session, role, employment and live timetable access before reads or writes',async()=>{
   const f=fixture(), base={sheet:f.sheet.split('(')[0],version:'v1',revision:'a'.repeat(64)};
-  for(const action of ['teacher_confirmation_read','teacher_confirmation_mark','teacher_confirmation_status']){
+  for(const action of ['teacher_confirmation_read','teacher_confirmation_mark','teacher_confirmation_status','teacher_confirmation_detail']){
     const input={...base,action};
     assert.equal((await f.request(input,'expired')).status,401);
-    for(const role of ['DESK','STAFF',...(action.endsWith('_status')?['TEACHER','INSTRUCTOR']:['ADMIN'])]){
+    for(const role of ['DESK','STAFF',...(/_(status|detail)$/.test(action)?['TEACHER','INSTRUCTOR']:['ADMIN'])]){
       f.data.set('users/u',{role,name:'검증',status:'ACTIVE'});
       assert.equal((await f.request(input)).status,403,role+' '+action);
     }
-    const user={role:action.endsWith('_status')?'ADMIN':'INSTRUCTOR',name:'검증',status:'ACTIVE'};
+    const user={role:/_(status|detail)$/.test(action)?'ADMIN':'INSTRUCTOR',name:'검증',status:'ACTIVE'};
     for(const extra of [{disabled:true},{active:false},{employmentStatus:'퇴직'},{isActive:false},{status:'INACTIVE'}]){
       f.data.set('users/u',{...user,...extra});
       assert.equal((await f.request(input)).status,403);
@@ -211,6 +211,8 @@ test('confirmation routes validate session, role, employment and live timetable 
     f.data.delete('userAppAccess/u');
     if(action.endsWith('_status')){
       assert.equal((await f.request(input)).noDeliveries,true);
+    }else if(action.endsWith('_detail')){
+      assert.equal((await f.request(input)).status,403,'a row handle is required');
     }else if(action.endsWith('_mark')){
       assert.equal((await f.request(input)).stale,true);
     }

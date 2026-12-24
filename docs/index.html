@@ -4596,9 +4596,10 @@ root.TimetableNoticeContactsUI={mount};
     <link rel="stylesheet" href="./classroom-guide.css?v=20261202-3">
     <script defer src="./classroom-guide.js?v=20261202-3"></script>
     <script defer src="./classroom-itinerary.js?v=20261202-3"></script>
-    <link rel="stylesheet" href="./timetable-board.css?v=20261224-6">
-    <script defer src="./teacher-changes.js?v=20261224-6"></script>
-    <script defer src="./teacher-confirmations.js?v=20261224-6"></script>
+    <link rel="stylesheet" href="./timetable-board.css?v=20261224-7">
+    <script defer src="./teacher-changes.js?v=20261224-7"></script>
+    <script defer src="./teacher-confirmation-detail.js?v=20261224-7"></script>
+    <script defer src="./teacher-confirmations.js?v=20261224-7"></script>
 </head>
   <body>
     <div id="loginGate">
@@ -9361,7 +9362,7 @@ window.SeduHubAdapter={
       function snapshotRequestUnshared(action, sheet, teacher, receipt, extra) {
         var session = getScheduleSessionKey();
         var controller = new AbortController();
-        var timer, timeoutMs = (action === 'save' || action === 'visitor_banner_save') ? 95000 : ['teacher_changes','teacher_confirmation_mark','teacher_confirmation_status'].includes(action) ? 45000 : 12000;
+        var timer, timeoutMs = (action === 'save' || action === 'visitor_banner_save') ? 95000 : ['teacher_changes','teacher_confirmation_mark','teacher_confirmation_status','teacher_confirmation_detail'].includes(action) ? 45000 : 12000;
         // Abort the transport and settle the caller even if authentication is still pending.
         var deadline = new Promise(function(_,reject) {
           timer=setTimeout(function(){

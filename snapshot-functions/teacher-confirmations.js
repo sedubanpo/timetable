@@ -4,10 +4,11 @@
 const {createHash,createHmac}=require('node:crypto');
 const core=require('./core');
 const changes=require('./teacher-changes');
+const detail=require('./teacher-confirmation-details');
 const {selectSourceSheet}=require('./alimtalk-source');
 const fail=code=>{throw Object.assign(new Error(code),{code});};
 const teacherRoles=['TEACHER','INSTRUCTOR'];
-const actions=['teacher_changes','teacher_confirmation_read','teacher_confirmation_mark','teacher_confirmation_status'];
+const actions=['teacher_changes','teacher_confirmation_read','teacher_confirmation_mark','teacher_confirmation_status','teacher_confirmation_detail'];
 const revisionPattern=/^[a-f0-9]{64}$/;
 function unavailable(account) {
   return account.disabled===true || account.active===false || account.isActive===false ||
@@ -46,8 +47,13 @@ async function read(db,who,date,revision,secret) {
 async function confirm(db,who,input,url,secret,reader) {
   // Ignore the short-lived source cache on writes. The posted revision and
   // version are preconditions, never evidence that the contents are current.
+  let records;
   const now=await changes.handle(db,who,{sheet:input.sheet,version:input.version,includeHistory:true},url,secret,
-    args=>reader({...args,fresh:true}));
+    async args=>{
+      const day=await reader({...args,fresh:true});
+      records=day.records;
+      return day;
+    });
   const {date,revision,checkedAt}=now;
   if(now.stale || !now.changes.length || input.revision!==revision)return {date,stale:true};
   if(!Number.isSafeInteger(checkedAt))fail('UNAVAILABLE');
@@ -56,9 +62,10 @@ async function confirm(db,who,input,url,secret,reader) {
     const prior=verify(await tx.get(ref),secret,date,id);
     if(prior?.revision===revision)return {date,revision,confirmedAt:prior.confirmedAt};
     if(prior && prior.checkedAt>=checkedAt)return {date,stale:true};
-    const confirmedAt=Date.now();
+    const confirmedAt=Math.max(Date.now(),(prior?.confirmedAt||0)+1);
     const previous=prior?[{confirmedAt:prior.confirmedAt,changeCount:prior.changeCount},...prior.previous].slice(0,49):[];
     const row={revision,checkedAt,confirmedAt,changeCount:now.changes.length,previous};
+    detail.save(tx,ref,secret,date,id,row,prior,now,records);
     tx.set(ref,{...row,signature:sign(secret,date,id,row)});
     return {date,revision,confirmedAt};
   });
@@ -116,8 +123,39 @@ function teacherNames(day) {
   }
   return names;
 }
-async function status(db,who,input,url,secret,reader) {
+function authorizeManager(who) {
   if(!who.uid || !who.full || !['ADMIN','STAFF'].includes(who.role))fail('FORBIDDEN');
+}
+async function readDetail(db,who,input,url,secret,reader) {
+  authorizeManager(who);
+  if(input.teacher || input.uid || input.accountId || typeof input.detailKey!=='string' ||
+     !/^[A-Za-z0-9_-]{43}$/.test(input.detailKey))fail('FORBIDDEN');
+  const sheet=input.sheet,date=schoolDay(sheet);
+  // A row handle is scoped to a date and one active instructor. Resolve it
+  // on the server every time, including after an account or role change.
+  const people=await roster(db,new Map());
+  const person=people.find(p=>!p.full&&detail.detailKey(secret,date,accountId(p,date))===input.detailKey);
+  if(!person)fail('FORBIDDEN');
+  const id=accountId(person,date),ref=accounts(db,date).doc(id);
+  const request={db,sheet,date,url,secret,version:input.version,fresh:input.refresh===true};
+  const [snapshot,snap]=await Promise.all([reader(request),ref.get()]);
+  let prior=null,unavailable=false;
+  try {prior=verify(snap,secret,date,id);} catch {unavailable=true;}
+  // A second instance can still hold the day from before the teacher's check.
+  // Never present an older schedule as a change made after that confirmation.
+  let day=snapshot;
+  if(prior&&!request.fresh&&(!day.source||day.source.capturedAt<prior.checkedAt))
+    day=await reader({...request,fresh:true});
+  if(prior&&day.source&&day.source.capturedAt<prior.checkedAt)fail('UNAVAILABLE');
+  if(!day.records.length||!day.source||day.source.date!==date)return {date,missing:true};
+  if(!teacherNames(day).has(person.name)&&!snap.exists)return {date,missing:true};
+  const data=await changes.handle(db,person,{sheet,version:day.source.revision,includeHistory:true},url,secret,async()=>day);
+  if(data.stale)fail('UNAVAILABLE');
+  const result=await detail.read({db,ref,secret,date,id,data,records:day.records,prior,unavailable});
+  return {...result,teacher:person.label};
+}
+async function status(db,who,input,url,secret,reader) {
+  authorizeManager(who);
   const sheet=input.sheet,date=schoolDay(sheet);
   const day=await reader({db,sheet,date,url,secret,version:input.version,fresh:input.refresh===true});
   if(!day.records.length)return {date,noDeliveries:true,rows:[],checkedAt:Date.now()};
@@ -149,6 +187,9 @@ async function status(db,who,input,url,secret,reader) {
         } else row.previous=[{confirmedAt:prior.confirmedAt,changeCount:prior.changeCount},...prior.previous];
       } catch {row.unavailable=true;}
     }
+    if(row.changeCount||row.previous.length||data.history?.length||row.unavailable) {
+      row.detailKey=detail.detailKey(secret,date,id);
+    }
     rows.push(row);
   }
   const unlinked=[],excludedManagers=[];
@@ -169,6 +210,7 @@ async function handle(db,who,input,url,secret,reader=changes.readDay) {
     return result;
   }
   if(input.action==='teacher_confirmation_status')return status(db,who,input,url,secret,reader);
+  if(input.action==='teacher_confirmation_detail')return readDetail(db,who,input,url,secret,reader);
   instructor(who);
   if(input.teacher || input.uid || input.accountId || input.confirmedAt!=null)fail('FORBIDDEN');
   if(typeof input.revision!=='string'||!revisionPattern.test(input.revision))fail('INVALID_ACTION');

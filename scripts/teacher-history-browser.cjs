@@ -80,7 +80,10 @@ function demoAccounts() {
   return db.collection('liveTimetableTeacherConfirmations').doc(date).collection('accounts');
 }
 async function clearDemoConfirmations() {
-  for(const ref of await demoAccounts().listDocuments())await ref.delete();
+  for(const ref of await demoAccounts().listDocuments()) {
+    for(const child of await ref.collection('details').listDocuments())await child.delete();
+    await ref.delete();
+  }
 }
 const defaultFetch=global.fetch;
 global.fetch=async(url,options)=>{
@@ -97,7 +100,7 @@ server.use(express.json());
 server.post('/snapshot',(req,res)=>{
   const {action,teacher:target}=req.body;
   apps.push(action);
-  if(!['teacher_changes','teacher_confirmation_read','teacher_confirmation_mark','teacher_confirmation_status','bootstrap','read','visitor_media'].includes(action)) {
+  if(!['teacher_changes','teacher_confirmation_read','teacher_confirmation_mark','teacher_confirmation_status','teacher_confirmation_detail','bootstrap','read','visitor_media'].includes(action)) {
     bad.push(action);return res.status(403).json({ok:false});
   }
   if(action==='teacher_changes'){
@@ -143,7 +146,7 @@ async function device(browser,base,width,height) {
     return route.abort();
   });
   const snap=async(label)=>{if(shots)await page.screenshot({path:path.join(shots,width+'-'+label+'.png')});};
-  await page.clock.setFixedTime(new Date());
+  if(process.env.CONFIRMATIONS_ONLY!=='1')await page.clock.setFixedTime(new Date());
   await page.goto(base+'/index.html');
   await page.evaluate(async({base,authHost,project})=>{
     Object.assign(LIVE_FIREBASE_CONFIG,{apiKey:'fake-api-key',authDomain:project+'.firebaseapp.com',projectId:project});

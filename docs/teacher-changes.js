@@ -526,5 +526,5 @@
       if(seq===generation){pending=false;updated=Date.now();toggle.disabled=false;}
     }
   }
-  window.teacherScheduleChanges={sync,reset,prepare,queueHighlights};
+  window.teacherScheduleChanges={sync,reset,prepare,queueHighlights,difference};
 })();
