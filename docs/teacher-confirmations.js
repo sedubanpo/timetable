@@ -15,13 +15,16 @@
     '<label><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="강사명 검색" aria-label="확인 현황 강사 검색" autocomplete="off"></label></div>',
     '<div class="tcr-list" aria-label="강사별 확인 기록" tabindex="0"><table><thead><tr>',
     '<th scope="col">강사</th><th scope="col">변경</th><th scope="col">상태</th><th scope="col">확인 시각</th></tr></thead><tbody></tbody></table>',
-    '<p class="tcr-empty" hidden></p><details class="tcr-missing" hidden><summary></summary><div></div></details></div></div>',
+    '<p class="tcr-empty" hidden></p>',
+    '<details class="tcr-missing" hidden><summary></summary><div class="tcr-name"></div></details>',
+    '<details class="tcr-missing tcr-excluded" hidden><summary></summary><div class="tcr-name"></div></details></div></div>',
     '<footer><span>강사가 ‘확인 완료’를 눌러야 기록됩니다. 이후 변경이 생기면 다시 미확인으로 표시됩니다.</span><small>한국 시간 기준</small></footer>'
   ].join('');
   const find=selector=>dialog.querySelector(selector);
   const table=find('table'),body=find('tbody'),search=find('input'),filters=find('.tcr-filters');
   const notice=find('.tcr-notice'),empty=find('.tcr-empty'),refresh=find('.tcr-refresh'),panel=find('.tcr-body');
-  const missing=find('.tcr-missing'),list=find('.tcr-list');
+  const missing=find('.tcr-missing'),excluded=find('.tcr-excluded'),list=find('.tcr-list');
+  let missingNames=[],excludedNames=[];
   const launch=document.getElementById('teacherConfirmationBtn'),dashboard=document.getElementById('teacherDashboardConfirmations');
   let scope='',generation=0,loading=false,rows=[],filter='all',timer=0,opener=null,ready=false;
   const states={all:'전체',pending:'미확인',confirmed:'확인 완료',none:'변경 없음',error:'조회 오류'};
@@ -41,6 +44,13 @@
   function stamp(at) {
     const iso=new Date(at+9*3600000).toISOString();
     return [iso.slice(5,10).replace('-','/'),iso.slice(11,19)];
+  }
+  function showNames(section,names,label,query) {
+    const matches=names.filter(name=>key(name).includes(query));
+    section.hidden=filter!=='all'||!matches.length;
+    section.querySelector('summary').textContent=label+' ('+matches.length+'명)';
+    section.querySelector('div').textContent=matches.join(' · ');
+    if(query&&!section.hidden)section.open=true;
   }
   function render() {
     const previous=new Set([...body.querySelectorAll('details[open]')].map(el=>el.dataset.row));
@@ -92,15 +102,18 @@
         }
       }
     }
-    empty.hidden=!!body.children.length;
-    table.hidden=!empty.hidden;
+    showNames(missing,missingNames,'강사 계정 연결을 확인해 주세요',query);
+    showNames(excluded,excludedNames,'관리자 계정 · 확인 대상 제외',query);
+    table.hidden=!body.children.length;
+    empty.hidden=!table.hidden||!missing.hidden||!excluded.hidden;
     empty.textContent=query?'일치하는 강사가 없습니다.':'이 상태에 해당하는 강사가 없습니다.';
-    missing.hidden=!missing.querySelector('div').textContent||!!query||filter!=='all';
   }
   function populate(data) {
     ready=true;
     notice.textContent='';
-    if(data.noDeliveries||(!data.rows.length&&!data.unlinked?.length)) {
+    missingNames=data.unlinked||[];
+    excludedNames=data.excludedManagers||[];
+    if(data.noDeliveries||(!data.rows.length&&!missingNames.length&&!excludedNames.length)) {
       panel.hidden=true;
       rows=[];
       body.replaceChildren();
@@ -120,10 +133,6 @@
     find('.tcr-counter span').textContent=stamp(data.checkedAt)[1]+' 시간표 기준';
     find('.tcr-track i').style.width=(count?100*done/count:0)+'%';
     find('.tcr-track').hidden=!count;
-    const names=data.unlinked||[];
-    missing.querySelector('summary').textContent='강사 계정 연결을 확인해 주세요 ('+names.length+'명)';
-    missing.querySelector('div').textContent=names.join(' · ');
-    missing.querySelector('div').className='tcr-name';
     if(filter==='error'&&!rows.some(r=>r.state==='error'))filter='all';
     panel.hidden=false;
     render();
@@ -137,8 +146,14 @@
     rows=[];
     filter='all';
     search.value='';
-    missing.open=false;
-    missing.querySelector('div').textContent='';
+    missingNames=[];
+    excludedNames=[];
+    for(const section of [missing,excluded]) {
+      section.open=false;
+      section.hidden=true;
+      section.querySelector('div').textContent='';
+      section.querySelector('summary').textContent='';
+    }
     filters.replaceChildren();
     body.replaceChildren();
     notice.textContent=find('.tcr-date').textContent=find('.tcr-counter strong').textContent=find('.tcr-counter span').textContent='';
@@ -188,7 +203,7 @@
     scope=session();
     opener=launch?.closest('details[open]')?.querySelector('summary')||document.activeElement;
     if(!dialog.isConnected)document.body.append(dialog);
-    find('.tcr-date').textContent=currentSheetName+' 수업 · 시간표 발송 이후';
+    find('.tcr-date').textContent=currentSheetName+' 수업 · 발송 이후';
     search.value=name;
     dialog.showModal();
     list.scrollTop=0;
@@ -197,7 +212,11 @@
   }
   launch?.addEventListener('click',()=>open());
   dashboard?.addEventListener('click',()=>open());
-  search.oninput=()=>{list.scrollTop=0;render();};
+  search.oninput=()=>{
+    list.scrollTop=0;
+    if(!key(search.value))missing.open=excluded.open=false;
+    render();
+  };
   refresh.onclick=()=>load(true);
   find('.tcr-close').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>{

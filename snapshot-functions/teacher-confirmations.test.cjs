@@ -109,6 +109,12 @@ test('summary uses each instructor’s UID, access flags and current projection 
   assert.equal(f.writes(),1);
   f.tick();f.change('');
   assert.equal((await f.status()).rows[0].changeCount,1,'removed classes remain in scope');
+  assert.deepEqual(status.excludedManagers,[],'a separate instructor account is still confirmable');
+  f.users.splice(0,f.users.length-1);
+  const assignedManager=await f.status();
+  assert.deepEqual(assignedManager.excludedManagers,[instructor.name]);
+  assert.deepEqual(assignedManager.unlinked,['김나래']);
+  assert.deepEqual(assignedManager.rows,[]);
   f.users.length=0;
   assert.equal((await f.status()).rows.length,0);
   assert.deepEqual(new Set((await f.status()).unlinked),new Set(['김나래','강하늘']));

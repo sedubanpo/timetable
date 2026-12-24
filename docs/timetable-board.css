@@ -712,6 +712,7 @@ body:not(.staff-toolbar-enabled) #teacherPrivacyControl { display: none; }
 #teacherConfirmationStatus details time { font-size:12px; margin-top:5px; }
 #teacherConfirmationStatus .tcr-missing { padding:10px var(--pad); border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
 #teacherConfirmationStatus .tcr-missing summary { font-size:13px; }
+#teacherConfirmationStatus .tcr-excluded summary { color:var(--muted); }
 #teacherConfirmationStatus .tcr-missing .tcr-name { font-weight:500; }
 #teacherConfirmationStatus footer {
   display:flex; justify-content:space-between; gap:4px 12px; align-items:center;

@@ -72,16 +72,22 @@ async function fields(db,collection,ids,mask) {
   }
   return result;
 }
-async function roster(db) {
+async function roster(db,names) {
   // Use the same account fields, name precedence and permissions as bootstrap.
   const users=await db.collection('users').where('status','==','ACTIVE')
     .select('role','status','name','disabled','active','isActive','employmentStatus').limit(2001).get();
   if(users.size>2000)fail('UNAVAILABLE');
   const people=users.docs.map(doc=>({uid:doc.id,user:doc.data()}))
-    .filter(({user})=>teacherRoles.includes(String(user.role||'').toUpperCase())&&!unavailable(user));
+    .filter(({user})=>{
+      if(unavailable(user))return false;
+      const role=String(user.role||'').toUpperCase();
+      return teacherRoles.includes(role) || (['ADMIN','STAFF'].includes(role) &&
+        (!user.name || names.has(changes.key(user.name))));
+    });
   const [profiles,accesses]=await Promise.all([
     fields(db,'userProfiles',people.filter(p=>!p.user.name).map(p=>p.uid),['displayName']),
-    fields(db,'userAppAccess',people.map(p=>p.uid),['apps.liveTimetable','instructorName'])
+    fields(db,'userAppAccess',people.map(p=>p.uid),['apps.liveTimetable','instructorName',
+      'permissions.canManageSchedules','permissions.canManageAccounts'])
   ]);
   const result=[];
   for(const {uid,user} of people) {
@@ -89,7 +95,8 @@ async function roster(db) {
     if(access.apps?.liveTimetable===false)continue;
     const label=String(user.name||profile.displayName||access.instructorName||'').trim();
     if(!changes.key(label))continue;
-    result.push({...core.identity(user,profile,access),uid,label});
+    const who=core.identity(user,profile,access);
+    if(teacherRoles.includes(who.role)||who.full)result.push({...who,uid,label});
   }
   return result;
 }
@@ -116,13 +123,17 @@ async function status(db,who,input,url,secret,reader) {
   if(!day.records.length)return {date,noDeliveries:true,rows:[],checkedAt:Date.now()};
   if(!day.source || day.source.date!==date)fail('UNAVAILABLE');
   const names=teacherNames(day);
-  const [people,saved]=await Promise.all([roster(db),accounts(db,date).limit(2001).get()]);
+  const [people,saved]=await Promise.all([roster(db,names),accounts(db,date).limit(2001).get()]);
   if(saved.size>2000)fail('UNAVAILABLE');
   const receipts=new Map(saved.docs.map(s=>[s.id,s]));
-  const matched=new Set(), rows=[];
+  const matched=new Set(), managers=new Set(), rows=[];
   // Reuse the signed grid and a single observation read. The revision is
   // recomputed as each instructor, never with the previewing manager's UID.
   for(const person of people) {
+    if(person.full) {
+      managers.add(person.name);
+      continue;
+    }
     const id=accountId(person,date);
     if(!names.has(person.name)&&!receipts.has(id))continue;
     matched.add(person.name);
@@ -140,8 +151,11 @@ async function status(db,who,input,url,secret,reader) {
     }
     rows.push(row);
   }
-  const unlinked=[...names].filter(([key])=>!matched.has(key)).map(([,label])=>label);
-  return {date,checkedAt:day.source.capturedAt,rows,unlinked};
+  const unlinked=[],excludedManagers=[];
+  for(const [name,label] of names) {
+    if(!matched.has(name))(managers.has(name)?excludedManagers:unlinked).push(label);
+  }
+  return {date,checkedAt:day.source.capturedAt,rows,unlinked,excludedManagers};
 }
 async function handle(db,who,input,url,secret,reader=changes.readDay) {
   if(input.action==='teacher_changes') {

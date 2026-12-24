@@ -51,13 +51,13 @@ module.exports=async function run({pw,browser,device,base,account,db,date,sheet,
     assert.deepEqual(result,{overflow:[],onscreen:true});
   }
   try {
-    const extraTeachers=['윤서진','이채원','최수현'];
+    const extraTeachers=['윤서진','이채원','최수현',account[2].name,'임시강사'];
     for(const [i,name] of extraTeachers.entries()){
-      await db.collection('users').doc('demo-extra-'+i).set({name,role:'TEACHER',status:'ACTIVE'});
+      if(i<3)await db.collection('users').doc('demo-extra-'+i).set({name,role:'TEACHER',status:'ACTIVE'});
       const source=message('sent','김도윤').variables;
       await db.collection('timetableAlimtalkDeliveries').doc('demo-extra-'+i).set({
         date,academyId:'banpo',studentId:'extra-'+i,kind:'daily-lessons',createdAt:sent,
-        state:'DELIVERED',variables:{...source,'#{학생명}':['합성가','합성나','합성다'][i],
+        state:'DELIVERED',variables:{...source,'#{학생명}':['합성가','합성나','합성다','합성라','합성마'][i],
           '#{수업목록}':source['#{수업목록}'].replaceAll(teacher+'T',name+'T')}});
     }
     const pc=await create(browser,1440,900,account[0]);
@@ -70,10 +70,28 @@ module.exports=async function run({pw,browser,device,base,account,db,date,sheet,
     const before=await openStatus(m);
     assert.deepEqual(before.rows.filter(r=>r.teacher===teacher),[{teacher,changeCount:2,confirmedAt:null,previous:[]}]);
     assert.equal(before.rows.find(r=>r.teacher===account[1].name).changeCount,0);
+    assert.deepEqual(before.excludedManagers,[account[2].name]);
+    assert.deepEqual(before.unlinked,['임시강사']);
+    assert.equal(before.rows.length,5);
     assert.doesNotMatch(JSON.stringify(before),/김도윤|이서윤|합성가|loginId|userId|studentId|uid|revision|signature|phone|variables/);
     assert.equal((await demoAccounts().get()).size,0);
     await fit(m);
     await manager.snap('admin-before');
+    const search=dialog(m).getByRole('searchbox');
+    await search.fill(account[2].name);
+    assert(await dialog(m).locator('table').isHidden());
+    assert(await dialog(m).locator('.tcr-empty').isHidden());
+    assert(await dialog(m).locator('.tcr-excluded[open]').isVisible());
+    assert(await dialog(m).locator('.tcr-missing:not(.tcr-excluded)').isHidden());
+    await search.fill('임시강사');
+    assert(await dialog(m).locator('.tcr-missing:not(.tcr-excluded)[open]').isVisible());
+    assert(await dialog(m).locator('.tcr-excluded').isHidden());
+    await dialog(m).locator('[data-filter=pending]').click();
+    assert(await dialog(m).locator('.tcr-empty').isVisible());
+    await dialog(m).locator('[data-filter=all]').click();
+    await search.fill('');
+    assert.equal(await dialog(m).locator('.tcr-missing[open]').count(),0);
+    console.log('PASS assigned administrators and unmatched instructors have separate searchable sections, excluded from pending');
     console.log('PASS admin list includes previously unseen instructors, removed classes and unchanged accounts, no writes');
     await toggle(a);
     await pc.snap('teacher-pc-pending');
@@ -156,6 +174,7 @@ module.exports=async function run({pw,browser,device,base,account,db,date,sheet,
     await marked(a);
     assert.equal(await change(a).locator('time').getAttribute('datetime'),new Date(next.confirmedAt).toISOString());
     await phone.snap('teacher-mobile-checked');
+    await pc.snap('teacher-pc-synced');
     await refresh(m);
     const current=row(m,teacher);
     assert.equal(await current.locator('td>time').getAttribute('datetime'),new Date(next.confirmedAt).toISOString());
