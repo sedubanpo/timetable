@@ -81,19 +81,23 @@ function historyFor(records,source,owner,changes,ledger,project,changeTitle) {
       const sent=project(r.variables['#{수업목록}'],owner);
       if(!sent) {partial=true;continue;}
       if(!same(sent,batches.at(-1)?.sent)) batches.push({sent,at,observed:[]});
+      // Retain both ends of the group. The current comparison uses the
+      // latest receipt, even when the lesson itself has not changed.
+      else if(at>batches.at(-1).at)batches.at(-1).latestAt=at;
       for(const event of ledger.observations.get(r)||[]) {
         if(event.capturedAt>=at) batches.at(-1).observed.push({event,r});
       }
     }
     let baseline=null,last=null,hasTransition=false;
     for(const [i,batch] of batches.entries()) {
-      const {sent,at,observed}=batch;
+      const {sent,at,observed,latestAt}=batch;
+      const points=latestAt?{at,latestAt}:{at};
       if(!baseline) {
         baseline=last=sent;
-        if(sent.length) events.push({kind:'sent',at,after:sent});
+        if(sent.length) events.push({kind:'sent',...points,after:sent});
       } else if(!same(sent,baseline)) {
         if(sent.length||baseline.length) {
-          events.push({kind:'resent',at,before:baseline,after:sent,
+          events.push({kind:'resent',...points,before:baseline,after:sent,
             title:sent.length?changeTitle(baseline,sent):'재안내에서 제외'});
           hasTransition=true;
         }

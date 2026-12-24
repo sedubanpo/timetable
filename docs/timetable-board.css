@@ -484,6 +484,9 @@ body:not(.staff-toolbar-enabled) #teacherPrivacyControl { display: none; }
 #teacherChangeHistory .tc-live .tc-step-head strong, #teacherChangeHistory .tc-live .tc-fact { color: var(--tc-blue); }
 #teacherChangeHistory .tc-step-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 9px; margin-bottom: 5px; }
 #teacherChangeHistory .tc-step-head strong { font-size: 13px; }
+#teacherChangeHistory .tc-receipts { display: inline-flex; gap: 3px 12px; flex-wrap: wrap; }
+#teacherChangeHistory .tc-receipts time { white-space: nowrap; }
+#teacherChangeHistory .tc-receipts time:last-child { font-weight: 650; color: #244e80; }
 #teacherChangeHistory time { font-size: 12px; color: var(--tc-muted); }
 #teacherChangeHistory .tc-fact { font-weight: 720; margin: 1px 0 6px; }
 #teacherChangeHistory .tc-line { grid-template-columns: 50px minmax(0,1fr); gap: 6px; font-size: 13px; margin-top: 4px; }

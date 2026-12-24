@@ -70,6 +70,16 @@ try {
         if(checks.mode==='hold')await new Promise(r=>checks.release=r);
         if(checks.mode==='error')throw Error('OFFLINE');
         const before={time:'16:00–18:00',type:'개별',subject:'수학',room:'1관 1강의실',status:'정규'};
+        if(checks.mode==='timeline'){
+          const at=Date.parse('2026-12-23T16:10:00+09:00');
+          const updated={...before,time:'16:30–18:00'};
+          return {date:'2026-12-24',revision:'history',checkedAt:at+3600000,changes:[],history:[
+            {name:'김소연',current:[before],events:[
+              {kind:'sent',at,latestAt:at+120000,after:[before]},
+              {kind:'observed',at:at+60000,before:[before],after:[updated],title:'시간 변경'}
+            ]}
+          ]};
+        }
         return {date:'2026-12-24',revision:checks.revision,stale:checks.mode==='stale',changes:checks.mode==='empty'?[]:[
           {name:'김소연',sentAt:Date.parse('2026-12-23T16:10:00+09:00'),title:'시간 변경',before:[before],after:[{...before,time:'16:30–18:00'}]},
           {name:'안다현',title:'출결 변경',before:[before],after:[{...before,status:'결석예고'}]},
@@ -284,6 +294,13 @@ try {
     await p.evaluate(()=>updateFirstLessonNotice());
     assert(await p.locator('#firstLessonNotice').isHidden());
     if(teacher) {
+      // Two identical deliveries with a recorded change in between must
+      // keep their real place in time rather than hiding the later receipt.
+      await p.evaluate(async()=>{window.checks.mode='timeline';await teacherScheduleChanges.sync(true);});
+      await p.locator('#teacherChanges .tc-history').click();
+      assert.deepEqual(await p.locator('#teacherChangeHistory li time').allTextContents(),
+        ['12/23 17:10 확인','12/23 16:12','12/23 16:11','12/23 16:10']);
+      await p.locator('#teacherChangeHistory .tc-close').click();
       const checks=await p.evaluate(async()=>{
         const root=document.querySelector('#teacherChanges');
         const outcomes=[];

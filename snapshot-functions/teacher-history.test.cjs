@@ -56,6 +56,12 @@ test('duplicate recipients and audiences merge, new delivered schedule supersede
   const reordered=await run(t,[copy,observed(a,[[300,a,b]]),observed({...copy,createdAt:141},[[309,a,b]])],[[18],[19],[20]]);
   assert.equal(reordered.history[0].events.length,2);
   assert.equal(reordered.changes[0].sentAt,150);
+  assert.equal(reordered.history[0].events[0].at,100);
+  assert.equal(reordered.history[0].events[0].latestAt,reordered.changes[0].sentAt);
+  assert.equal(result.history[0].events[0].latestAt,150);
+  assert.equal(result.history[0].events[2].latestAt,undefined);
+  const again=await run(t,[a,copy,b,{...b,createdAt:650}],[[18],[19],[20]]);
+  assert.deepEqual(again.history[0].events.map(e=>[e.kind,e.at,e.latestAt]),[['sent',100,150],['resent',400,650]]);
 });
 test('a missing message block does not assert absence. Attendance comes from the live grid only',async t=>{
   const noLessons=send([]);

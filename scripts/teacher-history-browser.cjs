@@ -66,8 +66,10 @@ async function fixtures() {
   for(const [i,name] of ['김도윤','이서윤','한지우'].entries()){
     const base=message('sent',name), current=message(i?'omitted':'initial',name);
     const record=db.collection('timetableAlimtalkDeliveries').doc('fixture'+i);
-    await record.set({date,academyId:'banpo',studentId:'fixture'+i,kind:'daily-lessons',createdAt:sent,...base,state:'DELIVERED',
-      ...(i!==2?{scheduleObservedAt:detected}:{}),phone:'must-not-be-returned'});
+    const delivered={date,academyId:'banpo',studentId:'fixture'+i,kind:'daily-lessons',createdAt:sent,...base,state:'DELIVERED',phone:'must-not-be-returned'};
+    await record.set({...delivered,...(i!==2?{scheduleObservedAt:detected}: {})});
+    if(i!==2)await db.collection('timetableAlimtalkDeliveries').doc('student'+i).set({
+      ...delivered,kind:'student-daily-lessons',createdAt:sent-60000});
     if(i!==2)await record.collection('scheduleChanges').doc('event').set({capturedAt:detected,previous:base.text,current:current.text});
   }
 }
@@ -194,7 +196,9 @@ async function exercise() {
         assert.equal(await dialog.locator('.tc-section').count(),2);
         assert.equal(await dialog.locator('.tc-observed').count(),2);
         assert.equal(await dialog.locator('.tc-partial').count(),0);
-        assert((await dialog.innerText()).includes(stamp(sent)));
+        assert.equal(await banner.getByText(stamp(sent)+' 발송 기준',{exact:true}).count(),2);
+        assert.equal(await dialog.getByText('최초 '+stamp(sent-60000),{exact:true}).count(),2);
+        assert.equal(await dialog.getByText('최종 '+stamp(sent),{exact:true}).count(),2);
         assert.match(await dialog.innerText(),/안내 목록에서 제외/);
         assert((await dialog.innerText()).includes(stamp(detected)));
         assert.equal(await dialog.locator('button.tc-close').evaluate(e=>e===document.activeElement),true);

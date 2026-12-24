@@ -152,7 +152,7 @@
     const name=add(row,'div','','tc-title');
     add(name,'strong',change.name,'tc-student');
     add(name,'span',change.title,'tc-kind');
-    if(stamp(change.sentAt))add(name,'small',stamp(change.sentAt)+' 발송');
+    if(stamp(change.sentAt))add(name,'small',stamp(change.sentAt)+' 발송 기준');
     comparison(row,change);
     if(!change.review) {
       const more=add(row,'button','이력 보기','tc-more');
@@ -212,9 +212,14 @@
     const item=add(parent,'li','','tc-step');
     const header=add(item,'div','','tc-step-head');
     const observed=event.kind==='observed';
-    const type=observed?'변경 감지':event.kind==='view'?'이 화면에서 확인':event.kind==='resent'?'다시 발송':'안내 발송';
+    const type=observed?'변경 감지':event.kind==='view'?'이 화면에서 확인':
+      event.kind==='repeat'?'같은 내용으로 다시 발송':event.kind==='resent'?'다시 발송':'안내 발송';
     add(header,'strong',type);
-    add(header,'time',stamp(event.at));
+    if(stamp(event.latestAt)&&stamp(event.latestAt)!==stamp(event.at)) {
+      const times=add(header,'span','','tc-receipts');
+      add(times,'time','최초 '+stamp(event.at));
+      add(times,'time','최종 '+stamp(event.latestAt));
+    } else add(header,'time',stamp(event.at));
     if(observed)item.classList.add('tc-observed');
     if(event.kind==='view') {
       line(item,'당시',event.after,'당시 내 수업 없음');
@@ -243,7 +248,13 @@
       add(live,'div',difference(g.change),'tc-fact');
       comparison(live,g.change);
     } else if(g.current)line(live,'현재',g.current,'내 시간표에 수업 없음');
-    for(const event of [...g.events].reverse())eventStep(track,event);
+    // Keep the chronology if an actual change happened between two
+    // deliveries of the same class. Otherwise show the two stamps together.
+    const chronological=g.events.flatMap((e,i)=>{
+      if(!e.latestAt||!(e.latestAt>g.events[i+1]?.at))return [e];
+      return [{...e,latestAt:null},{kind:'repeat',at:e.latestAt,after:e.after}];
+    });
+    for(const event of chronological.sort((a,b)=>b.at-a.at))eventStep(track,event);
     if(!g.events.length)add(section,'p','이 수업에 대한 이전 안내 기록이 없습니다.','tc-note');
   }
   function paintHistory() {
