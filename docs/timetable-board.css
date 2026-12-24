@@ -1,0 +1,332 @@
+/* Keep the timetable dense enough for 16 rooms, with a minimum readable track.
+   In filtered views fewer rooms share the available space. */
+#scheduleTable {
+  min-width: calc(50px + var(--board-columns, 1) * 102px) !important;
+  font-variant-numeric: tabular-nums;
+}
+#scheduleTable thead th {
+  height: 34px;
+  padding: 0 3px;
+  font-size: 12px;
+  background: #1b3055;
+  border-right: 1px solid #ffffff24;
+}
+#scheduleTable thead th:first-child {
+  left: 0;
+  font-size: 11px;
+  color: #e8effc;
+  background: #142645;
+}
+#scheduleTable thead th[data-building="2관"] { background: #145553; }
+#scheduleTable thead th[data-building="3관"] { background: #52436a; }
+:is(#scheduleTable, #roomOverviewTable) thead th:has(.room-guide-button) {
+  padding: 0;
+  height: 34px;
+}
+:is(#scheduleTable, #roomOverviewTable) thead th .room-guide-button {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 3px 2px;
+  box-sizing: border-box;
+}
+:is(#scheduleTable, #roomOverviewTable) th .room-building {
+  padding: 2px 4px;
+  color: #fff;
+  background: #ffffff20;
+  border: 0;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 650;
+}
+:is(#scheduleTable, #roomOverviewTable) th .room-guide-name { font-size: 11.5px; }
+:is(#scheduleTable, #roomOverviewTable) th .room-guide-button svg { width: 12px; height: 12px; opacity: .8; }
+#scheduleTable .time-cell { border-right: 1px solid #cbd6e3; }
+#scheduleTable .time-start { font-size: 13px; color: #1b3055; }
+#scheduleTable .time-end { font-size: 10.5px; color: #60728c; }
+
+#scheduleTable td[data-col-index] { padding: 0; }
+#scheduleTable .cell-inner {
+  box-sizing: border-box;
+  padding: 3px;
+  gap: 2px;
+  min-width: 0;
+  container-type: inline-size;
+}
+#scheduleTable .cell-inner.oneonone-cell { box-shadow: inset 0 0 0 1.5px #b38536; }
+#scheduleTable .student-item:is(.is-teacher,.is-student) {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 3px;
+  padding: 2px 3px;
+  line-height: 1.35;
+  color: #1d2e43;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 11.5px;
+  border-radius: 4px;
+}
+#scheduleTable .student-item.is-teacher {
+  padding: 1px 1px 2px;
+  row-gap: 3px;
+  min-height: 22px;
+}
+#scheduleTable .student-item :is(.type-badge, .subject-badge) {
+  flex: none;
+  justify-content: center;
+  max-width: 100%;
+  min-height: 17px;
+  padding: 2px 3px;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: #23416d;
+  background: #f7faff;
+  box-shadow: inset 0 0 0 1px #29518b25;
+}
+#scheduleTable .is-teacher .type-badge.badge-green { color: #125a43; background: #e4f6ec; box-shadow: inset 0 0 0 1px #257d592e; }
+#scheduleTable .is-teacher .type-badge.badge-purple { color: #623595; background: #f5edff; box-shadow: inset 0 0 0 1px #753dab2b; }
+#scheduleTable .student-item .type-badge.badge-red { color: #a02a2a; background: #fff0ed; box-shadow: inset 0 0 0 1px #a02a2a38; }
+#scheduleTable .student-item .type-badge.badge-orange { color: #814403; background: #fff4da; box-shadow: inset 0 0 0 1px #b968132e; }
+#scheduleTable .shared-subject-icon,
+#scheduleTable .shared-subject-icon img { width: 12px; height: 12px; }
+#scheduleTable .student-item button.teacher-name {
+  flex: 0 0 auto;
+  max-width: 100%;
+  padding: 1px 1px 1px 0;
+  box-sizing: border-box;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+:is(#scheduleTable, #teacherMobileList) .teacher-suffix { font-size: .84em; font-weight: 650; margin-left: 2px; opacity: .78; }
+#scheduleTable button.teacher-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+#scheduleTable .student-info {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 3px;
+  min-width: 0;
+  max-width: 100%;
+}
+#scheduleTable .student-name-button, #scheduleTable .school-text,
+#scheduleTable .student-item .status-note-btn, #scheduleTable .student-item .enrollment-alert-badge {
+  max-width: 100%;
+  margin: 0;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+#scheduleTable .student-name-button { font-weight: 720; }
+#scheduleTable .school-text { font-size: 10px; color: #566a7b; }
+#scheduleTable .student-item .status-note-btn { font-size: 10px; font-weight: 700; line-height: 1.45; }
+#scheduleTable .student-item:is(.absent-gray, .absent-cancel) {
+  opacity: 1 !important;
+  text-decoration: none;
+}
+#scheduleTable .student-item.absent-gray:not(.student-selected,.enrollment-alert,.schedule-anomaly) {
+  color: #596878 !important;
+  background: #f6f8f9ce !important;
+}
+#scheduleTable .student-item.absent-gray .school-text { color: #627184 !important; }
+#scheduleTable .student-item:is(.absent-gray, .absent-cancel) .student-name-button {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+#scheduleTable .student-item.is-new-student:not(.enrollment-alert,.schedule-anomaly) {
+  border: 0;
+  border-radius: 5px;
+  background: #f3f8ff;
+  box-shadow: inset 0 0 0 1px #b5d2f3;
+  padding: 3px 4px;
+}
+#scheduleTable .is-new-student .status-note-btn { color: #1956a0; }
+#mainPage .first-lesson-trigger {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+  color: #155aa5;
+  background: #dfedff;
+  border: 0;
+  border-radius: 50%;
+}
+#mainPage .first-lesson-trigger:hover { background: #195baa; color: white; }
+#mainPage .first-lesson-trigger svg { width: 15px; height: 15px; }
+#firstLessonNotice { background: #f3f8ff; color: #1e497c; border-bottom-color: #d3e3f5; }
+#firstLessonNotice .first-lesson-notice-list button { color: #143e71; border-color: #cadcef; }
+#firstLessonNotice .first-lesson-dismiss { color: #48617d; border-color: transparent; background: none; }
+#firstLessonNotice button:hover { background: #e4efff; }
+@media (min-width: 769px) and (pointer: fine) {
+  #firstLessonNotice { padding: 5px 16px; }
+  #firstLessonNotice button { min-height: 32px; padding: 5px 10px; border-radius: 6px; }
+}
+@media (pointer: coarse) {
+  #mainPage .first-lesson-trigger { width: 34px; height: 34px; min-height: 34px; }
+  #mainPage .first-lesson-trigger svg { width: 18px; height: 18px; }
+}
+@container (max-width: 121px) {
+  #scheduleTable .is-teacher .shared-subject-icon { display: none; }
+  #scheduleTable .student-item :is(.type-badge, .subject-badge) { padding-inline: 2.5px; }
+  #scheduleTable .student-item.is-student { padding-inline: 2px; }
+  #scheduleTable .is-new-student .student-info { flex-basis: 100%; }
+  #scheduleTable .is-student:has(.status-note-btn[data-status="결석예고"],.status-note-btn[data-status="당일취소"]) .student-info { flex-basis: 100%; }
+}
+@container (min-width: 135px) {
+  #scheduleTable .student-item:is(.is-teacher, .is-student) { font-size: 12px; column-gap: 5px; }
+  #scheduleTable .student-item button.teacher-name { font-size: 12.5px; }
+  #scheduleTable .student-item :is(.type-badge, .subject-badge) { padding: 2px 4px; font-size: 10.5px; }
+  #scheduleTable .school-text, #scheduleTable .student-item .status-note-btn { font-size: 11px; }
+}
+
+/* Mask only name fields. Keep the subject, time, school and attendance legible. */
+body:not(.staff-toolbar-enabled) #teacherPrivacyControl { display: none; }
+.privacy-active :is(#scheduleTable .student-name-button, .teacher-simple-name-trigger, .mobile-student-name,
+                    .first-lesson-notice-name, #firstLessonStudent, .tc-student),
+.teacher-privacy-active :is(#scheduleTable .teacher-name, .teacher-simple-teacher-label, #roleBadge, .teacher-option-name, .room-teacher-name) {
+  filter: blur(4.5px) !important;
+  user-select: none;
+}
+.privacy-active #scheduleTable .student-name-button,
+.teacher-privacy-active #scheduleTable .teacher-name { pointer-events: none; }
+:is(.teacher-privacy-active,.privacy-active) #searchInput:not(:placeholder-shown),
+.teacher-privacy-active #teacherPickerSearch:not(:placeholder-shown) { -webkit-text-security: disc; }
+.staff-toolbar .toggle-wrapper:has(#teacherPrivacyToggle) { margin-bottom: 4px; border-bottom: 1px solid #e1e8f1; }
+
+/* A status strip in document flow, never an overlay on top of a class. */
+#teacherChanges {
+  flex: none;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #133d73;
+  background: #eaf3ff;
+  border-bottom: 1px solid #c2d9f8;
+  overflow-wrap: anywhere;
+}
+#teacherChanges[hidden], #teacherChanges [hidden] { display: none !important; }
+#teacherChanges .tc-summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 16px;
+}
+#teacherChanges .tc-summary > svg { flex: none; }
+#teacherChanges strong { font-weight: 750; }
+#teacherChanges .tc-hint { font-size: 12px; color: #405c7d; }
+#teacherChanges button {
+  flex: none;
+  margin-left: auto;
+  padding: 6px 10px;
+  min-height: 32px;
+  border: 1px solid #b4cae6;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#teacherChanges button:focus-visible { outline: 2px solid #195baa; outline-offset: 2px; }
+#teacherChanges button:hover { background: #f5f9ff; border-color: currentColor; }
+#teacherChanges button:disabled { opacity: .65; cursor: wait; }
+#teacherChanges[data-state="read"] { color: #496079; background: #f7f9fc; border-color: #dbe3ec; }
+#teacherChanges[data-state="error"] { color: #7b4908; background: #fff6e1; border-color: #f1ddae; }
+#teacherChanges[data-state="error"] button { border-color: #e2ca9c; }
+#teacherChangeList {
+  max-height: min(36dvh, 360px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 16px;
+  background: #fff;
+  color: #142d49;
+  border-top: 1px solid #dbe5f2;
+  box-sizing: border-box;
+}
+#teacherChangeList p { margin: 0; font-size: 12px; color: #57677c; }
+#teacherChangeList ul { padding: 0; margin: 6px 0 0; list-style: none; }
+#teacherChangeList li {
+  display: grid;
+  grid-template-columns: minmax(125px, .6fr) repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 6px 18px;
+  padding: 10px 0;
+  border-top: 1px solid #e2e9f1;
+}
+#teacherChangeList .tc-title, #teacherChangeList .tc-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+#teacherChangeList .tc-title small { flex-basis: 100%; color: #57677c; font-variant-numeric: tabular-nums; font-size: 11px; }
+#teacherChangeList .tc-title span { color: #185ca5; font-weight: 650; }
+#teacherChangeList .tc-line { flex-wrap: nowrap; font-variant-numeric: tabular-nums; }
+#teacherChangeList .tc-line > span { flex: none; font-size: 11px; font-weight: 650; }
+#teacherChangeList .tc-line:nth-child(2) { color: #5c6c7e; }
+#teacherChangeList .tc-line:last-child { font-weight: 650; }
+#teacherChangeList footer { display: flex; justify-content: end; padding-top: 6px; }
+#teacherChangeList footer button { background: #1a5092; color: white; border: 0; padding-inline: 15px; }
+#teacherChangeList footer button:hover { background: #103d73; }
+@media (max-width: 768px) {
+  #teacherChanges .tc-summary { padding: 4px 10px; gap: 6px; }
+  #teacherChanges .tc-hint { display: none; }
+  #teacherChanges button { min-height: 36px; }
+  #teacherChangeList { padding: 8px 12px; }
+  #teacherChangeList li { display: flex; flex-direction: column; gap: 4px; }
+  #teacherChangeList .tc-title small { flex-basis: auto; }
+  #teacherChangeList .tc-line > span { min-width: 23px; }
+}
+
+/* Notes must float above neighboring tracks, including after containment. */
+#scheduleTable .cell-inner:has(.note-bubble) { position: relative; z-index: 15; }
+#scheduleTable .student-item:has(.note-bubble) { z-index: 101; }
+#scheduleTable .note-bubble {
+  border: 1px solid #c6d5e6;
+  border-radius: 7px;
+  color: #233e5f;
+  background: #fff;
+  line-height: 1.55;
+  font-weight: 550;
+  box-shadow: 0 3px 14px #16355c24;
+  overflow: auto;
+  max-height: 22dvh;
+  text-decoration: none;
+}
+#scheduleTable .note-bubble::before, #scheduleTable .note-bubble::after { content: none; }
+
+/* Use the same type/subject pairing in both mobile views. */
+#teacherMobileList :is(.mobile-type-badge, .teacher-simple-chip) {
+  box-sizing: border-box;
+  border: 0;
+  min-height: 21px;
+  border-radius: 4px;
+  padding: 3px 5px;
+  font: 700 11px/1.35 "SEDU Pretendard", "Apple SD Gothic Neo", sans-serif;
+  background: #eef4fc;
+  color: #214575;
+  box-shadow: inset 0 0 0 1px #29518b25;
+}
+#teacherMobileList .mobile-type-green { background: #e4f6ec; color: #125a43; }
+#teacherMobileList .mobile-type-purple { background: #f5edff; color: #623595; }
+#teacherMobileList .mobile-type-orange { background: #fff4da; color: #814403; }
+#teacherMobileList .teacher-simple-chip.status-cancel { background: #fff0ed; color: #a02a2a; }
+#teacherMobileList .teacher-simple-chip.status-notice { background: #f1f4f7; color: #536171; }
+#teacherMobileList .teacher-simple-chip.status-normal { background: #fff; color: #35516d; }
+#teacherMobileList .teacher-simple-main { gap: 2px; }
+#teacherMobileList .teacher-simple-inline { gap: 4px; }
+#teacherMobileList .teacher-simple-teacher-label { white-space: nowrap; }
+#teacherMobileList .teacher-simple-student .teacher-attendance-report-btn { min-height: 42px; }

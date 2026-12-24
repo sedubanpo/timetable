@@ -33,7 +33,7 @@ function retainCellReferences(entries,positionId,cellLength,assignments,knownFin
   e.lesson.sourceId=id;
  }
 }
-function parseSnapshot(snapshot,now=Date.now(),assignments={}){
+function parseSnapshot(snapshot,now=Date.now(),assignments={},readAttendance=null){
  core.validate(snapshot,now);const entries=[],issues=[],locations=[],uncertainNames=new Set();
  const saved=Object.values(assignments),knownFingerprints=new Set(saved.map(row=>row.fingerprint));
  for(let hour=8;hour<=23;hour++)snapshot.data.grid[hour].forEach((items,col)=>{
@@ -86,6 +86,11 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={}){
    const prior=assignments[hash(id)]?.fingerprint;
    const fingerprint=fingerprints.includes(prior)?prior:fingerprints.find(fp=>knownFingerprints.has(fp))||fingerprints[0];
    const lesson={sourceId:id,date:snapshot.date,start:String(hour).padStart(2,'0')+':00',end:String(hour+1).padStart(2,'0')+':00',subject:header?.subject||'',type:header?.type||'',teacher:header?.teacher||'',...(header?.note?{headerNote:header.note}:{}),building:room?room.building:'',room:room?room.room:'',status,...(timeNote.held||timeNote.ranges.length?{timeNoteText:note}:{}),...(timeNote.advisory?{timeMemoAdvisory:true}:{}),...(timeNote.arrivals?{arrivals:timeNote.arrivals}:{}),todayOnly:timeNote.todayOnly,timeRanges:timeNote.ranges,...(timeNote.held&&isSaturdayChoiceNote(note,snapshot.date)?{saturdayChoiceNote:true}:{}),reviewReasons};
+   // Optional projection for an authenticated teacher view. Never preserve the note itself.
+   if(readAttendance){
+    lesson.attendance=readAttendance(note,snapshot.date);
+    lesson.owners=snapshot.owners[hour][col];
+   }
    // Missing teacher/subject/type remains a student's hold reason in compose.
    cellEntries.push({id,fingerprint,sourceName:name,...(schoolToken&&schoolToken!==school?{originalSchool:schoolToken}:{}),sourceSchool:school||'',...(schoolNeedsReview&&!school?{schoolText:parts[1]}:{}),label:name+' · '+(school||'학교·학년 미기재'),summary:lesson.subject+' '+lesson.start+'–'+lesson.end+' · '+lesson.building+' '+lesson.room+' · '+lesson.teacher+(reviewReasons.length?' · [발송 보류: '+reviewReasons.join(' / ')+']':'' )+(exclusion({status})?' · [제외: '+status+']':''),lesson});
   }

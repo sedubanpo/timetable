@@ -624,8 +624,6 @@
       .student-item.schedule-anomaly .school-text { color: #991b1b !important; }
       .enrollment-alert-badge { display: inline-block; margin-left: 4px; padding: 2px 4px; border-radius: 3px; background: var(--status-alert-badge); color: var(--status-alert-on-badge); font-size: 0.64rem; font-weight: 800; line-height: 1.2; vertical-align: middle; }
       
-      .privacy-active .student-item.is-student { color: transparent !important; text-shadow: none !important; filter: blur(5px); pointer-events: none; }
-      .privacy-active .student-item.is-teacher { filter: none !important; opacity: 1 !important; }
       .teacher-name { font-weight: 800; font-size: 0.9rem; color: #111; display: inline-block; white-space: nowrap; overflow: visible; }
       .type-badge { display: inline-block; padding: 2px 6px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; color: white; margin-left: 4px; vertical-align: middle; white-space: nowrap; }
       .badge-green { background: #2e7d32; } .badge-purple { background: #7b1fa2; } .badge-red { background: #c62828; } .badge-blue { background: #1565c0; } .badge-gray { background: #546e7a; }    
@@ -4537,6 +4535,8 @@ root.TimetableNoticeContactsUI={mount};
     <link rel="stylesheet" href="./classroom-guide.css?v=20261202-3">
     <script defer src="./classroom-guide.js?v=20261202-3"></script>
     <script defer src="./classroom-itinerary.js?v=20261202-3"></script>
+    <link rel="stylesheet" href="./timetable-board.css?v=20261224-1">
+    <script defer src="./teacher-changes.js?v=20261224-1"></script>
 </head>
   <body>
     <div id="loginGate">
@@ -4908,7 +4908,8 @@ root.TimetableNoticeContactsUI={mount};
         <button id="roomOverviewBtn" type="button" class="nav-btn" style="display:none" onclick="openRoomOverview()">전체 강의실</button>
         <button id="teacherLoginBtn" class="nav-btn" onclick="openAuthModal()">강사 로그인</button>
         
-        <label id="privacyControl" class="toggle-wrapper" style="margin-left:5px;" title="학생 이름 블러 처리"><input type="checkbox" id="privacyToggle" class="toggle-input" onchange="togglePrivacy()"><div class="toggle-switch"></div><span>🔒 보안</span></label>
+        <label id="privacyControl" class="toggle-wrapper" style="margin-left:5px;" title="학생 이름 블러 처리"><input type="checkbox" id="privacyToggle" class="toggle-input" onchange="togglePrivacy()"><div class="toggle-switch"></div><span>학생 이름 가리기</span></label>
+        <label id="teacherPrivacyControl" class="toggle-wrapper" style="margin-left:5px;" title="강사 이름 블러 처리"><input type="checkbox" id="teacherPrivacyToggle" class="toggle-input" onchange="togglePrivacy()"><div class="toggle-switch"></div><span>강사 이름 가리기</span></label>
         <label class="toggle-wrapper" style="margin-left:5px;" title="현재 시간선 표시"><input type="checkbox" id="timelineToggle" class="toggle-input" checked onchange="toggleTimeline()"><div class="toggle-switch"></div><span>시간선 ON</span></label>
         <label class="toggle-wrapper" style="margin-left:5px;" title="지난 시간대 수업 흐리게 표시"><input type="checkbox" id="dimmingToggle" class="toggle-input" checked onchange="toggleDimming()"><div class="toggle-switch"></div><span>지난 OFF</span></label>
         <label id="hide9Control" class="toggle-wrapper" style="margin-left:5px;" title="9시 선생님 요약표 숨기기"><input type="checkbox" id="hide9amToggle" class="toggle-input" checked onchange="toggle9am()"><div class="toggle-switch"></div><span>9시 OFF</span></label>
@@ -6162,7 +6163,7 @@ root.TimetableNoticeContactsUI={mount};
         var scrollLeft = previous ? previous.scrollLeft : 0;
         var reports = attendanceWindowMessages(state.reports, now);
         var chips = reports.map(function(report) {
-          var teacher = attendanceReporterLabel(report).replace(/\s*강사$/, "T");
+          var teacher = document.body.classList.contains("teacher-privacy-active") ? "강사" : attendanceReporterLabel(report).replace(/\s*강사$/, "T");
           var detail = privacy ? "학생 정보 보호 중" : [report.studentName || "학생", report.status || "기타", report.note || ""].filter(Boolean).join(" · ");
           var hour = report.hour !== null && report.hour !== undefined && String(report.hour).trim() !== "" && Number.isFinite(Number(report.hour)) ? Number(report.hour) + "시 · " : "";
           return "<button type='button' class='attendance-window-chip' data-report-id='" + escapeHtml(report.__id) +
@@ -7663,7 +7664,7 @@ root.TimetableNoticeContactsUI={mount};
             lessons.forEach(function(lesson) {
               html += '<div class="room-lesson' + (lesson.own ? ' is-own' : '') + '">';
               if (lesson.own) html += '<small>내 수업</small>';
-              html += lesson.teacher ? '<strong>' + escapeHtml(lesson.teacher) + 'T</strong><small>' + escapeHtml(lesson.subject || '수업') + '</small>' : '<strong>사용 중</strong>';
+              html += lesson.teacher ? '<strong class="room-teacher-name">' + escapeHtml(lesson.teacher) + 'T</strong><small>' + escapeHtml(lesson.subject || '수업') + '</small>' : '<strong>사용 중</strong>';
               html += '<div class="room-anonymous" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>';
             });
             html += '</td>';
@@ -8264,6 +8265,7 @@ window.SeduHubAdapter={
         });
       }
       function logoutTeacher() {
+        globalThis.teacherScheduleChanges?.reset();
         if(activeHoursTransfer)closeHoursTransfer(true);
         document.getElementById('classroomGuideDialog')?.close?.();
         closeSnapshotHistory();
@@ -8357,7 +8359,7 @@ window.SeduHubAdapter={
         picker.hidden = !authState.loggedIn || !authState.isMaster || authState.isLookup;
         if (picker.hidden) closeTeacherPicker(false);
         var sel = document.getElementById('teacherViewSelector');
-        document.getElementById('teacherPickerTrigger').textContent = sel.value && sel.value !== "__ALL__" ? "강사: " + sel.value : "전체 강사";
+        document.getElementById('teacherPickerTrigger').textContent = sel.value && sel.value !== "__ALL__" ? (document.body.classList.contains("teacher-privacy-active") ? "강사 선택됨" : "강사: " + sel.value) : "전체 강사";
       }
       function closeTeacherPicker(restoreFocus) {
         document.getElementById('teacherPickerPanel').hidden = true;
@@ -8389,6 +8391,7 @@ window.SeduHubAdapter={
           var button = document.createElement('button');
           button.type = 'button';
           button.textContent = option.textContent;
+          if (option.value && option.value !== '__ALL__') button.classList.add('teacher-option-name');
           button.setAttribute('aria-pressed', String(option.value === sel.value));
           button.onclick = function() {
             if (!authState.isMaster) return;
@@ -8600,8 +8603,8 @@ window.SeduHubAdapter={
         group('저장 및 전송',['#hoursTransferBtn','#snapshotSaveBtn']);
         group('방문 화면 관리',['#visitorBannerAdminBtn']);
         move('.kakao-wrapper',tools);
-        ['privacyToggle','timelineToggle','dimmingToggle','hide9amToggle'].forEach(function(id){move('label:has(#'+id+')',view);});
-        var labels={privacyToggle:'학생 이름 가리기',timelineToggle:'현재 시간선 표시',dimmingToggle:'지난 수업 흐리게',hide9amToggle:'9시 요약표 숨기기'};
+        ['privacyToggle','teacherPrivacyToggle','timelineToggle','dimmingToggle','hide9amToggle'].forEach(function(id){move('label:has(#'+id+')',view);});
+        var labels={privacyToggle:'학생 이름 가리기',teacherPrivacyToggle:'강사 이름 가리기',timelineToggle:'현재 시간선 표시',dimmingToggle:'지난 수업 흐리게',hide9amToggle:'9시 요약표 숨기기'};
         Object.keys(labels).forEach(function(id){var span=document.getElementById(id).parentElement.querySelector('span');if(span){var original=span.textContent;span.textContent=labels[id];staffToolbarMoves.push({node:span,marker:{replaceWith:function(){span.textContent=original;}}});}});
         move('.fullscreen-btn',view);
         ['#attendanceWindow','#attendanceMessageTools','#snapshotNotice'].forEach(function(s){move(s,status);});
@@ -8824,7 +8827,7 @@ window.SeduHubAdapter={
         }
         if (attendanceInboxBtn) attendanceInboxBtn.style.display = '';
         if (isTeacherViewActive()) {
-          if (privacyControl) privacyControl.style.display = 'none';
+          if (privacyControl) privacyControl.style.display = '';
           if (hide9Control) hide9Control.style.display = 'none';
           if (studentImageBtn) studentImageBtn.style.display = 'none';
           document.body.classList.add('teacher-compact');
@@ -8859,7 +8862,18 @@ window.SeduHubAdapter={
         else c.classList.remove('dimming-enabled');
       }
       function toggleDimming(){ syncLookupDimmingState(); }
-      function togglePrivacy() { document.body.classList.toggle('privacy-active'); selectedTimetableStudent = null; syncStudentSelection(); renderAttendanceWindow(true); }
+      function togglePrivacy() {
+        document.body.classList.toggle('privacy-active', document.getElementById('privacyToggle').checked);
+        document.body.classList.toggle('teacher-privacy-active', document.getElementById('teacherPrivacyToggle').checked);
+        closeAllNoteBubbles();
+        if (document.body.classList.contains('teacher-privacy-active')) selectedScheduleTeacher = null;
+        syncScheduleTeacherFocus();
+        selectedTimetableStudent = null;
+        syncStudentSelection();
+        syncTeacherPicker();
+        renderAttendanceWindow(true);
+        updateFirstLessonNotice();
+      }
       
       function toggleTimeline() {
          var line = document.getElementById('liveTimeline');
@@ -8895,7 +8909,19 @@ window.SeduHubAdapter={
       }
       function captureScheduleTableCanvas() {
         var element = document.getElementById('tableContainer');
-        return renderExportCanvas(element, { scrollY: -window.scrollY, scale: 2, backgroundColor: "#ffffff", useCORS: true });
+        return renderExportCanvas(element, {
+          scrollY: -window.scrollY, scale: 2, backgroundColor: "#ffffff", useCORS: true,
+          // Canvas renderers may ignore CSS filters. Mask the clone before drawing.
+          onclone: function(doc) {
+            var body=doc.body;
+            function mask(selector) {
+              doc.querySelectorAll(selector).forEach(function(el){ el.textContent="•••"; });
+            }
+            if (body.classList.contains('privacy-active')) mask('#scheduleTable .student-name-button, #teacherMobileList .teacher-simple-name-trigger, #teacherMobileList .mobile-student-name');
+            if (body.classList.contains('teacher-privacy-active')) mask('#scheduleTable .teacher-name, #teacherMobileList .teacher-simple-teacher-label');
+            if (body.matches('.privacy-active,.teacher-privacy-active')) mask('.teacher-student-note-chip, .note-bubble');
+          }
+        });
       }
       function captureScreen() {
         var btn = document.querySelector('.capture-btn');
@@ -9121,6 +9147,7 @@ window.SeduHubAdapter={
       function prevMonth(){ currentDate.setMonth(currentDate.getMonth()-1); renderCalendar(); }
       function nextMonth(){ currentDate.setMonth(currentDate.getMonth()+1); renderCalendar(); }
       function goHome(){
+        globalThis.teacherScheduleChanges?.reset();
         scheduleLoadSequence++;scheduleInFlight=null;
         if(pollingTimer)clearInterval(pollingTimer);
         if(authState.loggedIn){startAppAfterAuth();return;}
@@ -9250,7 +9277,7 @@ window.SeduHubAdapter={
       function snapshotRequestUnshared(action, sheet, teacher, receipt, extra) {
         var session = getScheduleSessionKey();
         var controller = new AbortController();
-        var timer, timeoutMs = (action === 'save' || action === 'visitor_banner_save') ? 95000 : 12000;
+        var timer, timeoutMs = (action === 'save' || action === 'visitor_banner_save') ? 95000 : action === 'teacher_changes' ? 40000 : 12000;
         // Abort the transport and settle the caller even if authentication is still pending.
         var deadline = new Promise(function(_,reject) {
           timer=setTimeout(function(){
@@ -9446,7 +9473,8 @@ window.SeduHubAdapter={
           lastSuccessfulSchedule.sheet===n && lastSuccessfulSchedule.session===sessionKey;
         var retainDisplay = retainLive || canKeepSnapshot();
         closeSnapshotHistory();
-        currentSheetName=n; 
+        currentSheetName=n;
+        globalThis.teacherScheduleChanges?.prepare();
         if (!snapshotView || snapshotView.sheet!==n || snapshotView.session!==sessionKey || Date.now()-snapshotView.savedAt>=86400000) {snapshotView=null;setSnapshotNotice(null);}
         operationMemoState.dateKey = "";
         operationMemoState.items = [];
@@ -9561,6 +9589,7 @@ window.SeduHubAdapter={
           visitorLookupStudyRefreshing = false;
           currentVersion=String(d.version || "").split("_T_")[0]; 
           renderTable(d, isRefresh || !!preserveDisplay);
+          globalThis.teacherScheduleChanges?.sync();
           loadOperationMemosForCurrentSheet(true, { silent: true, refreshSlms: !!isRefresh });
           loadStudentEnrollmentStatusWarnings().then(function(updated) {
             if (updated && lastData === d) renderTable(d, true);
@@ -9683,7 +9712,12 @@ window.SeduHubAdapter={
           callServer('checkDataVersion',versionArgs).then(function(version) {
             if (!current()) return;
             if (version == null || version === '' || version === 'ERROR') throw new Error('시간표 버전 조회 실패');
-            if (String(version) === currentVersion) { deferredScheduleCheck = null; setScheduleUpdateNotice(''); return; }
+            if (String(version) === currentVersion) {
+              deferredScheduleCheck = null;
+              setScheduleUpdateNotice('');
+              globalThis.teacherScheduleChanges?.sync();
+              return;
+            }
             if (signedIn) return reloadGrid();
             setScheduleUpdateNotice('업데이트 확인됨!');
           });
@@ -10070,7 +10104,7 @@ window.SeduHubAdapter={
         if(!canShowFirstLesson() || !/^(신규생|첫수업)$/.test(normalizeStatusLabel(status||'')))return '';
         clearTimeout(firstLessonUI.noticeTimer);
         firstLessonUI.noticeTimer=setTimeout(updateFirstLessonNotice,100);
-        return '<button type="button" class="first-lesson-trigger" data-first-lesson-name="'+escapeHtml(name)+'" data-first-lesson-school="'+escapeHtml(school||'')+'" data-first-lesson-subject="'+escapeHtml(subject||'')+'" data-first-lesson-teacher="'+escapeHtml(teacher||'')+'" aria-haspopup="dialog" aria-label="'+escapeHtml(name)+' 첫수업 정보 보기" title="첫수업 정보 보기"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3h8l4 4v14H4V3h4Zm7 0v5h5M8 12h8M8 16h5"/></svg></button>';
+        return '<button type="button" class="first-lesson-trigger" data-first-lesson-name="'+escapeHtml(name)+'" data-first-lesson-school="'+escapeHtml(school||'')+'" data-first-lesson-subject="'+escapeHtml(subject||'')+'" data-first-lesson-teacher="'+escapeHtml(teacher||'')+'" aria-haspopup="dialog" aria-label="'+escapeHtml(name)+' 첫수업 정보 보기" title="첫수업 정보 보기"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><g stroke-linecap="round" stroke-linejoin="round"><path d="M12 7.5C9 5.4 6 5.4 2.5 6.4v12c3.5-1 6.5-1 9.5 1.1 3-2.1 6-2.1 9.5-1.1v-8M12 7.5v12M18 2v6m-3-3h6"/></g></svg></button>';
       }
       function ensureFirstLessonUI() {
         if(document.getElementById('firstLessonDialog'))return;
@@ -10093,7 +10127,7 @@ window.SeduHubAdapter={
         document.querySelectorAll('#mainPage [data-first-lesson-name]').forEach(function(b){
           if(b.closest('#firstLessonNotice')||!b.getClientRects().length)return;
           var key=JSON.stringify([b.dataset.firstLessonName,b.dataset.firstLessonSchool]);
-          var label=[b.dataset.firstLessonSubject,b.dataset.firstLessonTeacher].filter(Boolean).join(' · ');
+          var label=[b.dataset.firstLessonSubject,document.body.classList.contains('teacher-privacy-active')?'':b.dataset.firstLessonTeacher].filter(Boolean).join(' · ');
           if(!lessonLabels.has(key))lessonLabels.set(key,new Set());if(label)lessonLabels.get(key).add(label);
           if(!seen.has(key)){seen.add(key);targets.push(b);}
         });
@@ -10188,6 +10222,16 @@ window.SeduHubAdapter={
         bubble.className = 'note-bubble';
         bubble.textContent = decodeURIComponent(btn.getAttribute('data-note') || "비고 없음");
         parent.appendChild(bubble);
+        // Keep notes reachable at the bottom and right edges of a scrolled board.
+        if (parent.closest('#scheduleTable')) {
+          var box=document.getElementById('tableContainer').getBoundingClientRect();
+          var note=bubble.getBoundingClientRect();
+          if (note.right>box.right-12) bubble.style.left=(6+box.right-12-note.right)+'px';
+          if (note.bottom>box.bottom-8 && note.height<parent.getBoundingClientRect().top-box.top-42) {
+            bubble.style.top='auto';
+            bubble.style.bottom='calc(100% + 4px)';
+          }
+        }
       }
       function getTypeBadgeText(text) {
         return detectClassType(text);
@@ -13675,7 +13719,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           indices.forEach(function(index) { if (!keep.includes(index)) hiddenIndices.add(index); });
         });
         var thead = document.createElement('thead'); var trHead = document.createElement('tr'); 
-        var thTime = document.createElement('th'); thTime.textContent = ""; trHead.appendChild(thTime);
+        var thTime = document.createElement('th'); thTime.scope = "col"; thTime.textContent = "시간"; trHead.appendChild(thTime);
         
         const guideDate = attendanceDateKey(currentSheetName);
         data.headers.forEach(function(h, index) { 
@@ -13694,6 +13738,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           }
           trHead.appendChild(th); 
         });
+        table.style.setProperty('--board-columns', Math.max(1,trHead.cells.length-1));
         thead.appendChild(trHead); table.appendChild(thead);
         
         var tbody = document.createElement('tbody');
@@ -13707,7 +13752,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           tr.setAttribute('data-hour', h);
           if (isToday && h === currentH) targetRow = tr;
           if (isToday && h < currentH) tr.classList.add('past-row');
-          var tdTime = document.createElement('td'); tdTime.className = 'time-cell'; var startT = (h>12)? h-12 : h; var endT = (h+1>12)? h+1-12 : h+1; tdTime.innerHTML = "<span class='time-start'>" + startT + ":00</span><span class='time-end'>~" + endT + ":00</span>"; tr.appendChild(tdTime);
+          var tdTime = document.createElement('td'); tdTime.className = 'time-cell'; var startT = String(h).padStart(2, '0'); var endT = String(h+1).padStart(2, '0'); tdTime.innerHTML = "<span class='time-start'>" + startT + ":00</span><span class='time-end'>~" + endT + ":00</span>"; tr.appendChild(tdTime);
           
           for (var i=0; i<data.headers.length; i++) {
             if (hiddenIndices.has(i)) continue;
@@ -13933,10 +13978,11 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                   "</div>" +
                   "<div class='teacher-simple-inline'>" +
                     (entry.lessonType ? getMobileTypeBadgeHtml(entry.lessonType) : "") +
+                    "<span class='teacher-simple-chip subject'>" + escapeHtml(entry.subject || "수업") + "</span>" +
                     (entry.status ? "<span class='teacher-simple-chip " + statusClass + "'>" + escapeHtml(statusLabel) + "</span>" : "") +
-                    firstLessonButton(entry.name,entry.school,entry.status,entry.subject,entry.teacher) + "<span class='teacher-simple-chip subject'>" + escapeHtml(entry.subject || "수업") + "</span>" +
+                    firstLessonButton(entry.name,entry.school,entry.status,entry.subject,entry.teacher) +
                     (target ? classroomGuideButton(target, entry.teacher, entry.block.start) : "<span class='teacher-simple-chip room'>" + escapeHtml(entry.room) + "</span>") +
-                    (entry.teacher ? "<span class='teacher-simple-teacher-label'>" + escapeHtml(entry.teacher) + "T</span>" : "") +
+                    (entry.teacher ? "<span class='teacher-simple-teacher-label'>" + escapeHtml(entry.teacher) + "<span class='teacher-suffix'>T</span></span>" : "") +
                   "</div>" +
                 "</div>" +
                 "<div class='teacher-simple-teacher'>" + buildTeacherAttendanceButtonHtml(attendanceContext) + "</div>" +
@@ -13983,7 +14029,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               else if (statusText === "결석예고" || statusText === "휴강") alertClass = " is-muted-gray";
               if (enrollmentLabel) alertClass += " enrollment-alert";
               var attendanceContext = buildAttendanceContext(parsed.rawText, h, lesson.room, lesson.subject, lesson.lessonType);
-              return "<div class='teacher-student-item" + alertClass + "'><div class='teacher-student-head'><div class='teacher-student-name'>" + escapeHtml(parsed.name || "학생") +
+              return "<div class='teacher-student-item" + alertClass + "'><div class='teacher-student-head'><div class='teacher-student-name'><span class='mobile-student-name'>" + escapeHtml(parsed.name || "학생") + "</span>" +
                      "<span class='teacher-lesson-time'>" + block.label + "</span>" +
                      (parsed.school ? "<span class='teacher-student-school'>" + escapeHtml(parsed.school) + "</span>" : "") + "</div>" +
                      "<div class='teacher-student-inline-meta'>" + hourBadge + statusBadge + firstLessonButton(parsed.name,parsed.school,normalizedStatus,lesson.subject,lesson.teacher) + (enrollmentLabel ? "<span class='enrollment-alert-badge'>" + escapeHtml(enrollmentLabel) + "</span>" : "") + buildTeacherAttendanceButtonHtml(attendanceContext) + "</div></div>" +
@@ -13992,7 +14038,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                      "</div>";
             }).join("");
             return "<div class='teacher-lesson-row'>" +
-              "<div class='teacher-lesson-head'>" + roomChip + typeBadge + subjectBadge + (lesson.teacher ? "<span class='teacher-simple-teacher-label'>" + escapeHtml(lesson.teacher) + "T</span>" : "") + "</div>" +
+              "<div class='teacher-lesson-head'>" + roomChip + typeBadge + subjectBadge + (lesson.teacher ? "<span class='teacher-simple-teacher-label'>" + escapeHtml(lesson.teacher) + "<span class='teacher-suffix'>T</span></span>" : "") + "</div>" +
               "<div class='teacher-student-list'>" + studentHtml + "</div>" +
             "</div>";
           }).join("");
@@ -14726,6 +14772,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         } else {
            table.querySelectorAll('th[data-col-index], td[data-col-index]').forEach(el => el.style.display = "");
         }
+        table.style.setProperty('--board-columns', Math.max(1, input ? matchColIndices.size : table.querySelectorAll('th[data-col-index]').length));
         scheduleTimelinePosition();
       }
       // Each source owns its successful cache and request. Consumers never own shared cancellation.
@@ -14765,6 +14812,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         // Closing the review is one consumer leaving, not a page-wide cancellation.
         if(reason!=='LEAVE'){timetableReadPool.invalidate();studentEnrollmentStatusSequence++;studentEnrollmentStatusState.loading=null;}
         if(reason==='AUTH'||reason==='401'||reason==='403') {
+          globalThis.teacherScheduleChanges?.reset();
           resetStudentEnrollmentStatus(true);
           operationMemoState.slmsEvents=[];operationMemoState.slmsLoadedAt=0;
         }
@@ -16187,10 +16235,16 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           var headers=Array.from(cell.querySelectorAll('.is-teacher'));
           var active=!!selectedScheduleTeacher&&headers.some(function(h){return extractTeacherName(h.dataset.originalText)===selectedScheduleTeacher.name;});
           cell.classList.toggle('teacher-focused',active);
-          headers.forEach(function(h){var b=h.querySelector('.teacher-name');if(b)b.setAttribute('aria-pressed',String(active));});
+          headers.forEach(function(h){
+            var b=h.querySelector('.teacher-name');
+            if(b) {
+              b.setAttribute('aria-pressed',String(active));
+              b.tabIndex=document.body.classList.contains('teacher-privacy-active')?-1:0;
+            }
+          });
         });
       }
-      document.addEventListener('click',function(e){var b=e.target.closest('#scheduleTable .teacher-name');if(!b)return;var name=extractTeacherName(b.closest('.is-teacher').dataset.originalText);selectedScheduleTeacher=selectedScheduleTeacher&&selectedScheduleTeacher.name===name?null:{name:name,sheet:currentSheetName,session:getScheduleSessionKey()};syncScheduleTeacherFocus();});
+      document.addEventListener('click',function(e){var b=e.target.closest('#scheduleTable .teacher-name');if(!b||document.body.classList.contains('teacher-privacy-active'))return;var name=extractTeacherName(b.closest('.is-teacher').dataset.originalText);selectedScheduleTeacher=selectedScheduleTeacher&&selectedScheduleTeacher.name===name?null:{name:name,sheet:currentSheetName,session:getScheduleSessionKey()};syncScheduleTeacherFocus();});
       document.addEventListener('keydown',function(e){if(e.key==='Escape'){selectedScheduleTeacher=null;syncScheduleTeacherFocus();}});
       function searchedScheduleTeacher(){
         if(isLookupViewActive())return '';
@@ -16237,7 +16291,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               var names=lines(p.name,162,'700 19px sans-serif'),schools=lines(p.school,292,'500 15px sans-serif'),n=Math.max(1,names.length,schools.length);
               names.forEach(function(t,i){text(t,56,y+20+i*25,'700 19px sans-serif','#1c304c');});schools.forEach(function(t,i){text(t,234,y+20+i*25,'500 15px sans-serif','#61738a');});
               box(548,y,116,28,fill,7);text(status,560,y+19,'700 13px sans-serif',ink);y+=n*25+9;
-              if(p.note){
+              if(p.note && !document.body.classList.contains('teacher-privacy-active')){
                 var note=lines(p.note.replace(/\s*,\s*/g,' · '),564,'500 14px sans-serif'),noteH=note.length*23+16;
                 box(56,y,608,noteH,'#f6f8fb',6);text('비고',68,y+23,'700 12px sans-serif','#718096');
                 note.forEach(function(t,i){text(t,104,y+23+i*23,'500 14px sans-serif','#52647b');});y+=noteH+10;
@@ -16247,7 +16301,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             y+=14;background.h=y-start;y+=18;
           });
           canvas.width=width*2;canvas.height=(y+38)*2;ctx.scale(2,2);ctx.fillStyle='#edf2f8';ctx.fillRect(0,0,width,y+38);
-          ctx.fillStyle='#142f54';ctx.fillRect(0,0,width,128);ctx.fillStyle='#b8d3f7';ctx.font='700 12px sans-serif';ctx.fillText('SEDU  /  DAILY TIMETABLE',28,27);ctx.fillStyle='#ffffff';ctx.font='700 28px sans-serif';ctx.fillText(name+' 선생님',28,68);ctx.font='500 16px sans-serif';ctx.fillStyle='#dce9fa';ctx.fillText(dateText+'  ·  '+rows.length+'개 시간대',28,101);
+          ctx.fillStyle='#142f54';ctx.fillRect(0,0,width,128);ctx.fillStyle='#b8d3f7';ctx.font='700 12px sans-serif';ctx.fillText('SEDU  /  DAILY TIMETABLE',28,27);ctx.fillStyle='#ffffff';ctx.font='700 28px sans-serif';ctx.fillText(document.body.classList.contains('teacher-privacy-active')?'강사 시간표':name+' 선생님',28,68);ctx.font='500 16px sans-serif';ctx.fillStyle='#dce9fa';ctx.fillText(dateText+'  ·  '+rows.length+'개 시간대',28,101);
           draw.forEach(function(d){ctx.fillStyle=d.color;if(d.type==='box'){ctx.beginPath();ctx.roundRect(d.x,d.y,d.w,d.h,d.r);ctx.fill();}else{ctx.font=d.font;ctx.fillText(d.text,d.x,d.y);}});
           ctx.font='500 12px sans-serif';ctx.fillStyle='#74859a';ctx.fillText('에스에듀 반포관 · 시간표 기준',28,y+12);
           return new Promise(function(resolve,reject){canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error('이미지 생성 실패'));},'image/png');});
@@ -16277,7 +16331,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         if (nameButton) {
           if (document.body.classList.contains('privacy-active') || nameButton.closest('.privacy-active')) return;
           var row = nameButton.closest('.student-item');
-          selectedTimetableStudent = { sheet:currentSheetName, session:getScheduleSessionKey(), key:row.dataset.studentIdentity };
+          selectedTimetableStudent = selectedTimetableStudent?.key === row.dataset.studentIdentity ? null :
+            { sheet:currentSheetName, session:getScheduleSessionKey(), key:row.dataset.studentIdentity };
           syncStudentSelection();
         } else if (!event.target.closest('button, input, select, textarea, a, [role="dialog"], .student-item')) {
           selectedTimetableStudent = null;
@@ -16325,7 +16380,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           if (typeInfo) { typeBadgeHtml = typeInfo.html; displayText = displayText.replace(typeInfo.keyword, "").trim(); }
           var subject = getSubjectName(displayText); var content = displayText.replace(subject, "").trim(); 
           var subjBadge = getSubjectBadgeHtml(subject);
-          itemDiv.innerHTML = typeBadgeHtml + subjBadge + " <button type='button' class='teacher-name' aria-pressed='false' title='같은 강사의 수업 강조'>" + escapeHtml(content) + "</button>" + allBadges;
+          itemDiv.innerHTML = typeBadgeHtml + subjBadge + " <button type='button' class='teacher-name' aria-pressed='false' title='같은 강사의 수업 강조'>" + escapeHtml(content).replace(/T$/, "<span class='teacher-suffix'>T</span>") + "</button>" + allBadges;
         } else { 
           itemDiv.classList.add("is-student");
           var studentName = parsed.name || rawText.split(/\s+/)[0] || "";

@@ -1,5 +1,13 @@
 # Live Timetable Design Tokens
 
+## 강의실과 수업 표시 · 2026-12-24
+
+시간 열은 50px로 고정하고 24시간제로 표시한다. 강의실 열은 최소 102px이며 검색으로 줄어든 열 수에 맞춰 너비를 다시 계산한다. 관, 강의실, 위치 아이콘은 높이 34px의 한 줄짜리 버튼으로 묶는다. 좁은 칸에서는 과목명과 수업 방식의 글자 크기와 테두리를 맞추고 과목 아이콘을 생략한다. 강사명과 T 사이에는 2px을 둔다. 긴 학생 정보는 항목 단위로 줄을 바꾸며 등록 경고와 출결 메모를 계속 열 수 있다.
+
+신규생의 원형 책 버튼은 첫수업 정보를 열고 출결 글자는 비고를 연다. 보기 설정에서 학생과 강사 이름을 따로 가린다. 시간표 캡처에서는 선택한 이름을 기호로 대체한다. 이 설정은 원본, 발송용 자료와 조회 권한에 영향을 주지 않는다.
+
+강사별 내 수업 변경 안내는 시간표 위에서 펼친다. 수신한 내용과 현재 값을 데스크톱에서는 좌우로, 모바일에서는 위아래로 배치한다. 접기와 확인 완료는 별개이며 확인 상태는 같은 브라우저에서 계정과 수업일, 변경 내역별로 구분한다.
+
 ## Entry resilience — 2026-09-28
 
 Preserve the existing visual language. A visible, authorized timetable remains usable during refresh; loading overlays are for first entry or a different date only. Backup-to-live replacement preserves the viewport rather than jumping to the current hour. HOME returns authenticated users to the calendar; logout remains on that calendar. Active dates support Enter/Space. Export dependencies load only on export, not before DOM readiness or SSO. SDK failures have a bounded wait and a working retry. PC and 390px synthetic teacher flows verified login, calendar, backup, failed origin, nonblocking refresh and live recovery; no production teacher password was used.

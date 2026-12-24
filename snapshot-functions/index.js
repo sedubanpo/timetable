@@ -81,6 +81,8 @@ async function authenticate(req) {
   const docs=await Promise.all(['users','userProfiles','userAppAccess'].map(c=>db.collection(c).doc(user.uid).get()));
   const account=docs[0].data()||{}, profile=docs[1].data()||{}, access=docs[2].data()||{};
   const who=core.identity(account,profile,access);
+  if(req.body?.action==='teacher_changes' && (account.disabled===true || account.active===false ||
+      account.isActive===false || ['INACTIVE','RETIRED','RESIGNED','TERMINATED','LEAVE','ON_LEAVE','퇴사','퇴직','휴직'].includes(account.employmentStatus)))coreFail('FORBIDDEN');
   const name=String(account.name||profile.displayName||access.instructorName||'').trim();
   let loginId=String(account.loginId||profile.instructorId||String(user.email||'').split('@')[0]||user.uid).trim();
   if (/^\d[\d -]+$/.test(loginId)) { loginId=loginId.replace(/\D/g,''); if(loginId.length===8)loginId='010'+loginId; else if(loginId.length===10 && loginId.startsWith('10'))loginId='0'+loginId; }
@@ -94,6 +96,9 @@ exports.timetableSnapshotApi=onRequest({region:'asia-northeast3',timeoutSeconds:
   if(req.method!=='POST')return res.status(405).json({ok:false,error:'METHOD_NOT_ALLOWED'});
   try {
     const who=await authenticate(req), {action,sheet,teacher}=req.body||{};
+    if(action==='teacher_changes') {
+      return res.json({ok:true,...await require('./teacher-changes').handle(getFirestore(),who,req.body,source,secret.value())});
+    }
     if(['annex_guide_read','annex_guide_mark'].includes(action))return res.json({ok:true,...await require('./annex-guides').handle(getFirestore(),who,who.uid,req.body)});
     if(action==='visitor_media') return res.json({ok:true,...await require('./visitor-media').read(getFirestore())});
     if(['visitor_banner_save','visitor_banner_hide'].includes(action)){
@@ -128,7 +133,7 @@ exports.timetableSnapshotApi=onRequest({region:'asia-northeast3',timeoutSeconds:
   }catch(error){
     const known=['INVALID_IMAGE','UNAUTHORIZED','FORBIDDEN','INVALID_ACTION','INVALID_SHEET','SNAPSHOT_EXPIRED','INVALID_SNAPSHOT','SNAPSHOT_NOT_FOUND','SAVE_IN_PROGRESS','SOURCE_UNAVAILABLE','SOURCE_RATE_LIMIT','INVALID_RECEIPT','RECEIPT_EXPIRED','SNAPSHOT_TOO_LARGE'];
     const code=known.includes(error.code)?error.code:'UNAVAILABLE';
-    console.warn('timetableSnapshotApi',{code,reason:['schema','date','captured_at','future','expired','data_shape','row_shape','cell_owners','size','json','document_key'].includes(error.reason)?error.reason:undefined,action:['read','rooms','save','history','bootstrap','visitor_media','annex_guide_read','annex_guide_mark','visitor_banner_save','visitor_banner_hide'].includes(req.body?.action)?req.body.action:'unknown'});
+    console.warn('timetableSnapshotApi',{code,reason:['schema','date','captured_at','future','expired','data_shape','row_shape','cell_owners','size','json','document_key'].includes(error.reason)?error.reason:undefined,action:['teacher_changes','read','rooms','save','history','bootstrap','visitor_media','annex_guide_read','annex_guide_mark','visitor_banner_save','visitor_banner_hide'].includes(req.body?.action)?req.body.action:'unknown'});
     res.status(code==='UNAUTHORIZED'?401:code==='FORBIDDEN'?403:code==='SNAPSHOT_NOT_FOUND'?404:code==='SAVE_IN_PROGRESS'?409:code==='SNAPSHOT_EXPIRED'?410:code==='INVALID_SNAPSHOT'||code==='SNAPSHOT_TOO_LARGE'?422:503).json({ok:false,error:code});
   }
 });

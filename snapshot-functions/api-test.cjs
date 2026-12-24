@@ -6,14 +6,14 @@ function fixture(){
   const snapshot={schema:1,date,sheet,capturedAt:now,data:{headers:['1강의실'],grid:{},version:'v1'},owners:{},rooms:{rooms:['1강의실'],rows:[]}};
   for(let h=8;h<=23;h++){snapshot.data.grid[h]=[['개별 수학 가상T','학생A']];snapshot.owners[h]=[['가상']];}
   const ref=id=>({id,set:async(v)=>data.set(id,v),get:async()=>({exists:data.has(id),data:()=>data.get(id)})});
-  const db={collection:c=>({doc:id=>ref(c+'/'+id),where:()=>({select:()=>({get:async()=>({docs:[...data].filter(([k])=>k.startsWith(c+'/')).map(([,d])=>({data:()=>d}))})})})}),runTransaction:async fn=>fn({get:r=>r.get(),set:(r,d)=>data.set(r.id,d),delete:r=>data.delete(r.id)})};
+  const db={collection:c=>({doc:id=>ref(c+'/'+id),where:()=>({select:()=>({limit(){return this;},get:async()=>({docs:[...data].filter(([k])=>k.startsWith(c+'/')).map(([,d])=>({data:()=>d}))})})})}),runTransaction:async fn=>fn({get:r=>r.get(),set:(r,d)=>data.set(r.id,d),delete:r=>data.delete(r.id)})};
   data.set('users/u',{role:'ADMIN',status:'ACTIVE',name:'가상'});
   const logs=[],exports={},context={exports,console:{warn(...a){logs.push(a);},error(...a){logs.push(a);},info(...a){logs.push(a);}},AbortSignal,Date,fetch:async(url,opts)=>{
     sourceCalls++;if(sourceGate)await sourceGate;const envelope=JSON.parse(opts.body);assert.equal(envelope.signature,crypto.createHmac('sha256',secret).update(envelope.body).digest('base64url'));
     return {ok:true,status:200,url:'https://script.google.com/macros/s/example/exec',text:async()=>htmlSource?'<html>Google Drive is temporarily unavailable. PrivateName secret-content</html>':JSON.stringify(failSource?{ok:false}:{ok:true,snapshots:[snapshot],sheets:[sheet,'10/3(토)'],catalogCapturedAt:now})};
   },require:name=>({
     'firebase-admin/app':{initializeApp(){}},'firebase-admin/auth':{getAuth:()=>({verifyIdToken:async(token,revoked)=>{assert.equal(revoked,true);if(token!=='valid')throw Error('auth');return {uid:'u'};}})},
-    'firebase-admin/storage':{getStorage:()=>({bucket:()=>({file:()=>({save:async()=>{}})})})},'./annex-guides':require('./annex-guides'),'./visitor-media':require('./visitor-media'),'firebase-admin/firestore':{getFirestore:()=>db},'firebase-functions/v2/https':{onRequest:(config,handler)=>Object.assign(handler,{config})},
+    'firebase-admin/storage':{getStorage:()=>({bucket:()=>({file:()=>({save:async()=>{}})})})},'./teacher-changes':require('./teacher-changes'),'./annex-guides':require('./annex-guides'),'./visitor-media':require('./visitor-media'),'firebase-admin/firestore':{getFirestore:()=>db},'firebase-functions/v2/https':{onRequest:(config,handler)=>Object.assign(handler,{config})},
     'firebase-functions/v2/scheduler':{onSchedule:(config,handler)=>Object.assign(handler,{config})},'firebase-functions/params':{defineSecret:()=>({value:()=>secret}),defineString:()=>({value:()=>''})},'node:crypto':crypto,'./core':{...core,isSnapshotRestTime:()=>restTime}
   })[name]};
   vm.runInNewContext(fs.readFileSync(__dirname+'/index.js','utf8'),context);
@@ -173,4 +173,21 @@ test('expired read is 410, corruption is 422, valid data and role checks unchang
  f.data.set(key,saved);assert.equal((await f.request({action:'read',sheet:f.sheet})).status,200);
  f.data.set('users/u',{role:'ADMIN',status:'DISABLED'});assert.equal((await f.request({action:'read',sheet:f.sheet})).status,403);
  assert(!JSON.stringify(f.logs).includes('학생A'));
+});
+test('schedule changes require an active instructor, and a quiet day never writes or forces a source read',async()=>{
+  const f=fixture(),teacher={role:'TEACHER',status:'ACTIVE',name:'검증'};
+  const input={action:'teacher_changes',sheet:f.sheet.split('(')[0],version:'v1'};
+  f.data.set('users/u',teacher);
+  assert.equal((await f.request(input,'expired')).status,401);
+  assert.equal((await f.request({...input,teacher:'타인'})).status,403);
+  assert.equal((await f.request(input)).changes.length,0);
+  assert.equal(f.calls(),0);
+  assert.equal(f.data.size,1);
+  for (const extra of [{role:'DESK'},{status:'DISABLED'},{disabled:true},{active:false},{employmentStatus:'휴직'}]) {
+    f.data.set('users/u',{...teacher,...extra});
+    assert.equal((await f.request(input)).status,403);
+  }
+  f.data.set('users/u',teacher);
+  f.data.set('userAppAccess/u',{apps:{liveTimetable:false}});
+  assert.equal((await f.request(input)).status,403);
 });

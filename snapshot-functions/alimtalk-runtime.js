@@ -2,7 +2,7 @@
 const crypto=require('node:crypto'),rules=require('./alimtalk-contract'),core=require('./core');
 const {createAuthorizer,firestoreAccountReader}=require('./alimtalk-auth');
 const {createStudentAdapter,firestoreStudentReader,withStudentDirectory}=require('./alimtalk-students');
-const {createSourceReader}=require('./alimtalk-source');
+const {createSourceReader,selectSourceSheet}=require('./alimtalk-source');
 const {parseSnapshot}=require('./alimtalk-grid');
 const {createReviewService}=require('./alimtalk-review');
 const {firestoreReviewStore}=require('./alimtalk-review-store');
@@ -11,28 +11,6 @@ const {createService}=require('./alimtalk-service');
 const {createHandler}=require('./alimtalk-http');
 const fail=code=>{throw Object.assign(Error(code),{code});};
 const templateProvider=options=>require('./alimtalk-provider').createProvider(options);
-const confirmedNoticeSheets=new Map([
- ['2026-11-19','11/19(목) 수능']
-]);
-function selectSourceSheet(names,date,now){
- const confirmedSheet=confirmedNoticeSheets.get(date);
- const matches=core.sheetNames(names).filter(name=>{
-  if(rules.isBackupSheet(name))return false;
-  try{return core.dateForSheet(name,now)===date;}catch{return false;}
- });
- if(confirmedSheet&&matches.includes(confirmedSheet))return confirmedSheet;
- if(!confirmedSheet&&matches.length===1){
-  const [name]=matches;
-  const suffix=name.replace(/^\d{1,2}\/\d{1,2}/,'').trim();
-  const weekday='일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()];
-  const dayLabel=suffix.match(/^\(([월화수목금토일])(?:요일)?\)/);
-  const label=(dayLabel?suffix.slice(dayLabel[0].length):suffix).trim();
-  if((!dayLabel||dayLabel[1]===weekday)&&
-     (!/(?:가안|초안|사본|직보)/.test(label)||dayLabel&&/^_?\s*직보$/.test(label)))return name;
- }
- fail('SOURCE_SHEET_UNCONFIRMED');
-}
-
 // Keep only sheet names as a hint between requests. Each signed export must
 // independently confirm the choice against the catalog returned with its grid.
 let noticeCatalog={};
