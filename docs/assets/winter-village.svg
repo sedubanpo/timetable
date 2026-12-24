@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1100 64" width="1100" height="64">
+  <defs>
+    <linearGradient id="ice" x2="0.18" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#90ccda"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fffbe1"/><stop offset=".18" stop-color="#ffde8d"/>
+      <stop offset=".28" stop-color="#ffbd59" stop-opacity=".52"/><stop offset="1" stop-color="#ffb15c" stop-opacity="0"/>
+    </radialGradient>
+    <g id="pine">
+      <path fill="currentColor" d="M0 0 8 17 5 16 12 29 7 27 16 42 4 39 4 44H-3V39L-16 42-7 27-12 29-5 16-8 17Z"/>
+      <path fill="url(#ice)" d="M0 0 6 13 1 10-5 13ZM-5 17l5-3 8 8-8-3-9 5Zm-3 12 6-4 13 9-11-4-13 6Z"/>
+    </g>
+    <g id="fir" fill="currentColor"><path d="M0 0 6 15 3 14 10 26 7 25 13 37H-13L-6 24-9 26-3 14-6 15Z"/></g>
+    <g id="forest">
+      <use xlink:href="#fir" transform="translate(7 4) scale(.8)"/>
+      <use xlink:href="#fir" transform="translate(19 9) scale(.62)"/>
+      <use xlink:href="#fir" transform="translate(31 0) scale(1 .95)"/>
+      <use xlink:href="#fir" transform="translate(47 5) scale(.96)"/>
+      <use xlink:href="#fir" transform="translate(62 13) scale(.55)"/>
+      <use xlink:href="#fir" transform="translate(72 8) scale(.74)"/>
+    </g>
+    <g id="cottage">
+      <path fill="#6c3138" d="M-14 2h5v13h-5z"/><path d="M-15 2h7" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+      <path fill="currentColor" d="M-24 15-12 3H5L17 15V30H-24Z"/>
+      <path fill="#112438" opacity=".38" d="M-24 15H-6V30H-24Z"/>
+      <path fill="#e0f6ff" d="M-28 16-16 1Q-15-1-12 0H5L-6 16Z"/>
+      <path stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M-8 15 5 1 19 15"/>
+      <path stroke="#692e36" stroke-width="2" fill="none" d="M-7 17 5 4 18 17"/>
+      <path fill="#ffcd73" d="M-21 19h4v6h-4zm8 0h4v6h-4zm11-1h4v7h-4zm12 0h4v7h-4z"/>
+      <path fill="#203347" d="M4 21h5v9H4z"/>
+      <circle cx="5" cy="13" r="2.3" fill="#fff2aa"/>
+      <circle cx="5" cy="13" r="11" fill="url(#light)"/>
+      <ellipse cx="4" cy="22" rx="15" ry="11" fill="url(#light)" opacity=".35"/>
+    </g>
+    <g id="strand">
+      <path d="M-5-6Q54 31 116-5" stroke="#0b2636" stroke-width="1.5" fill="none"/>
+      <g fill="url(#light)">
+        <circle cx="8" cy="4" r="10"/><circle cx="27" cy="11" r="11"/><circle cx="48" cy="14" r="10"/>
+        <circle cx="69" cy="14" r="11"/><circle cx="89" cy="9" r="10"/><circle cx="106" cy="3" r="10"/>
+      </g>
+    </g>
+    <path id="spark" fill="#ffdf98" d="M0-5Q.3-.5 4 0 .3.5 0 5-.3.5-4 0-.3-.5 0-5"/>
+  </defs>
+  <!-- Two independent edges of the same valley. The center stays clear for the greeting. -->
+  <path fill="#70bacc" opacity=".34" d="M0 43Q71 20 164 44T337 49Q389 28 463 44T630 52Q740 18 801 39T973 44Q1044 25 1100 38V64H0Z"/>
+  <g color="#1e6473">
+    <use xlink:href="#forest" x="3" y="20"/><use xlink:href="#forest" transform="translate(73 30) scale(1.1 .8)"/>
+    <use xlink:href="#forest" x="152" y="26"/><use xlink:href="#forest" transform="translate(230 36) scale(.8 .6)"/>
+    <use xlink:href="#forest" x="276" y="23"/><use xlink:href="#forest" transform="translate(366 31) scale(.84)"/>
+    <use xlink:href="#forest" x="424" y="30"/><use xlink:href="#forest" x="607" y="28"/>
+    <use xlink:href="#forest" transform="translate(680 35) scale(.75)"/><use xlink:href="#forest" x="765" y="19"/>
+    <use xlink:href="#forest" x="842" y="25"/><use xlink:href="#forest" transform="translate(920 31) scale(.85)"/>
+    <use xlink:href="#forest" x="981" y="22"/><use xlink:href="#forest" x="1057" y="27"/>
+  </g>
+  <path fill="#a4d1de" d="M0 44Q55 48 89 54T178 49Q247 39 289 49T414 53Q484 58 550 64Q632 56 711 48T846 48Q927 62 1024 49L1100 48V64H0Z"/>
+  <g color="#16485b">
+    <use xlink:href="#cottage" transform="translate(49 26) scale(1.13)" color="#bf4340"/>
+    <use xlink:href="#cottage" transform="translate(85 37) scale(.76)" color="#176071"/>
+    <use xlink:href="#cottage" transform="translate(262 31) scale(.83)" color="#a03f37"/>
+    <use xlink:href="#cottage" transform="translate(295 38) scale(.62)"/>
+    <use xlink:href="#cottage" transform="translate(741 35) scale(.73)" color="#b34738"/>
+    <use xlink:href="#cottage" transform="translate(769 28) scale(.84)"/>
+    <use xlink:href="#cottage" transform="translate(976 40) scale(.63)"/>
+    <use xlink:href="#cottage" transform="translate(1003 24) scale(1.12)" color="#b84644"/>
+  </g>
+  <g color="#094552">
+    <use xlink:href="#pine" transform="translate(15 7) scale(1.32)"/><use xlink:href="#pine" transform="translate(32 34) scale(.65)"/>
+    <use xlink:href="#pine" transform="translate(104 26) scale(.76)"/><use xlink:href="#pine" transform="translate(125 18) scale(.94)"/>
+    <use xlink:href="#pine" transform="translate(203 33) scale(.53)"/><use xlink:href="#pine" transform="translate(218 21) scale(.81)"/>
+    <use xlink:href="#pine" transform="translate(317 35) scale(.65)"/><use xlink:href="#pine" transform="translate(351 10) scale(1.23)"/>
+    <use xlink:href="#pine" transform="translate(378 23) scale(.9)"/><use xlink:href="#pine" transform="translate(452 32) scale(.69)"/>
+    <use xlink:href="#pine" transform="translate(657 24) scale(.93)"/><use xlink:href="#pine" transform="translate(683 29) scale(.69)"/>
+    <use xlink:href="#pine" transform="translate(718 26) scale(.74)"/><use xlink:href="#pine" transform="translate(792 20) scale(.91)"/>
+    <use xlink:href="#pine" transform="translate(823 9) scale(1.2)"/><use xlink:href="#pine" transform="translate(845 25) scale(.87)"/>
+    <use xlink:href="#pine" transform="translate(937 19) scale(1.03)"/><use xlink:href="#pine" transform="translate(953 32) scale(.7)"/>
+    <use xlink:href="#pine" transform="translate(1021 36) scale(.56)"/><use xlink:href="#pine" transform="translate(1043 13) scale(1.02)"/>
+    <use xlink:href="#pine" transform="translate(1089 19) scale(1.1)"/>
+  </g>
+  <path fill="url(#ice)" d="M0 56Q42 53 82 59T174 57Q229 48 290 56T410 59Q453 57 550 64H0ZM621 64Q698 59 730 55T834 58Q889 62 941 56T1034 57Q1086 59 1100 52V64Z"/>
+  <use xlink:href="#strand"/><use xlink:href="#strand" x="111" y="-2"/>
+  <use xlink:href="#strand" x="884" y="-3"/><use xlink:href="#strand" x="995"/>
+  <use xlink:href="#spark" x="155" y="27"/><use xlink:href="#spark" x="253" y="9"/>
+  <use xlink:href="#spark" x="432" y="18"/><use xlink:href="#spark" x="663" y="9"/>
+  <use xlink:href="#spark" x="754" y="17"/><use xlink:href="#spark" x="877" y="25"/>
+</svg>

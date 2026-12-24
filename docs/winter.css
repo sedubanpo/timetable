@@ -1,0 +1,186 @@
+/* A separate row above the toolbar. The timetable and the popups never host snow. */
+#winterScene {
+  --winter-height:54px;
+  box-sizing:border-box;
+  position:relative;
+  isolation:isolate;
+  flex:0 0 var(--winter-height);
+  height:var(--winter-height);
+  overflow:hidden;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  color:#fff6d9;
+  background:
+    radial-gradient(ellipse 28% 170% at 50% 35%,#0c3049 5%,transparent 100%),
+    radial-gradient(ellipse 33% 110% at 18% 100%,#3b9298,transparent),
+    radial-gradient(ellipse 33% 110% at 81% 100%,#318c91,transparent),
+    linear-gradient(#092541,#14556c);
+}
+#winterScene :is(.winter-land,.winter-snow) { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+#winterScene .winter-land::before, #winterScene .winter-land::after {
+  content:""; position:absolute; width:min(calc(50% - 142px),calc(8.54 * var(--winter-height))); height:100%;
+  background:url("./assets/winter-village.svg") left bottom / auto 100% no-repeat;
+  mask-image:linear-gradient(90deg,#000 68%,transparent);
+}
+#winterScene .winter-land::after {
+  right:0; background-position:right bottom;
+  mask-image:linear-gradient(-90deg,#000 68%,transparent);
+}
+#winterScene .winter-snow i {
+  --step:126px;
+  position:absolute; inset:calc(0px - var(--step)) -36px 0;
+  background:url("./assets/winter-snow.svg") 0 0 / auto var(--step);
+  animation:winter-fall 7s linear -2s infinite;
+  opacity:.89;
+}
+#winterScene .winter-snow i:nth-child(2) {
+  --step:86px; background-position:120px 0; opacity:.65; animation-duration:9s;
+  animation-delay:-5s; animation-name:winter-float;
+}
+#winterScene .winter-snow i:nth-child(3) {
+  --step:174px; background-position:36px 0; opacity:.74; animation-duration:6.5s; animation-delay:-4s;
+}
+#winterScene.winter-still .winter-snow i { animation-play-state:paused; }
+@keyframes winter-fall {
+  0% {transform:translate(0,0)}
+  27% {transform:translate(10px,calc(.27 * var(--step)))}
+  77% {transform:translate(-8px,calc(.77 * var(--step)))}
+  100% {transform:translate(0,var(--step))}
+}
+@keyframes winter-float {
+  0% {transform:translate(0,0)}
+  50% {transform:translate(-16px,calc(.5 * var(--step)))}
+  100% {transform:translate(0,var(--step))}
+}
+#winterScene .winter-greeting {
+  pointer-events:none; user-select:none; position:relative; display:flex; align-items:center;
+  gap:.15em; height:100%; font-size:var(--winter-height); white-space:nowrap;
+  background:radial-gradient(ellipse closest-side,#0f354d,transparent);
+}
+@font-face {
+  font-family:"Winter Script"; font-weight:700; font-style:italic;
+  src:local("Snell Roundhand Bold"),local("SnellRoundhand-Bold");
+}
+#winterScene .winter-message {
+  font:italic 700 .54em/1.15 "Winter Script","Apple Chancery","URW Chancery L",Georgia,serif;
+  letter-spacing:.005em;
+  text-shadow:0 1px 2px #073045,0 0 9px #0c354d;
+}
+#winterScene .winter-greeting::before, #winterScene .winter-greeting::after {
+  content:""; position:absolute; left:-.49em; top:42%; width:.19em; height:.23em;
+  background:#ffe69e; clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);
+}
+#winterScene .winter-greeting::after { left:auto; right:-.49em; }
+#winterScene .winter-friend {
+  position:relative; height:1em; width:1.13em;
+  background:url("./assets/winter-friend.svg") center bottom / contain no-repeat;
+}
+#winterScene .winter-friend::before, .winter-season .entry-wordmark::before {
+  content:""; position:absolute; pointer-events:none;
+  background:url("./assets/winter-santa.webp") center / contain no-repeat;
+}
+#winterScene .winter-friend::before {
+  width:.81em; height:.70em; top:-.104em; left:.104em; background-size:100% 100%; transform:rotate(-9deg) scaleX(-1);
+}
+#winterScene .winter-tree, .winter-season .intro-title::after {
+  background:url("./assets/winter-tree.webp") center / contain no-repeat;
+}
+#winterScene .winter-tree {
+  width:.96em; height:.96em;
+  filter:drop-shadow(0 0 5px rgb(255 224 143 / .24));
+}
+#winterScene button {
+  position:absolute; right:max(5px,env(safe-area-inset-right)); top:50%; transform:translateY(-50%);
+  display:grid; place-items:center; padding:0; border:0; color:white; cursor:pointer;
+  width:42px; height:100%; background:none; touch-action:manipulation;
+}
+#winterScene button svg {
+  box-sizing:content-box; padding:6px; border-radius:50%;
+  background:rgb(8 38 57 / .78); box-shadow:inset 0 0 0 1px rgb(255 255 255 / .42);
+  transition:background-color .16s,transform .16s;
+}
+#winterScene button:not(.winter-play) path+path, #winterScene button.winter-play path:first-child {display:none;}
+#winterScene button:focus-visible { outline:2px solid white; outline-offset:-3px; }
+#winterScene button:active svg {transform:scale(.95);}
+@media(hover:hover) { #winterScene button:hover svg {background-color:#125e70;} }
+
+/* The two entry panels use the existing brand area; no extra row at login. */
+.winter-season .entry-wordmark { position:relative; }
+.winter-season .entry-wordmark::before {
+  width:2em; height:2em; left:-.28em; top:-1.03em; transform:rotate(-17deg) scaleX(-1); z-index:1;
+}
+.winter-season .intro-title::after {
+  content:""; display:inline-block; vertical-align:-.14em; margin-left:.2em;
+  height:1.1em; width:1.1em; pointer-events:none;
+}
+@media(min-width:1024px) and (min-height:850px) {
+  .visitor-lookup-mode #winterScene { --winter-height:68px; }
+}
+@media(max-height:760px) { #winterScene { --winter-height:46px; } }
+@media(max-width:760px) {
+  #winterScene { --winter-height:44px; }
+  #winterScene .winter-message {font-size:min(.52em,5.6vw);}
+  #winterScene .winter-land::before, #winterScene .winter-land::after { width:calc(50% - 85px); }
+  #winterScene .winter-greeting {gap:.09em; padding-right:18px;}
+  #winterScene .winter-greeting::after {right:0;}
+  #winterScene .winter-greeting::before {left:-.31em;}
+  #winterScene button {right:0;}
+  #winterScene button svg {padding:5px;}
+}
+@media(max-width:370px), (max-height:600px) {
+  #winterScene {--winter-height:40px;}
+  #winterScene .winter-greeting {padding-right:24px;}
+}
+@media(max-height:480px) {
+  #winterScene {--winter-height:34px;}
+  #winterScene .winter-message {font-size:.58em;}
+  #winterScene .winter-greeting::after {display:none;}
+}
+@media(prefers-reduced-motion:reduce) { #winterScene button svg {transition:none;} }
+/* Keep the lookup search and contact link clear of the smaller kiosk viewport. */
+.winter-season body.visitor-lookup-mode {
+  background:radial-gradient(ellipse at 24% 16%,#186276,#103953 65%,#0a2941);
+}
+.winter-season body.visitor-lookup-mode #mainPage .top-bar {background:#0e3b54;}
+.winter-season .visitor-lookup-mode .toolbar-home {color:#fff;}
+.winter-season .visitor-lookup-mode .toolbar-home .header-logo-img {filter:brightness(0) invert(1);}
+@media(min-width:601px) and (max-width:1000px) {
+  .winter-season body.visitor-lookup-mode #mainPage .top-bar {
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-rows:auto auto; gap:4px 16px; padding:8px 14px; min-height:88px;
+  }
+  .winter-season .visitor-lookup-mode .toolbar-first-row > .toolbar-home,
+  .winter-season .visitor-lookup-mode .top-bar > .search-wrapper {
+    position:static; transform:none; grid-column:1; grid-row:1 / span 2;
+  }
+  .winter-season .visitor-lookup-mode .top-bar > .search-wrapper {grid-column:2; width:100%; min-width:0; max-width:560px; justify-self:center;}
+  .winter-season .visitor-lookup-mode .toolbar-first-row > :is(#roomOverviewBtn,#digitalClock) {
+    position:static; transform:none; grid-column:3; grid-row:1; justify-self:end;
+  }
+  .winter-season .visitor-lookup-mode .toolbar-first-row > #digitalClock {grid-row:2;}
+}
+@media(max-width:1000px) {
+  .winter-season body.visitor-lookup-mode #mainPage {min-height:0; flex:1;}
+  .winter-season .visitor-lookup-mode > .kakao-wrapper {
+    position:static; z-index:auto; flex:none; align-self:flex-end; margin:3px 12px 6px;
+  }
+  .winter-season .visitor-lookup-mode > .kakao-wrapper .kakao-tooltip {display:none;}
+  .winter-season .visitor-lookup-mode > .kakao-wrapper .kakao-float {
+    width:auto; height:34px; padding:0 12px; border-radius:18px; gap:5px;
+    color:#271e09; font-size:12px; font-weight:700; text-decoration:none; box-shadow:none;
+  }
+  .winter-season .visitor-lookup-mode > .kakao-wrapper .kakao-icon {width:17px; height:17px;}
+  .winter-season .visitor-lookup-mode > .kakao-wrapper .kakao-contact-label {display:inline;}
+}
+@media(max-width:600px) {
+  .winter-season body.visitor-lookup-mode #mainPage .top-bar {gap:8px; padding:8px 14px;}
+  .winter-season .visitor-lookup-mode .top-bar > .search-wrapper .search-input {height:46px; border-radius:13px;}
+}
+@media(max-height:300px) {
+  /* Preserve the search area while the on-screen keyboard is open. */
+  #winterScene {display:none;}
+}
+@media print {
+  #winterScene, .winter-season .entry-wordmark::before, .winter-season .intro-title::after {display:none!important;}
+}
