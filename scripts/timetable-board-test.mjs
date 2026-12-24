@@ -148,7 +148,7 @@ try {
       }
     }
     if (teacher) {
-      const toggle=p.locator('#teacherChanges .tc-summary button');
+      const toggle=p.locator('#teacherChanges .tc-toggle');
       await toggle.click();
       assert.equal(await p.locator('#teacherChangeList li').count(),3);
       assert((await p.locator('#teacherChangeList').innerText()).includes('16:30–18:00'));

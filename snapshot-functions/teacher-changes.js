@@ -4,6 +4,7 @@ const {createHash} = require('node:crypto');
 const core = require('./core');
 const rules = require('./alimtalk-contract');
 const {parseSnapshot} = require('./alimtalk-grid');
+const {readObservations,historyFor}=require('./teacher-history');
 const {createSourceReader,selectSourceSheet} = require('./alimtalk-source');
 const kinds = ['daily-lessons', 'student-daily-lessons'];
 const digest = data => createHash('sha256').update(JSON.stringify(data)).digest('hex');
@@ -22,8 +23,9 @@ function scope(who, teacher) {
 }
 // Reconstruct only the fields actually present in formatLesson. Fail closed on unknown formats.
 function sentLessons(text, owner) {
+  if (typeof text!=='string' || text.length>12000) return null;
   const lessons = [];
-  for (const block of String(text || '').trim().split(/\n\s*\n/)) {
+  for (const block of text.trim().split(/\n\s*\n/)) {
     const [head,staff,place,arrival,...rest] = block.split(/\r?\n/);
     if (/^(?:[①-⑳]|\d+\.) 자기주도학습\(자습\) /.test(head)) continue;
     const tutor = staff?.match(/^([가-힣A-Za-z]+)T · (.+?)(?: \d+(?:시간|분)(?: \d+분)?)?$/);
@@ -33,7 +35,10 @@ function sentLessons(text, owner) {
     const location = place?.match(/^(본관|[123]관)(?:\([^()]+\))?(?: (\d+강의실|스터디카페))?$/);
     if (!line || !location || rest.length || (arrival && !/^\d\d:\d\d 도착 가능$/.test(arrival))) return null;
     const label = line[1].match(/^(.+?)(?: ((?:정규|보충|보강|결석보강|당취보충|오늘만|첫수업|신규생)(?: · 오늘만)?))?$/);
-    if (!label) return null;
+    // Lesson names may be custom (IB, AP, etc.). Reject prose, identifiers
+    // and unsupported formats instead of copying them into the teacher view.
+    if (!label || !/^[\p{L}][\p{L}\p{N}·&()+./ -]{0,29}$/u.test(label[1]) ||
+        !/^(?:개별정규|개별|정규|[1-9]\d?:1|특강|보강|보충|직보|상담|컨설팅|[\p{L}\d: ()-]{0,12}(?:줌|zoom|비대면|온라인)[\p{L}\d: ()-]{0,12})$/iu.test(tutor[2])) return null;
     lessons.push({subject:label[1], status:label[2]||'', time:line[2], type:tutor[2],
       room:location.slice(1).filter(Boolean).join(' '), arrival:arrival||''});
   }
@@ -102,10 +107,15 @@ function changeTitle(before, after) {
   if (changed.length===1 && changed[0]==='등원 기록') return '등원 기록';
   return changed.length>2?'수업 변경':changed.join(' · ')+' 변경';
 }
+function validReceipt(r,date) {
+  return r.state==='DELIVERED' && r.academyId==='banpo' && r.date===date && kinds.includes(r.kind||'daily-lessons') &&
+    !!r.studentId && r.studentId!=='__alimtalk_admin_test__' && Number.isSafeInteger(Number(r.createdAt)) && Number(r.createdAt)>0 &&
+    (!r.variables?.['#{수업일}'] || r.variables['#{수업일}']===date);
+}
 function compare(records, source, owner) {
   const latest = new Map(), names = new Map(), grid = new Map(), schools = new Map(), disputed = new Set();
   for (const r of records) {
-    if (r.state!=='DELIVERED'||r.academyId!=='banpo'||r.date!==source.date||!kinds.includes(r.kind||'daily-lessons')||!r.studentId||!Number.isFinite(Number(r.createdAt))) continue;
+    if (!validReceipt(r,source.date)) continue;
     const old = latest.get(r.studentId);
     if (!old || Number(r.createdAt)>Number(old.createdAt)) latest.set(r.studentId,r);
   }
@@ -148,9 +158,9 @@ function compare(records, source, owner) {
 }
 async function receipts(db,date) {
   const result=await db.collection('timetableAlimtalkDeliveries').where('date','==',date)
-    .select('studentId','academyId','kind','state','date','createdAt','variables').limit(3001).get();
+    .select('studentId','academyId','kind','state','date','createdAt','variables','scheduleObservedAt').limit(3001).get();
   if (result.size>3000) fail('HISTORY_LIMIT');
-  return result.docs.map(doc=>doc.data()).filter(r=>r.academyId==='banpo'&&r.state==='DELIVERED'&&kinds.includes(r.kind||'daily-lessons'));
+  return result.docs.map(doc=>({...doc.data(),ref:doc.ref})).filter(r=>validReceipt(r,date));
 }
 // Only share a short-lived input read. Project after authentication on every request.
 const pending=new Map();
@@ -172,7 +182,9 @@ async function readDay({db,sheet,date,url,secret,version}) {
     const snapshot=await read({sheet,date});
     if (selectSourceSheet(snapshot.sourceSheets,date,Date.now())!==sheet) fail('INVALID_SHEET');
     entry.version=snapshot.data.version;
-    return {records,source:parseSnapshot(snapshot,Date.now(),{},attendance)};
+    let ledger;
+    return {records,source:parseSnapshot(snapshot,Date.now(),{},attendance),
+      observations:()=>ledger ||= readObservations(records)};
   })();
   if (pending.size<8 || cached) pending.set(cacheKey,entry);
   try { return await entry.promise; }
@@ -182,9 +194,21 @@ async function handle(db,who,input,url,secret,reader=readDay) {
   const owner=scope(who,input.teacher),sheet=input.sheet,date=core.dateForSheet(sheet);
   if (typeof input.version!=='string' || !input.version || input.version.length>160) fail('INVALID_ACTION');
   if (selectSourceSheet([sheet],date,Date.now())!==sheet) fail('INVALID_SHEET');
-  const {records,source}=await reader({db,sheet,date,url,secret,version:input.version});
+  const {records,source,observations}=await reader({db,sheet,date,url,secret,version:input.version});
   if (source && source.revision!==input.version) return {date,stale:true,changes:[]};
   const changes=source?compare(records,source,owner):[];
-  return {date,changes,revision:digest([who.uid,owner,date,changes.map(c=>c.id)])};
+  const response={date,changes,revision:digest([who.uid,owner,date,changes.map(c=>c.id)])};
+  if (input.includeHistory===true && source) {
+    const eligible=records.filter(r=>validReceipt(r,date));
+    response.checkedAt=source.capturedAt;
+    // History must not prevent a teacher from seeing a current cancellation.
+    try {
+      const ledger=await (observations?observations():readObservations(eligible));
+      Object.assign(response,historyFor(eligible,source,owner,changes,ledger,sentLessons,changeTitle));
+      const recent=new Map(response.history.map(g=>[g.name,g.events.at(-1)]));
+      if(changes.length)response.revision=digest([response.revision,changes.map(c=>recent.get(c.name)?.at||0)]);
+    } catch {response.historyPartial=true;response.history=[];}
+  }
+  return response;
 }
 module.exports={handle,compare,sentLessons,receipts,attendance};

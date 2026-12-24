@@ -301,83 +301,274 @@ body:not(.staff-toolbar-enabled) #teacherPrivacyControl { display: none; }
 .teacher-privacy-active #teacherPickerSearch:not(:placeholder-shown) { -webkit-text-security: disc; }
 .staff-toolbar .toggle-wrapper:has(#teacherPrivacyToggle) { margin-bottom: 4px; border-bottom: 1px solid #e1e8f1; }
 
-/* A status strip in document flow, never an overlay on top of a class. */
+/* Keep the current change visible above the board. History is a separate, scrollable view. */
+#teacherChanges, #teacherChangeHistory {
+  --tc-blue: #184d96;
+  --tc-muted: #53667f;
+  --tc-border: #dce5f1;
+  --tc-fg: #152e50;
+  color: var(--tc-fg);
+  line-height: 1.45;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
 #teacherChanges {
   flex: none;
-  font-size: 13px;
-  line-height: 1.45;
-  color: #133d73;
-  background: #eaf3ff;
-  border-bottom: 1px solid #c2d9f8;
-  overflow-wrap: anywhere;
+  color: #163e74;
+  background: #eff6ff;
+  border-bottom: 1px solid #c7dbf4;
 }
-#teacherChanges[hidden], #teacherChanges [hidden] { display: none !important; }
-#teacherChanges .tc-summary {
-  display: flex;
-  gap: 8px;
+#teacherChanges[hidden], :is(#teacherChanges,#teacherChangeHistory) [hidden] { display: none !important; }
+:is(#teacherChanges, #teacherChangeHistory) button {
+  display: inline-flex;
   align-items: center;
-  padding: 5px 16px;
-}
-#teacherChanges .tc-summary > svg { flex: none; }
-#teacherChanges strong { font-weight: 750; }
-#teacherChanges .tc-hint { font-size: 12px; color: #405c7d; }
-#teacherChanges button {
-  flex: none;
-  margin-left: auto;
-  padding: 6px 10px;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tc-blue);
+  padding: 5px 9px;
   min-height: 32px;
-  border: 1px solid #b4cae6;
-  border-radius: 6px;
-  background: #fff;
-  color: inherit;
+  flex: none;
   font: inherit;
-  font-weight: 700;
+  font-weight: 650;
+  white-space: nowrap;
   cursor: pointer;
+  box-sizing: border-box;
+  touch-action: manipulation;
 }
-#teacherChanges button:focus-visible { outline: 2px solid #195baa; outline-offset: 2px; }
-#teacherChanges button:hover { background: #f5f9ff; border-color: currentColor; }
-#teacherChanges button:disabled { opacity: .65; cursor: wait; }
-#teacherChanges[data-state="read"] { color: #496079; background: #f7f9fc; border-color: #dbe3ec; }
-#teacherChanges[data-state="error"] { color: #7b4908; background: #fff6e1; border-color: #f1ddae; }
-#teacherChanges[data-state="error"] button { border-color: #e2ca9c; }
+:is(#teacherChanges, #teacherChangeHistory) button:focus-visible,
+#teacherChangeHistory .tc-scroll:focus-visible { outline: 2px solid #1d60c4; outline-offset: -2px; }
+:is(#teacherChanges, #teacherChangeHistory) button:disabled { opacity: .65;cursor: wait; }
+#teacherChanges .tc-summary { display: flex; gap: 8px; align-items: center; padding: 5px 14px; }
+#teacherChanges .tc-heading { display: flex; gap: 7px; align-items: center; min-width: 0; }
+#teacherChanges .tc-heading svg { flex: none; height: 19px; width: 19px; }
+#teacherChanges .tc-heading strong { font-size: 14px; font-weight: 750; word-break: keep-all; }
+#teacherChanges .tc-hint {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding-inline-start: 8px;
+  align-items: center;
+  gap: 4px 12px;
+  color: #264c7b;
+  font-weight: 600;
+  word-break: keep-all;
+}
+#teacherChanges .tc-hint span + span { padding-left: 12px; border-left: 1px solid #acc6e4; }
+#teacherChanges .tc-toggle { background: white; border-color: #b6cce7; }
+#teacherChanges .tc-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+#teacherChanges[data-state="new"] .tc-toggle, #teacherChangeList footer button {
+  background: #1b4e91;
+  border-color: #1b4e91;
+  color: white;
+}
+#teacherChanges:is([data-state="read"],[data-state="past"]) { color: #475f78; background: #f7f9fc; border-color: var(--tc-border); }
+#teacherChanges:is([data-state="read"],[data-state="past"]) .tc-hint { color: var(--tc-muted); font-weight: 500; }
+#teacherChanges[data-state="error"] { color: #754010; background: #fff6e3; border-color: #edd3a6; }
+#teacherChanges[data-state="error"] .tc-toggle { color: #754010; border-color: #e6c99e; }
+:is(#teacherChanges, #teacherChangeHistory) .tc-warning { --tc-blue: #9b4319; --tc-bg: #ffeddf; }
+:is(#teacherChanges, #teacherChangeHistory) .tc-line {
+  display: grid;
+  grid-template-columns: max-content minmax(0,1fr);
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+:is(#teacherChanges, #teacherChangeHistory) .tc-label { color: var(--tc-muted); font-size: 12px; font-weight: 600; }
+:is(#teacherChanges, #teacherChangeHistory) .tc-lesson { display: grid; gap: 4px; color: #52657d; }
+:is(#teacherChanges, #teacherChangeHistory) .tc-line + .tc-line .tc-lesson { color: var(--tc-fg); font-weight: 650; }
+:is(#teacherChanges, #teacherChangeHistory) .tc-slots { display: flex; flex-wrap: wrap; gap: 2px 7px; align-items: baseline; }
+:is(#teacherChanges, #teacherChangeHistory) .tc-time { font-weight: 650; }
+:is(#teacherChanges, #teacherChangeHistory) .tc-slots > * { word-break: keep-all; }
+:is(#teacherChanges, #teacherChangeHistory) mark {
+  background: var(--tc-bg,#e5efff);
+  color: var(--tc-blue);
+  padding: 1px 4px;
+  font-weight: 750;
+  border-radius: 4px;
+}
+:is(#teacherChanges, #teacherChangeHistory) .tc-review { margin: 0; grid-column: 2/-1; color: #874112; word-break: keep-all; }
+:is(#teacherChanges, #teacherChangeHistory) .tc-kind { color: var(--tc-blue); font-size: 12px; font-weight: 650; }
 #teacherChangeList {
-  max-height: min(36dvh, 360px);
+  max-height: min(40dvh, 375px);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 10px 16px;
-  background: #fff;
-  color: #142d49;
-  border-top: 1px solid #dbe5f2;
+  padding-inline: 16px;
+  background: white;
+  color: var(--tc-fg);
+  border-top: 1px solid var(--tc-border);
   box-sizing: border-box;
 }
-#teacherChangeList p { margin: 0; font-size: 12px; color: #57677c; }
-#teacherChangeList ul { padding: 0; margin: 6px 0 0; list-style: none; }
+#teacherChangeList .tc-inner { max-width: 1320px; margin: 0 auto; }
+#teacherChangeList ul { padding: 0; margin: 0; list-style: none; }
 #teacherChangeList li {
   display: grid;
-  grid-template-columns: minmax(125px, .6fr) repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 6px 18px;
-  padding: 10px 0;
-  border-top: 1px solid #e2e9f1;
+  grid-template-columns: minmax(146px, .55fr) minmax(0,1fr) minmax(0,1fr) 72px;
+  align-items: center;
+  gap: 7px 16px;
+  border-bottom: 1px solid var(--tc-border);
+  padding: 11px 0;
 }
-#teacherChangeList .tc-title, #teacherChangeList .tc-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-#teacherChangeList .tc-title small { flex-basis: 100%; color: #57677c; font-variant-numeric: tabular-nums; font-size: 11px; }
-#teacherChangeList .tc-title span { color: #185ca5; font-weight: 650; }
-#teacherChangeList .tc-line { flex-wrap: nowrap; font-variant-numeric: tabular-nums; }
-#teacherChangeList .tc-line > span { flex: none; font-size: 11px; font-weight: 650; }
-#teacherChangeList .tc-line:nth-child(2) { color: #5c6c7e; }
-#teacherChangeList .tc-line:last-child { font-weight: 650; }
-#teacherChangeList footer { display: flex; justify-content: end; padding-top: 6px; }
-#teacherChangeList footer button { background: #1a5092; color: white; border: 0; padding-inline: 15px; }
-#teacherChangeList footer button:hover { background: #103d73; }
-@media (max-width: 768px) {
-  #teacherChanges .tc-summary { padding: 4px 10px; gap: 6px; }
-  #teacherChanges .tc-hint { display: none; }
-  #teacherChanges button { min-height: 36px; }
-  #teacherChangeList { padding: 8px 12px; }
-  #teacherChangeList li { display: flex; flex-direction: column; gap: 4px; }
+@media (min-width: 941px) {
+  #teacherChangeList .tc-line + .tc-line { position: relative; }
+  #teacherChangeList .tc-line + .tc-line::before {
+    content: ''; position: absolute; width: 7px; height: 7px; top: calc(50% - 4px); left: -22px;
+    border-top: 1.5px solid #8096b1; border-right: 1.5px solid #8096b1; transform: rotate(45deg);
+  }
+  #teacherChangeList .tc-title + .tc-line { padding-right: 18px; }
+}
+#teacherChangeList .tc-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+#teacherChangeList .tc-title strong { font-size: 14px; font-weight: 750; }
+#teacherChangeList .tc-title small { flex-basis: 100%; font-size: 11.5px; color: var(--tc-muted); }
+#teacherChangeList .tc-more { font-size: 12px; }
+#teacherChangeList footer { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding-block: 9px; }
+#teacherChangeList footer p { margin: 0; font-size: 12px; color: var(--tc-muted); word-break: keep-all; }
+#teacherChangeHistory {
+  padding: 0;
+  border: 0;
+  background: #fff;
+  border-radius: 16px;
+  width: min(640px,calc(100vw - 40px));
+  max-width: 100%;
+  max-height: min(88dvh,830px);
+  box-shadow: 0 12px 52px #0c224738;
+  margin: auto;
+  overflow: hidden;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+#teacherChangeHistory[open] { display: flex; flex-direction: column; }
+#teacherChangeHistory::backdrop { background: rgb(10 27 55 / .44); }
+#teacherChangeHistory header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 20px 22px 13px; }
+#teacherChangeHistory h2, #teacherChangeHistory h3 { margin: 0; color: var(--tc-fg); font-weight: 750; }
+#teacherChangeHistory h2 { font-size: 20px; line-height: 1.4; }
+#teacherChangeHistory .tc-date { font-size: 12px; color: var(--tc-muted); margin-bottom: 2px; }
+#teacherChangeHistory .tc-close { width: 38px; height: 38px; color: #435975; background: #f1f5fa; }
+#teacherChangeHistory .tc-close svg { width: 19px; height: 19px; }
+#teacherChangeHistory .tc-filters {
+  display: flex; gap: 4px; flex: none; overflow-x: auto;
+  padding: 0 22px 12px; scrollbar-width: thin; overscroll-behavior: contain;
+}
+#teacherChangeHistory .tc-filters button { border: 1px solid var(--tc-border); color: #48617d; font-size: 13px; padding-inline: 12px; }
+#teacherChangeHistory .tc-filters [aria-pressed=true] { color: #164d9d; background: #eaf3ff; border-color: #a6c7f5; }
+#teacherChangeHistory .tc-scroll { overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--tc-border); padding: 0 22px; }
+/* Scroll shadows disappear at the corresponding boundary, including on
+   touch devices that hide the scroll bar. */
+#teacherChangeList, #teacherChangeHistory .tc-scroll {
+  background:
+    linear-gradient(white 40%,transparent) top / 100% 22px no-repeat local,
+    linear-gradient(transparent,white 60%) bottom / 100% 22px no-repeat local,
+    linear-gradient(#173e7015,transparent) top / 100% 9px no-repeat scroll,
+    linear-gradient(transparent,#173e7015) bottom / 100% 9px no-repeat scroll white;
+}
+#teacherChangeHistory .tc-section { padding: 18px 0 4px; }
+#teacherChangeHistory .tc-section + .tc-section { border-top: 1px solid var(--tc-border); }
+#teacherChangeHistory h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin-bottom: 12px; }
+#teacherChangeHistory .tc-steps { padding: 0; margin: 0; list-style: none; }
+#teacherChangeHistory .tc-step { position: relative; padding: 0 0 18px 22px; }
+#teacherChangeHistory .tc-step:not(:last-child)::before {
+  content: ''; position: absolute; left: 5px; top: 13px; bottom: -6px;
+  border-left: 1px solid #c9d6e6;
+}
+#teacherChangeHistory .tc-step::after {
+  content: ''; position: absolute; top: 5px; left: 1px;
+  border: 2px solid #90a6be; background: #fff; border-radius: 50%; width: 5px; height: 5px;
+  box-sizing: content-box;
+}
+#teacherChangeHistory .tc-live::after { background: var(--tc-blue);border-color: var(--tc-blue);box-shadow: 0 0 0 3px var(--tc-bg,#e0eeff); }
+#teacherChangeHistory .tc-live .tc-step-head strong, #teacherChangeHistory .tc-live .tc-fact { color: var(--tc-blue); }
+#teacherChangeHistory .tc-step-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 9px; margin-bottom: 5px; }
+#teacherChangeHistory .tc-step-head strong { font-size: 13px; }
+#teacherChangeHistory time { font-size: 12px; color: var(--tc-muted); }
+#teacherChangeHistory .tc-fact { font-weight: 720; margin: 1px 0 6px; }
+#teacherChangeHistory .tc-line { grid-template-columns: 50px minmax(0,1fr); gap: 6px; font-size: 13px; margin-top: 4px; }
+#teacherChangeHistory .tc-legend, #teacherChangeHistory .tc-note { font-size: 12px; line-height: 1.5; color: var(--tc-muted); word-break: keep-all; }
+#teacherChangeHistory .tc-note { margin: 7px 0 0; }
+#teacherChangeHistory .tc-legend { margin: 0; padding: 13px 22px; border-top: 1px solid var(--tc-border); background: #f7f9fc; }
+#teacherChangeHistory .tc-partial { padding: 10px; color: #824512; background: #fff5de; border-radius: 7px; font-size: 13px; }
+@media (hover: hover) {
+  :is(#teacherChanges, #teacherChangeHistory) button:hover { background: #e4eefb; border-color: #a8c3e6; }
+  #teacherChanges[data-state="new"] .tc-toggle:hover, #teacherChangeList footer button:hover { background: #123b72; }
+}
+@media (max-width: 940px) {
+  #teacherChanges .tc-summary { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 2px 6px; padding: 5px 10px; }
+  #teacherChanges .tc-heading { gap: 5px; }
+  #teacherChanges .tc-hint { grid-row: 2; grid-column: 1/-1; font-size: 12.5px; padding: 0 0 3px; gap: 3px 9px; }
+  #teacherChanges .tc-hint:empty, #teacherChanges:not([data-state="new"]) .tc-hint { display: none; }
+  #teacherChanges .tc-hint span + span { padding-left: 9px; }
+  #teacherChanges .tc-history { grid-column: 3; }
+  #teacherChanges .tc-heading strong { font-size: 13px; }
+  #teacherChanges button { min-height: 38px; padding-inline: 8px; font-size: 12.5px; }
+  #teacherChangeList { padding-inline: 13px; max-height: min(42dvh,360px); }
+  #teacherChangeList li { grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; padding: 9px 0 12px; }
+  #teacherChangeList .tc-line, #teacherChangeList .tc-review { grid-column: 1/-1; }
+  #teacherChangeList .tc-more { grid-area: 1/2; }
   #teacherChangeList .tc-title small { flex-basis: auto; }
-  #teacherChangeList .tc-line > span { min-width: 23px; }
+  #teacherChangeList footer { gap: 8px; }
+}
+@media (max-width: 660px) {
+  #teacherChangeHistory { width: 100%; max-height: 91dvh; margin: auto 0 0; border-radius: 16px 16px 0 0; }
+  #teacherChangeHistory header { padding: 14px 16px 10px; }
+  #teacherChangeHistory h2 { font-size: 18px; }
+  #teacherChangeHistory .tc-filters { padding: 0 16px 10px; }
+  #teacherChangeHistory .tc-filters button, #teacherChangeHistory .tc-close { min-height: 41px; }
+  #teacherChangeHistory .tc-close { min-width: 41px; }
+  #teacherChangeHistory .tc-scroll { padding: 0 16px; }
+  #teacherChangeHistory .tc-legend { padding: 11px 16px max(12px, env(safe-area-inset-bottom)); }
+  #teacherChangeHistory .tc-line { grid-template-columns: 43px minmax(0,1fr); gap: 4px; }
+}
+@media (max-width: 360px) {
+  #teacherChanges .tc-summary { gap: 3px; padding-inline: 7px; }
+  #teacherChanges .tc-summary button { padding-inline: 6px; }
+  #teacherChanges .tc-summary button svg { display: none; }
+  #teacherChanges .tc-hint { font-size: 12px; }
+  #teacherChangeHistory .tc-line { grid-template-columns: 1fr; gap: 1px; }
+}
+:is(#scheduleTable,#teacherMobileList) [data-tc-mark] { --tc-indicator:#2f64c2; }
+:is(#scheduleTable,#teacherMobileList) [data-tc-mark="attendance"] { --tc-indicator:#ac5321; }
+#scheduleTable [data-tc-mark]:not(.enrollment-alert,.student-selected,.is-new-student),
+#teacherMobileList [data-tc-mark]:not(.enrollment-alert) { box-shadow: inset 3px 0 var(--tc-indicator); }
+#scheduleTable .student-item[data-tc-mark]:not(.enrollment-alert,.student-selected,.is-new-student) { padding-inline-start: 7px; }
+#teacherMobileList .teacher-simple-student[data-tc-mark]:not(.enrollment-alert) {
+  margin-inline-start: -6px;
+  padding-inline-start: 6px;
+}
+#teacherMobileList [data-tc-mark] :is(.teacher-simple-name-row,.teacher-student-name)::after,
+#scheduleTable [data-tc-mark] .student-info::after {
+  content: '변경'; display: inline-block; flex: none; font: 700 11px/1.4 'SEDU Pretendard', sans-serif;
+  color: var(--tc-indicator); border: 1px solid currentColor; border-radius: 4px; padding: 0 3px;
+}
+@container (max-width: 173px) {
+  #scheduleTable [data-tc-mark] .student-info::after { display:none; }
+}
+
+/* Leave the view switch and the timetable reachable in a short hub frame
+   or when a phone rotates with the comparison list still open. */
+@media (max-height: 540px) {
+  #mainPage:has(> #teacherChanges:not([hidden])) { min-height: 0; overflow-y: auto; }
+  #teacherChanges:not([hidden]) ~ #tableContainer { min-height: 98px; }
+  #teacherChanges:has(.tc-toggle[aria-expanded=true]) .tc-hint { display: none; }
+  #teacherChanges:has(.tc-toggle[aria-expanded=true]) .tc-heading { flex: 1; }
+  #teacherChangeList { max-height: clamp(82px,calc(100dvh - 282px),34dvh); }
+  #teacherChangeList li { padding-block: 5px 8px; gap: 1px 7px; }
+  #teacherChangeHistory { max-height: 96dvh; }
+  #teacherChangeHistory header { padding-block: 7px; }
+  #teacherChangeHistory header > div { display:flex; align-items: baseline; flex-wrap: wrap-reverse; gap: 0 10px; }
+  #teacherChangeHistory .tc-date { order: 1; }
+  #teacherChangeHistory h2 { font-size: 17px; }
+  #teacherChangeHistory .tc-filters { padding-bottom: 6px; }
+  #teacherChangeHistory .tc-legend { padding-block: 6px max(6px,env(safe-area-inset-bottom)); }
+  #teacherChangeHistory .tc-section { padding-top: 10px; }
+}
+@media (min-width: 530px) and (max-width: 940px) and (max-height: 540px) {
+  #teacherChanges .tc-summary { display: flex; padding-block: 3px; }
+  #teacherChanges .tc-hint { padding: 0 3px; }
+  #teacherChanges:not([data-state="new"]) .tc-heading { flex: 1; }
 }
 
 /* Notes must float above neighboring tracks, including after containment. */

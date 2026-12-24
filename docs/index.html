@@ -4596,8 +4596,8 @@ root.TimetableNoticeContactsUI={mount};
     <link rel="stylesheet" href="./classroom-guide.css?v=20261202-3">
     <script defer src="./classroom-guide.js?v=20261202-3"></script>
     <script defer src="./classroom-itinerary.js?v=20261202-3"></script>
-    <link rel="stylesheet" href="./timetable-board.css?v=20261224-2">
-    <script defer src="./teacher-changes.js?v=20261224-1"></script>
+    <link rel="stylesheet" href="./timetable-board.css?v=20261224-3">
+    <script defer src="./teacher-changes.js?v=20261224-3"></script>
 </head>
   <body>
     <div id="loginGate">
@@ -14030,6 +14030,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
 
       function renderTeacherMobileView(data) {
         if(typeof scheduleFirstLessonNotice==='function')scheduleFirstLessonNotice();
+        // All three layouts rebuild their rows here or just before this call.
+        globalThis.teacherScheduleChanges?.queueHighlights?.();
         var mobileWrap = document.getElementById('teacherMobileList');
         var table = document.getElementById('scheduleTable');
         var timeline = document.getElementById('liveTimeline');
@@ -14083,7 +14085,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               var enrollmentLabel = getEnrollmentWarningForStudent(entry.name);
               var attendanceContext = buildAttendanceContext(entry.rawText, entry.hour, entry.room, entry.subject || "수업", entry.lessonType);
               const target = classroomGuideTarget(entry.room, date, entry.lessonType);
-              return "<div class='teacher-simple-student" + rowClass + (enrollmentLabel ? " enrollment-alert" : "") + "'>" +
+              return "<div class='teacher-simple-student" + rowClass + (enrollmentLabel ? " enrollment-alert" : "") + "' data-schedule-hour='" + entry.hour + "' data-schedule-subject='" + escapeHtml(entry.subject) + "'>" +
                 "<div class='teacher-simple-main'>" +
                 "<div class='teacher-simple-name-row'>" +
                     "<button type='button' class='teacher-simple-name-trigger' data-note='" + safeNote + "' onclick='toggleNoteBubble(this, event)'>" + escapeHtml(entry.name) + "</button>" +
@@ -14144,7 +14146,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               else if (statusText === "결석예고" || statusText === "휴강") alertClass = " is-muted-gray";
               if (enrollmentLabel) alertClass += " enrollment-alert";
               var attendanceContext = buildAttendanceContext(parsed.rawText, h, lesson.room, lesson.subject, lesson.lessonType);
-              return "<div class='teacher-student-item" + alertClass + "'><div class='teacher-student-head'><div class='teacher-student-name'><span class='mobile-student-name'>" + escapeHtml(parsed.name || "학생") + "</span>" +
+              return "<div class='teacher-student-item" + alertClass + "' data-schedule-hour='" + h + "' data-schedule-subject='" + escapeHtml(lesson.subject) + "'><div class='teacher-student-head'><div class='teacher-student-name'><span class='mobile-student-name'>" + escapeHtml(parsed.name || "학생") + "</span>" +
                      "<span class='teacher-lesson-time'>" + block.label + "</span>" +
                      (parsed.school ? "<span class='teacher-student-school'>" + escapeHtml(parsed.school) + "</span>" : "") + "</div>" +
                      "<div class='teacher-student-inline-meta'>" + hourBadge + statusBadge + firstLessonButton(parsed.name,parsed.school,normalizedStatus,lesson.subject,lesson.teacher) + (enrollmentLabel ? "<span class='enrollment-alert-badge'>" + escapeHtml(enrollmentLabel) + "</span>" : "") + buildTeacherAttendanceButtonHtml(attendanceContext) + "</div></div>" +
