@@ -1,0 +1,213 @@
+// Read-only manager dialog. Its only request is the selected day's summary.
+(() => {
+  'use strict';
+  const dialog=document.createElement('dialog');
+  dialog.id='teacherConfirmationStatus';
+  dialog.setAttribute('aria-labelledby','tcr-title');
+  dialog.innerHTML=[
+    '<header><div><p class="tcr-date"></p><h2 id="tcr-title">변경 확인 현황</h2></div>',
+    '<button type="button" class="tcr-refresh"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a9 9 0 0 1 15-4l3 3m0-6v6h-6M21 15a9 9 0 0 1-15 4l-3-3m0 6v-6h6"/></svg>새로고침</button>',
+    '<button type="button" autofocus class="tcr-close" aria-label="확인 현황 닫기"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>',
+    '<div class="tcr-notice" role="status" aria-live="polite"></div>',
+    '<div class="tcr-body" hidden>',
+    '<div class="tcr-counter"><div><strong></strong><span></span></div><div class="tcr-track"><i></i></div></div>',
+    '<div class="tcr-tools"><div class="tcr-filters" role="group" aria-label="확인 상태"></div>',
+    '<label><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="강사명 검색" aria-label="확인 현황 강사 검색" autocomplete="off"></label></div>',
+    '<div class="tcr-list" aria-label="강사별 확인 기록" tabindex="0"><table><thead><tr>',
+    '<th scope="col">강사</th><th scope="col">변경</th><th scope="col">상태</th><th scope="col">확인 시각</th></tr></thead><tbody></tbody></table>',
+    '<p class="tcr-empty" hidden></p><details class="tcr-missing" hidden><summary></summary><div></div></details></div></div>',
+    '<footer><span>강사가 ‘확인 완료’를 눌러야 기록됩니다. 이후 변경이 생기면 다시 미확인으로 표시됩니다.</span><small>한국 시간 기준</small></footer>'
+  ].join('');
+  const find=selector=>dialog.querySelector(selector);
+  const table=find('table'),body=find('tbody'),search=find('input'),filters=find('.tcr-filters');
+  const notice=find('.tcr-notice'),empty=find('.tcr-empty'),refresh=find('.tcr-refresh'),panel=find('.tcr-body');
+  const missing=find('.tcr-missing'),list=find('.tcr-list');
+  const launch=document.getElementById('teacherConfirmationBtn'),dashboard=document.getElementById('teacherDashboardConfirmations');
+  let scope='',generation=0,loading=false,rows=[],filter='all',timer=0,opener=null,ready=false;
+  const states={all:'전체',pending:'미확인',confirmed:'확인 완료',none:'변경 없음',error:'조회 오류'};
+  const rank={pending:0,error:1,confirmed:2,none:3};
+  const key=value=>value.replace(/\s+/g,'').replace(/선생님$|T$/,'').toLowerCase();
+  function add(parent,tag,text,cls) {
+    const node=document.createElement(tag);
+    if(cls)node.className=cls;
+    node.textContent=text;
+    parent.append(node);
+    return node;
+  }
+  function session() {
+    return authState.loggedIn&&authState.isMaster&&!authState.isLookup&&currentSheetName ?
+      JSON.stringify([getScheduleSessionKey(),timetableLoginSequence,currentSheetName]):'';
+  }
+  function stamp(at) {
+    const iso=new Date(at+9*3600000).toISOString();
+    return [iso.slice(5,10).replace('-','/'),iso.slice(11,19)];
+  }
+  function render() {
+    const previous=new Set([...body.querySelectorAll('details[open]')].map(el=>el.dataset.row));
+    const query=key(search.value);
+    body.replaceChildren();
+    for(const [name,label] of Object.entries(states)) {
+      const count=rows.filter(row=>name==='all'||name===row.state).length;
+      let button=filters.querySelector('[data-filter="'+name+'"]');
+      if(!button) {
+        button=add(filters,'button','');
+        button.type='button';
+        button.dataset.filter=name;
+        button.onclick=()=>{filter=name;list.scrollTop=0;render();};
+      }
+      button.hidden=name==='error'&&!count;
+      button.setAttribute('aria-pressed',String(name===filter));
+      button.textContent=label+' '+count;
+    }
+    for(const row of rows) {
+      if((filter!=='all'&&filter!==row.state)||!key(row.teacher).includes(query))continue;
+      const tr=add(body,'tr','');
+      tr.dataset.state=row.state;
+      const teacher=add(tr,'th','');
+      teacher.scope='row';
+      add(teacher,'span',row.teacher,'tcr-name');
+      if(row.number)add(teacher,'small','계정 '+row.number);
+      add(tr,'td',row.changeCount?row.changeCount+'건':'—');
+      const flag=add(tr,'td','');
+      add(flag,'span',row.state==='pending'&&row.previous.length?'재확인 필요':states[row.state],'tcr-flag');
+      const cell=add(tr,'td','');
+      if(row.confirmedAt) {
+        const [date,time]=stamp(row.confirmedAt);
+        const label=add(cell,'time','');
+        label.dateTime=new Date(row.confirmedAt).toISOString();
+        add(label,'span',date);
+        add(label,'span',time);
+      } else if(!row.previous.length)add(cell,'span','—','tcr-dash');
+      if(row.previous.length) {
+        const details=add(cell,'details','');
+        details.dataset.row=row.key;
+        details.open=previous.has(row.key);
+        add(details,'summary','이전 확인 '+row.previous.length+'회');
+        for(const old of row.previous) {
+          const at=add(details,'time','');
+          at.dateTime=new Date(old.confirmedAt).toISOString();
+          const [date,time]=stamp(old.confirmedAt);
+          add(at,'span',date+' · '+old.changeCount+'건');
+          add(at,'span',time);
+        }
+      }
+    }
+    empty.hidden=!!body.children.length;
+    table.hidden=!empty.hidden;
+    empty.textContent=query?'일치하는 강사가 없습니다.':'이 상태에 해당하는 강사가 없습니다.';
+    missing.hidden=!missing.querySelector('div').textContent||!!query||filter!=='all';
+  }
+  function populate(data) {
+    ready=true;
+    notice.textContent='';
+    if(data.noDeliveries||(!data.rows.length&&!data.unlinked?.length)) {
+      panel.hidden=true;
+      rows=[];
+      body.replaceChildren();
+      notice.textContent=data.noDeliveries?'이 수업일에 전달 완료된 시간표가 없습니다.':'이 수업일에 비교할 강사가 없습니다.';
+      return;
+    }
+    const total=new Map(),counts=new Map();
+    for(const row of data.rows)total.set(row.teacher,(total.get(row.teacher)||0)+1);
+    rows=data.rows.map(row=>{
+      const number=(counts.get(row.teacher)||0)+1;
+      counts.set(row.teacher,number);
+      return {...row,key:row.teacher+'-'+number,number:total.get(row.teacher)>1?number:0,
+        state:row.unavailable?'error':!row.changeCount?'none':row.confirmedAt?'confirmed':'pending'};
+    }).sort((a,b)=>rank[a.state]-rank[b.state]||a.teacher.localeCompare(b.teacher,'ko'));
+    const count=rows.filter(r=>r.changeCount).length,done=rows.filter(r=>r.state==='confirmed').length;
+    find('.tcr-counter strong').textContent=count?'변경 대상 '+count+'명 중 '+done+'명 확인':'확인할 변경이 없습니다';
+    find('.tcr-counter span').textContent=stamp(data.checkedAt)[1]+' 시간표 기준';
+    find('.tcr-track i').style.width=(count?100*done/count:0)+'%';
+    find('.tcr-track').hidden=!count;
+    const names=data.unlinked||[];
+    missing.querySelector('summary').textContent='강사 계정 연결을 확인해 주세요 ('+names.length+'명)';
+    missing.querySelector('div').textContent=names.join(' · ');
+    missing.querySelector('div').className='tcr-name';
+    if(filter==='error'&&!rows.some(r=>r.state==='error'))filter='all';
+    panel.hidden=false;
+    render();
+  }
+  function reset() {
+    generation++;
+    clearInterval(timer);
+    timer=0;
+    loading=ready=false;
+    scope='';
+    rows=[];
+    filter='all';
+    search.value='';
+    missing.open=false;
+    missing.querySelector('div').textContent='';
+    filters.replaceChildren();
+    body.replaceChildren();
+    notice.textContent=find('.tcr-date').textContent=find('.tcr-counter strong').textContent=find('.tcr-counter span').textContent='';
+    panel.hidden=true;
+    refresh.disabled=false;
+    if(dialog.open)dialog.close();
+  }
+  function checkScope() {
+    if(dialog.open&&scope!==session())reset();
+  }
+  async function load(fresh=false) {
+    checkScope();
+    if(!dialog.open||loading||!scope)return;
+    if(TimetableAlimtalk.isBackupSheet(currentSheetName)||/가안|초안|사본/.test(currentSheetName)) {
+      notice.textContent='정식 시간표를 선택하면 확인 현황을 볼 수 있습니다.';
+      refresh.disabled=true;
+      return;
+    }
+    const seq=++generation;
+    loading=refresh.disabled=true;
+    panel.setAttribute('aria-busy','true');
+    if(!ready)notice.textContent='강사별 변경 내역과 확인 시각을 대조하고 있습니다…';
+    try {
+      const data=await snapshotRequest('teacher_confirmation_status',currentSheetName,'',null,
+        {version:lastData?.version||'',refresh:fresh});
+      checkScope();
+      if(seq!==generation||!dialog.open)return;
+      if(data.date!==attendanceDateKey(currentSheetName)||!Array.isArray(data.rows))throw Error('INVALID_STATUS');
+      populate(data);
+    } catch(error) {
+      if(seq!==generation||!dialog.open)return;
+      if(['UNAUTHORIZED','FORBIDDEN','SESSION_CHANGED'].includes(error.message)) {
+        reset();
+        return;
+      }
+      notice.textContent=ready?'갱신하지 못했습니다. 마지막 조회 결과를 표시합니다.':'현황을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.';
+    } finally {
+      if(seq===generation) {
+        loading=refresh.disabled=false;
+        panel.removeAttribute('aria-busy');
+      }
+    }
+  }
+  function open(name='') {
+    if(!session()||dialog.open)return;
+    reset();
+    scope=session();
+    opener=launch?.closest('details[open]')?.querySelector('summary')||document.activeElement;
+    if(!dialog.isConnected)document.body.append(dialog);
+    find('.tcr-date').textContent=currentSheetName+' 수업 · 시간표 발송 이후';
+    search.value=name;
+    dialog.showModal();
+    list.scrollTop=0;
+    load(true);
+    timer=setInterval(()=>{if(!document.hidden)load();},45000);
+  }
+  launch?.addEventListener('click',()=>open());
+  dashboard?.addEventListener('click',()=>open());
+  search.oninput=()=>{list.scrollTop=0;render();};
+  refresh.onclick=()=>load(true);
+  find('.tcr-close').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{
+    if(dialog.open)return;
+    const restore=scope&&scope===session();
+    reset();
+    if(restore&&opener?.isConnected)opener.focus({preventScroll:true});
+    opener=null;
+    if(typeof resumeDeferredScheduleCheck==='function')resumeDeferredScheduleCheck();
+  });
+  document.addEventListener('visibilitychange',()=>{if(dialog.open&&!document.hidden)load();});
+  window.teacherConfirmationStatus={open,reset,checkScope};
+})();

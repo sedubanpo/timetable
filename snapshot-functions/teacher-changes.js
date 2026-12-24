@@ -164,12 +164,12 @@ async function receipts(db,date) {
 }
 // Only share a short-lived input read. Project after authentication on every request.
 const pending=new Map();
-async function readDay({db,sheet,date,url,secret,version}) {
+async function readDay({db,sheet,date,url,secret,version,fresh=false}) {
   const cacheKey=JSON.stringify([sheet,date]);
   const now=Date.now();
   for (const [k,v] of pending) if (v.until<=now) pending.delete(k);
   const cached=pending.get(cacheKey);
-  if (cached && (!cached.version || cached.version===version)) return cached.promise;
+  if (!fresh && cached && (!cached.version || cached.version===version)) return cached.promise;
   const entry={until:now+45000};
   entry.promise=(async()=>{
     const records=await receipts(db,date);
@@ -211,4 +211,4 @@ async function handle(db,who,input,url,secret,reader=readDay) {
   }
   return response;
 }
-module.exports={handle,compare,sentLessons,receipts,attendance};
+module.exports={handle,compare,sentLessons,receipts,attendance,readDay,scope,key};

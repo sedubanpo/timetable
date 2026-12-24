@@ -13,7 +13,7 @@ function fixture(){
     return {ok:true,status:200,url:'https://script.google.com/macros/s/example/exec',text:async()=>htmlSource?'<html>Google Drive is temporarily unavailable. PrivateName secret-content</html>':JSON.stringify(failSource?{ok:false}:{ok:true,snapshots:[snapshot],sheets:[sheet,'10/3(토)'],catalogCapturedAt:now})};
   },require:name=>({
     'firebase-admin/app':{initializeApp(){}},'firebase-admin/auth':{getAuth:()=>({verifyIdToken:async(token,revoked)=>{assert.equal(revoked,true);if(token!=='valid')throw Error('auth');return {uid:'u'};}})},
-    'firebase-admin/storage':{getStorage:()=>({bucket:()=>({file:()=>({save:async()=>{}})})})},'./teacher-changes':require('./teacher-changes'),'./annex-guides':require('./annex-guides'),'./visitor-media':require('./visitor-media'),'firebase-admin/firestore':{getFirestore:()=>db},'firebase-functions/v2/https':{onRequest:(config,handler)=>Object.assign(handler,{config})},
+    'firebase-admin/storage':{getStorage:()=>({bucket:()=>({file:()=>({save:async()=>{}})})})},'./teacher-confirmations':require('./teacher-confirmations'),'./annex-guides':require('./annex-guides'),'./visitor-media':require('./visitor-media'),'firebase-admin/firestore':{getFirestore:()=>db},'firebase-functions/v2/https':{onRequest:(config,handler)=>Object.assign(handler,{config})},
     'firebase-functions/v2/scheduler':{onSchedule:(config,handler)=>Object.assign(handler,{config})},'firebase-functions/params':{defineSecret:()=>({value:()=>secret}),defineString:()=>({value:()=>''})},'node:crypto':crypto,'./core':{...core,isSnapshotRestTime:()=>restTime}
   })[name]};
   vm.runInNewContext(fs.readFileSync(__dirname+'/index.js','utf8'),context);
@@ -190,4 +190,30 @@ test('schedule changes require an active instructor, and a quiet day never write
   f.data.set('users/u',teacher);
   f.data.set('userAppAccess/u',{apps:{liveTimetable:false}});
   assert.equal((await f.request(input)).status,403);
+});
+test('confirmation routes validate session, role, employment and live timetable access before reads or writes',async()=>{
+  const f=fixture(), base={sheet:f.sheet.split('(')[0],version:'v1',revision:'a'.repeat(64)};
+  for(const action of ['teacher_confirmation_read','teacher_confirmation_mark','teacher_confirmation_status']){
+    const input={...base,action};
+    assert.equal((await f.request(input,'expired')).status,401);
+    for(const role of ['DESK','STAFF',...(action.endsWith('_status')?['TEACHER','INSTRUCTOR']:['ADMIN'])]){
+      f.data.set('users/u',{role,name:'검증',status:'ACTIVE'});
+      assert.equal((await f.request(input)).status,403,role+' '+action);
+    }
+    const user={role:action.endsWith('_status')?'ADMIN':'INSTRUCTOR',name:'검증',status:'ACTIVE'};
+    for(const extra of [{disabled:true},{active:false},{employmentStatus:'퇴직'},{isActive:false},{status:'INACTIVE'}]){
+      f.data.set('users/u',{...user,...extra});
+      assert.equal((await f.request(input)).status,403);
+    }
+    f.data.set('users/u',user);
+    f.data.set('userAppAccess/u',{apps:{liveTimetable:false}});
+    assert.equal((await f.request(input)).status,403);
+    f.data.delete('userAppAccess/u');
+    if(action.endsWith('_status')){
+      assert.equal((await f.request(input)).noDeliveries,true);
+    }else if(action.endsWith('_mark')){
+      assert.equal((await f.request(input)).stale,true);
+    }
+  }
+  assert.equal(f.data.size,1);assert.equal(f.calls(),0);
 });

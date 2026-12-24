@@ -3,17 +3,25 @@
 ## 구현
 
 - Firebase Functions의 `timetableSnapshotEveryTwoHours`가 한국시간 00·10·12·14·16·18·20·22시 정각에 Apps Script 원본을 새로 읽어 한국시간 오늘·내일을 저장한다. 브라우저가 필요하지 않다.
-- `timetableSnapshotApi`는 별도 HTTPS 조회 경로다. 조회는 Apps Script를 호출하지 않는다. 관리자·데스크 직원의 수동 저장만 원본을 호출한다.
+- `timetableSnapshotApi`의 스냅샷 조회는 Firestore 저장본을 사용한다. 원본 시간표는 수동 저장과 발송 후 변경 대조에 사용한다.
 - 날짜 화면 진입과 동시에 저장본과 원본을 병렬 조회한다. 저장본이 먼저 도착하면 즉시 표시하며 원본 성공 시 실시간 표시로 전환한다. 원본 실패 후에는 기존 60초 점검 주기에 다시 시도한다.
 - 저장본은 서버가 확인한 날짜/시트로 구분한다. 2시간 이상 경과 시 경고하고 24시간 초과 또는 잘못된 형식은 제공하지 않는다. 메모·출결 전달함은 포함하지 않는다.
 - 학생 정보가 있는 원본은 서버 전용 Firestore `liveTimetableSnapshots`에만 보관한다. 클라이언트 직접 읽기/쓰기 규칙을 추가하지 않는다. API에서 매 요청 Firebase ID token(폐기 여부 포함), ACTIVE 상태, 앱 접근 권한을 검증한다. 강사는 본인 이름과 단일하게 매칭된 수업 셀만 받는다. 관리자의 강사 미리보기도 필터링한다. 조회용 2371은 기존 조회 화면 권한을 유지하되, 서명된 6시간 유효 토큰으로 접근한다. 전체 강의실 응답에는 학생/비고가 없다.
 - 수동 저장은 활성 ADMIN·STAFF·DESK 계정에 허용한다. 실제 화면의 학생 데이터를 업로드하지 않으며, Apps Script가 반환한 서명 요청의 결과만 저장한다.
 - 전역 쓰기 임대로 자동/수동 저장 겹침을 막는다. 불완전·실패 응답과 오래된 응답은 마지막 정상본을 덮어쓰지 않는다. 저장 시점은 원본 읽기 시작 시각이다.
 
+## 강사별 변경 확인
+
+- `teacher_changes`는 본인 수업 변경과 확인 시각을 반환한다. 관리자가 강사를 선택해서 여는 미리보기에는 본인 확인 권한이 없다. `teacher_confirmation_read`는 본인 계정과 수업일에 맞는 확인 기록만 읽는다.
+- `teacher_confirmation_mark`는 활성 강사(TEACHER, INSTRUCTOR)가 직접 확인할 때만 호출한다. 서버가 전달 완료된 시간표와 원본을 다시 대조한다. 수업일, 버전 또는 계정별 변경 내용이 다르면 화면을 갱신한 뒤 다시 확인한다. 같은 내용에 대한 동시 요청과 재시도는 최초 확인 시각을 유지한다.
+- `teacher_confirmation_status`는 시간표 관리자(ADMIN 또는 계정·시간표 관리 권한이 있는 STAFF)가 조회한다. 현재 수업과 기존 발송 내역에 등장하거나 해당 날짜에 확인 기록이 있는 강사 계정을 표시한다. 관리자 목록에는 학생·수신자 정보가 없다. 시간표 열람 기록은 확인 여부 집계에 사용하지 않는다.
+- Firestore의 `liveTimetableTeacherConfirmations/{수업일}/accounts/{계정별 키}`에 변경 내용의 식별값, 변경 건수, 대조·확인 시각과 서명을 보관한다. 이전 확인 시각과 당시 건수는 같은 날의 최근 49회까지 보관한다. 계정별 키는 인증된 UID와 강사명, 수업일에서 생성한다. 서버에서만 읽고 쓰며 클라이언트에 직접 권한을 부여하지 않는다. 서명 키를 교체할 때는 기존 기록의 검증과 이전을 함께 계획해야 한다.
+- 격리된 검증은 `node --test snapshot-functions/teacher-confirmations.test.cjs snapshot-functions/api-test.cjs`로 실행한다. 실제 브라우저 검증은 `scripts/teacher-history-browser.cjs`에 설명된 로컬 에뮬레이터와 SDK를 준비한 뒤 `CONFIRMATIONS_ONLY=1 node scripts/teacher-history-browser.cjs`로 실행한다.
+
 ## 배포 설정
 
-1. 32자 이상의 충분히 무작위인 동일 비밀값을 Apps Script 프로젝트 속성 `TIMETABLE_SNAPSHOT_SECRET`과 Firebase Secret Manager의 같은 이름에 설정한다. Git, 프런트엔드, URL, 터미널 출력에 값을 남기지 않는다. 이 값은 서버 간 요청과 조회용 토큰의 서명에만 쓴다.
-2. 현재 운영 Firestore 규칙에서 `liveTimetableSnapshots`와 `liveTimetableSnapshotJobs`가 모든 클라이언트에 대해 읽기/쓰기 거부되는지 확인한다. 공개 접근을 허용하지 않는다. Functions 실행 서비스 계정에 해당 프로젝트 Firestore/Secret Manager 접근 권한이 필요하다.
+1. 32자 이상의 충분히 무작위인 동일 비밀값을 Apps Script 프로젝트 속성 `TIMETABLE_SNAPSHOT_SECRET`과 Firebase Secret Manager의 같은 이름에 설정한다. Git, 프런트엔드, URL, 터미널 출력에 값을 남기지 않는다. 이 값은 서버 간 요청, 조회용 토큰 및 강사 확인 기록의 서명에 쓴다.
+2. 현재 운영 Firestore 규칙에서 `liveTimetableSnapshots`, `liveTimetableSnapshotJobs`, `liveTimetableTeacherConfirmations` 및 그 하위 컬렉션이 모든 클라이언트에 대해 읽기/쓰기 거부되는지 확인한다. 공개 접근을 허용하지 않는다. Functions 실행 서비스 계정에 해당 프로젝트 Firestore/Secret Manager 접근 권한이 필요하다.
 3. `snapshot-functions`에서 `npm ci`를 실행하고, 이 저장소의 `firebase.snapshots.json`으로 새 codebase만 배포한다: `firebase deploy --config firebase.snapshots.json --project fir-lms-prod --only functions:live-timetable-snapshots`. 기존 S-LMS functions/codebase/rules를 배포하거나 삭제하지 않는다. Cloud Scheduler/Functions 사용료가 발생할 수 있다.
 4. Apps Script 및 GitHub Pages 변경도 함께 배포한다. 조회용 계정은 새 서명 토큰을 받기 위해 다시 로그인한다.
 5. 관리자 저장 버튼으로 성공본을 생성한 뒤, 자동 스케줄의 성공과 데이터 생성시각을 확인한다. 읽기 API의 401/403, 강사 필터, 오늘/내일 날짜, 저장 실패 시 기존본 유지, 브라우저 지연 시 저장본 표시 및 복구를 운영 계정으로 확인한다.

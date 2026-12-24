@@ -28,6 +28,7 @@ const sent=day-271*60000, detected=Math.min(day+623*60000,Date.now()-60000);
 const stamp=ms=>local(ms).toISOString().slice(5,16).replace('-','/').replace('T',' ');
 const shots=process.env.BOARD_SCREENSHOTS, sdk=process.env.TIMETABLE_FIREBASE_SDK;
 const account=[{name:teacher,login:'01000000001'},{name:'나선생',login:'01000000002'}];
+account.push({name:'운영담당',login:'01000000003',admin:true});
 const freshPassword=randomUUID();
 const apps=[],grids=[],bad=[],errors=[];
 let activeScenario='initial';
@@ -60,7 +61,7 @@ async function fixtures() {
     const existing=await auth.getUserByEmail(email).catch(e=>{if(e.code!=='auth/user-not-found')throw e;});
     const user=existing?await auth.updateUser(existing.uid,{password:freshPassword}):await auth.createUser({email,password:freshPassword});
     a.uid=user.uid;
-    await db.collection('users').doc(a.uid).set({name:a.name,loginId:a.login,role:i?'INSTRUCTOR':'TEACHER',status:'ACTIVE'});
+    await db.collection('users').doc(a.uid).set({name:a.name,loginId:a.login,role:a.admin?'ADMIN':i?'INSTRUCTOR':'TEACHER',status:'ACTIVE'});
   }
   await db.collection('liveTimetableSnapshotJobs').doc('catalog').set({sheets,capturedAt:Date.now()});
   for(const [i,name] of ['김도윤','이서윤','한지우'].entries()){
@@ -72,6 +73,14 @@ async function fixtures() {
       ...delivered,kind:'student-daily-lessons',createdAt:sent-60000});
     if(i!==2)await record.collection('scheduleChanges').doc('event').set({capturedAt:detected,previous:base.text,current:current.text});
   }
+}
+function demoAccounts() {
+  assert.equal(db.projectId,'demo-timetable-history');
+  assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:19629');
+  return db.collection('liveTimetableTeacherConfirmations').doc(date).collection('accounts');
+}
+async function clearDemoConfirmations() {
+  for(const ref of await demoAccounts().listDocuments())await ref.delete();
 }
 const defaultFetch=global.fetch;
 global.fetch=async(url,options)=>{
@@ -88,11 +97,11 @@ server.use(express.json());
 server.post('/snapshot',(req,res)=>{
   const {action,teacher:target}=req.body;
   apps.push(action);
-  if(!['teacher_changes','bootstrap','read','visitor_media'].includes(action)) {
+  if(!['teacher_changes','teacher_confirmation_read','teacher_confirmation_mark','teacher_confirmation_status','bootstrap','read','visitor_media'].includes(action)) {
     bad.push(action);return res.status(403).json({ok:false});
   }
   if(action==='teacher_changes'){
-    if(target||!req.body.includeHistory)bad.push('bad projection');
+    if((target&&target!==teacher)||!req.body.includeHistory||!req.body.includeConfirmation)bad.push('bad projection');
     const json=res.json.bind(res);
     res.json=out=>{
       const s=JSON.stringify(out);
@@ -110,16 +119,59 @@ server.get('/grid',async(req,res)=>{
   if(action==='grid'||action==='teacher_sheets'){
     const user=await auth.verifyIdToken(idToken,true);
     const profile=(await db.collection('users').doc(user.uid).get()).data();
-    assert.equal(profile.name,target);
+    if(profile.role!=='ADMIN')assert.equal(profile.name,target);
     if(action==='grid'){
       grids.push(user.uid);
-      out.data=core.project(sample(activeScenario,title),core.identity(profile)).data;
+      out.data=core.project(sample(activeScenario,title),core.identity(profile),target).data;
       out.viewLogged=true;
     }
   } else if(!['version','sheets','ping'].includes(action)){bad.push(action);out={ok:false};}
   res.type('application/javascript').send(callback+'('+JSON.stringify(out)+')');
 });
 server.use(express.static(path.join(root,'docs')));
+async function device(browser,base,width,height) {
+  const mobile=width<=768||height<500;
+  const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:process.env.HD==='1'?2:1,isMobile:mobile,hasTouch:mobile,timezoneId:'Asia/Seoul',serviceWorkers:'block'});
+  const page=await ctx.newPage();
+  page.setDefaultTimeout(6500);
+  page.on('pageerror',e=>errors.push(e.message.slice(0,100)));
+  await ctx.route('**/*',route=>{
+    const target=new URL(route.request().url());
+    if([base,'http://'+authHost].includes(target.origin))return route.continue();
+    if(target.origin==='https://www.gstatic.com'&&/^\/firebasejs\/10\.12\.5\/firebase-(app|auth)-compat\.js$/.test(target.pathname))
+      return route.fulfill({path:path.join(sdk,path.basename(target.pathname)),contentType:'application/javascript'});
+    return route.abort();
+  });
+  const snap=async(label)=>{if(shots)await page.screenshot({path:path.join(shots,width+'-'+label+'.png')});};
+  await page.clock.setFixedTime(new Date());
+  await page.goto(base+'/index.html');
+  await page.evaluate(async({base,authHost,project})=>{
+    Object.assign(LIVE_FIREBASE_CONFIG,{apiKey:'fake-api-key',authDomain:project+'.firebaseapp.com',projectId:project});
+    SNAPSHOT_API_URL=base+'/snapshot';
+    window.SEDU_API_BASE_URL=base+'/grid';
+    // Keep the normal sign-in, identity check, schedule request, role, UI
+    // and comparison path. Unrelated external systems stay disconnected.
+    startAttendanceRealtime=stopAttendanceRealtime=()=>{};
+    loadOperationMemosForCurrentSheet=loadSharedSubjectIcons=loadNotice=refreshOptionalTeacherRoster=loadVisitorPortraits=()=>Promise.resolve();
+    loadStudentEnrollmentStatusWarnings=()=>Promise.resolve(false);
+    const auth=await getLiveFirebaseAuth();
+    auth.useEmulator('http://'+authHost,{disableWarnings:true});
+  },{base,authHost,project});
+  const login=async a=>{
+    const gate=page.locator('#loginGate');
+    await gate.locator('#gateIdInput').fill(a.login);
+    await gate.locator('#gatePwInput').fill(freshPassword);
+    await gate.locator('#gateLoginBtn').click();
+    if(a.admin)await gate.locator('#gateAllModeBtn').click();
+    await page.getByRole('button',{name:calendarLabel}).click();
+    await page.waitForFunction(v=>lastData?.version===v&&!snapshotView,'grid-'+activeScenario);
+    assert.equal(await page.evaluate(()=>authState.loggedIn&&!authState.isLookup),true);
+    assert.equal(await page.evaluate(()=>authState.isMaster),!!a.admin);
+    assert.equal(await page.evaluate(()=>accessMode),a.admin?'all':'teacher');
+    assert.equal(await page.evaluate(()=>authState.teacherName),a.name);
+  };
+  return {ctx,page,snap,login};
+}
 async function exercise() {
   const {default:pw}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
   const engine=process.env.TIMETABLE_ENGINE||'chromium';
@@ -129,46 +181,20 @@ async function exercise() {
   const base='http://127.0.0.1:'+listener.address().port;
   if(shots)fs.mkdirSync(shots,{recursive:true});
   try {
+    if(process.env.CONFIRMATIONS_ONLY==='1') {
+      await clearDemoConfirmations();
+      const run=require('./teacher-confirmations-browser.cjs');
+      await run({pw,browser,device,base,account,db,date,sheet,teacher,message,sent,stamp,demoAccounts,apps,
+        switchGrid:phase=>{activeScenario=phase;}});
+      assert.deepEqual(errors,[]); assert.deepEqual(bad,[]);
+      console.log('PASS no deliveries, hours, snapshot writes or unapproved calls');
+      return;
+    }
     const widths=(process.env.HISTORY_WIDTHS||'1440,390,320,768,1024').split(',').map(Number);
     for(const width of widths){
       const height=Number(process.env.VIEW_HEIGHT)||(width===320?568:width<500?844:900);
-      const mobile=width<=768||height<500;
-      const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:process.env.HD==='1'?2:1,isMobile:mobile,hasTouch:mobile,timezoneId:'Asia/Seoul',serviceWorkers:'block'});
-      const page=await ctx.newPage();
-      page.setDefaultTimeout(6500);
-      page.on('pageerror',e=>errors.push(e.message.slice(0,100)));
-      await ctx.route('**/*',route=>{
-        const target=new URL(route.request().url());
-        if([base,'http://'+authHost].includes(target.origin))return route.continue();
-        if(target.origin==='https://www.gstatic.com'&&/^\/firebasejs\/10\.12\.5\/firebase-(app|auth)-compat\.js$/.test(target.pathname))
-          return route.fulfill({path:path.join(sdk,path.basename(target.pathname)),contentType:'application/javascript'});
-        return route.abort();
-      });
-      const snap=async(label)=>{if(shots)await page.screenshot({path:path.join(shots,width+'-'+label+'.png')});};
-      await page.clock.setFixedTime(new Date());
-      await page.goto(base+'/index.html');
-      await page.evaluate(async({base,authHost,project})=>{
-        Object.assign(LIVE_FIREBASE_CONFIG,{apiKey:'fake-api-key',authDomain:project+'.firebaseapp.com',projectId:project});
-        SNAPSHOT_API_URL=base+'/snapshot';
-        window.SEDU_API_BASE_URL=base+'/grid';
-        // Keep the normal sign-in, identity check, schedule request, role, UI
-        // and comparison path. Unrelated external systems stay disconnected.
-        startAttendanceRealtime=stopAttendanceRealtime=()=>{};
-        loadOperationMemosForCurrentSheet=loadSharedSubjectIcons=loadNotice=refreshOptionalTeacherRoster=loadVisitorPortraits=()=>Promise.resolve();
-        loadStudentEnrollmentStatusWarnings=()=>Promise.resolve(false);
-        const auth=await getLiveFirebaseAuth();
-        auth.useEmulator('http://'+authHost,{disableWarnings:true});
-      },{base,authHost,project});
-      const login=async a=>{
-        const gate=page.locator('#loginGate');
-        await gate.locator('#gateIdInput').fill(a.login);
-        await gate.locator('#gatePwInput').fill(freshPassword);
-        await gate.locator('#gateLoginBtn').click();
-        await page.getByRole('button',{name:calendarLabel}).click();
-        await page.waitForFunction(()=>lastData?.version==='grid-initial'&&!snapshotView);
-        assert.equal(await page.evaluate(()=>authState.loggedIn&&!authState.isMaster&&!authState.isLookup&&accessMode==='teacher'),true);
-        assert.equal(await page.evaluate(()=>authState.teacherName),a.name);
-      };
+      await clearDemoConfirmations();
+      const {ctx,page,snap,login}=await device(browser,base,width,height);
       try{
         await login(account[0]);
         const banner=page.locator('#teacherChanges'), dialog=page.locator('#teacherChangeHistory');
@@ -228,9 +254,11 @@ async function exercise() {
           await page.locator('.teacher-mobile-view-switch').click();
         }
         await banner.getByRole('button',{name:'확인 완료'}).click();
-        assert.equal(await banner.getAttribute('data-state'),'read');
+        await page.locator('#teacherChanges[data-state=read]').waitFor();
+        assert.equal((await demoAccounts().get()).size,1);
+        assert.match(await banner.locator('time').innerText(),/\d\d\/\d\d \d\d:\d\d 확인/);
         assert.equal(await page.locator('[data-tc-mark]').count(),0);
-        assert.equal(await page.evaluate(()=>/이서윤|김도윤|김하늘/.test(localStorage.getItem('sedu.teacher-change.seen.v1'))),false);
+        assert.equal(await page.evaluate(()=>localStorage.getItem('sedu.teacher-change.seen.v1')),null);
         await banner.locator('.tc-history').click();
         assert.equal(await dialog.locator('.tc-section').count(),2);
         await dialog.locator('.tc-close').click();

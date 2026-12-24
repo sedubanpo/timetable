@@ -4596,8 +4596,9 @@ root.TimetableNoticeContactsUI={mount};
     <link rel="stylesheet" href="./classroom-guide.css?v=20261202-3">
     <script defer src="./classroom-guide.js?v=20261202-3"></script>
     <script defer src="./classroom-itinerary.js?v=20261202-3"></script>
-    <link rel="stylesheet" href="./timetable-board.css?v=20261224-4">
-    <script defer src="./teacher-changes.js?v=20261224-4"></script>
+    <link rel="stylesheet" href="./timetable-board.css?v=20261224-5">
+    <script defer src="./teacher-changes.js?v=20261224-5"></script>
+    <script defer src="./teacher-confirmations.js?v=20261224-5"></script>
 </head>
   <body>
     <div id="loginGate">
@@ -4854,6 +4855,7 @@ root.TimetableNoticeContactsUI={mount};
         </nav>
         <div class="td-tools">
           <label class="td-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="teacherViewLogSearch" type="search" aria-label="대시보드 검색" placeholder="강사명 또는 날짜 검색" oninput="filterTeacherViewLogs()"></label>
+          <button id="teacherDashboardConfirmations" type="button" aria-haspopup="dialog" aria-controls="teacherConfirmationStatus">변경 확인 현황</button>
           <button id="teacherDashboardRefresh" type="button" onclick="refreshTeacherViewLogs()">기록 새로고침</button>
           <button id="teacherViewLogEditButton" type="button" onclick="toggleTeacherViewLogEditMode()" aria-pressed="false">집계 수정</button>
         </div>
@@ -5005,6 +5007,16 @@ root.TimetableNoticeContactsUI={mount};
         </div>
         <div class="action-group">
 
+          <button id="teacherConfirmationBtn" class="review-btn" type="button" aria-haspopup="dialog" aria-controls="teacherConfirmationStatus" hidden>
+            <svg class="icon work-tool-art" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="32" height="32" rx="9" fill="#def4ef"/>
+              <rect x="6" y="6" width="17" height="21" rx="3.5" fill="#fff" stroke="#27786e" stroke-width="1.7"/>
+              <path d="M11 5h7v4h-7z" fill="#27786e" stroke="#27786e" stroke-width="1.5"/>
+              <path d="M10 14h9m-9 4h4m-4 4h3" stroke="#68a59f" stroke-width="1.8"/>
+              <circle cx="22" cy="22" r="7" fill="#18746b"/>
+              <path d="m18.8 22 2.3 2.2 4-4.4" stroke="white" stroke-width="1.9"/>
+            </svg><span>변경 확인 현황</span>
+          </button>
           <button id="teacherViewLogBtn" class="review-btn" onclick="openTeacherViewLogModal()" style="display:none;" aria-label="강사 대시보드" title="강사 대시보드">
             <svg class="icon work-tool-art" aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
                 <rect width="32" height="32" rx="9" fill="#eee9fc"/>
@@ -8327,6 +8339,7 @@ window.SeduHubAdapter={
         });
       }
       function logoutTeacher() {
+        globalThis.teacherConfirmationStatus?.reset();
         globalThis.teacherScheduleChanges?.reset();
         if(activeHoursTransfer)closeHoursTransfer(true);
         document.getElementById('classroomGuideDialog')?.close?.();
@@ -8661,7 +8674,7 @@ window.SeduHubAdapter={
           selectors.forEach(function(s){move(s,section);});
         }
         group('출결',['#absenceNoticeBtn','#attendanceReportBtn']);
-        group('시간표 운영',['#operationMemoBtn','button[onclick="runScheduleReview()"]','#teacherViewLogBtn','#timetableHandoffBtn']);
+        group('시간표 운영',['#operationMemoBtn','button[onclick="runScheduleReview()"]','#teacherViewLogBtn','#teacherConfirmationBtn','#timetableHandoffBtn']);
         group('저장 및 전송',['#hoursTransferBtn','#snapshotSaveBtn']);
         group('방문 화면 관리',['#visitorBannerAdminBtn']);
         move('.kakao-wrapper',tools);
@@ -8713,6 +8726,8 @@ window.SeduHubAdapter={
         syncStaffToolbar();
         var quickHours=document.getElementById('hoursTransferQuickBtn');
         if(quickHours)quickHours.hidden=!(authState.loggedIn&&authState.isMaster&&!authState.isLookup);
+        document.getElementById('teacherConfirmationBtn').hidden=!(authState.loggedIn&&authState.isMaster&&!authState.isLookup);
+        globalThis.teacherConfirmationStatus?.checkScope();
         if(activeHoursTransfer && activeHoursTransfer.session!==getScheduleSessionKey())closeHoursTransfer(true);
         document.getElementById('visitorBannerAdminBtn').hidden=!(authState.loggedIn&&authState.isMaster&&!authState.isLookup);
         var introLogin=document.querySelector(".intro-login-btn");
@@ -9215,6 +9230,7 @@ window.SeduHubAdapter={
       function prevMonth(){ currentDate.setMonth(currentDate.getMonth()-1); renderCalendar(); }
       function nextMonth(){ currentDate.setMonth(currentDate.getMonth()+1); renderCalendar(); }
       function goHome(){
+        globalThis.teacherConfirmationStatus?.reset();
         globalThis.teacherScheduleChanges?.reset();
         scheduleLoadSequence++;scheduleInFlight=null;
         if(pollingTimer)clearInterval(pollingTimer);
@@ -9345,7 +9361,7 @@ window.SeduHubAdapter={
       function snapshotRequestUnshared(action, sheet, teacher, receipt, extra) {
         var session = getScheduleSessionKey();
         var controller = new AbortController();
-        var timer, timeoutMs = (action === 'save' || action === 'visitor_banner_save') ? 95000 : action === 'teacher_changes' ? 40000 : 12000;
+        var timer, timeoutMs = (action === 'save' || action === 'visitor_banner_save') ? 95000 : ['teacher_changes','teacher_confirmation_mark','teacher_confirmation_status'].includes(action) ? 45000 : 12000;
         // Abort the transport and settle the caller even if authentication is still pending.
         var deadline = new Promise(function(_,reject) {
           timer=setTimeout(function(){
@@ -9542,6 +9558,7 @@ window.SeduHubAdapter={
         var retainDisplay = retainLive || canKeepSnapshot();
         closeSnapshotHistory();
         currentSheetName=n;
+        globalThis.teacherConfirmationStatus?.checkScope();
         globalThis.teacherScheduleChanges?.prepare();
         if (!snapshotView || snapshotView.sheet!==n || snapshotView.session!==sessionKey || Date.now()-snapshotView.savedAt>=86400000) {snapshotView=null;setSnapshotNotice(null);}
         operationMemoState.dateKey = "";
@@ -14926,6 +14943,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         // Closing the review is one consumer leaving, not a page-wide cancellation.
         if(reason!=='LEAVE'){timetableReadPool.invalidate();studentEnrollmentStatusSequence++;studentEnrollmentStatusState.loading=null;}
         if(reason==='AUTH'||reason==='401'||reason==='403') {
+          globalThis.teacherConfirmationStatus?.reset();
           globalThis.teacherScheduleChanges?.reset();
           resetStudentEnrollmentStatus(true);
           operationMemoState.slmsEvents=[];operationMemoState.slmsLoadedAt=0;

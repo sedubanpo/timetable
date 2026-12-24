@@ -1,4 +1,4 @@
-// In-app, read-only comparison. Only the opaque acknowledgement is persisted.
+// In-app comparisons. Only an explicit click can confirm the signed-in instructor’s changes.
 (() => {
   'use strict';
   const root=document.createElement('section');
@@ -14,13 +14,13 @@
   };
   const icon=name=>'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9">'+icons[name]+'</svg>';
   root.innerHTML=[
-    '<div class="tc-summary"><div class="tc-heading">'+icon('bell')+'<strong role="status" aria-live="polite" aria-atomic="true"></strong></div>',
+    '<div class="tc-summary"><div class="tc-heading">'+icon('bell')+'<strong role="status" aria-live="polite" aria-atomic="true"></strong><time hidden></time></div>',
     '<span class="tc-hint" aria-live="polite" aria-atomic="true"></span>',
     '<button type="button" aria-controls="teacherChangeList" aria-expanded="false" class="tc-toggle">변경 보기</button>',
     '<button type="button" class="tc-history" aria-haspopup="dialog" aria-controls="teacherChangeHistory">'+icon('clock')+'상세 이력</button></div>',
     '<div id="teacherChangeList" hidden><div class="tc-inner"><ul></ul>',
-    '<footer><p>마지막으로 수신한 안내와 현재 시간표를 비교합니다.</p>',
-    '<button type="button">'+icon('check')+'확인 완료</button></footer></div></div>'
+    '<footer><p role="status" aria-live="polite"></p>',
+    '<button type="button">'+icon('check')+'확인 완료</button><button type="button" class="tc-status-launch" aria-haspopup="dialog" aria-controls="teacherConfirmationStatus" hidden>변경 확인 현황</button></footer></div></div>'
   ].join('');
   const dialog=document.createElement('dialog');
   dialog.id='teacherChangeHistory';
@@ -37,7 +37,8 @@
   const list=detail.querySelector('ul'), done=detail.querySelector('button'), historyButton=root.querySelector('.tc-history');
   const filters=dialog.querySelector('.tc-filters'), scroll=dialog.querySelector('.tc-scroll');
   const visits=new Map();
-  const memory=new Set(), historyKey='sedu.teacher-change.seen.v1';
+  const note=detail.querySelector('footer p'),time=root.querySelector('time'),statusButton=detail.querySelector('.tc-status-launch');
+  let saving=false,polling=false,failure='';
   let context='', version='', generation=0, pending=false, updated=0, result=null, action='', selected='', back=null;
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   function add(parent,tag,text,cls) {
@@ -62,19 +63,15 @@
   function current() {
     return context && context===scope() && !snapshotView && version===lastData?.version;
   }
-  function hasRead(id) {
-    if(memory.has(id))return true;
-    try {return JSON.parse(localStorage.getItem(historyKey)||'[]').includes(id);}
-    catch {return false;}
-  }
   function setExpanded(open) {
     detail.hidden=!open;
-    if(open)detail.scrollTop=0;
+    if(open)detail.scrollTop=list.scrollTop=0;
     toggle.setAttribute('aria-expanded',String(open));
     toggle.innerHTML=(open?'접기':'변경 보기')+icon('down');
   }
   function clearDialog() {
     selected='';
+    dialog.querySelector('.tc-date').textContent='';
     if(dialog.open)dialog.close();
     filters.replaceChildren();
     scroll.replaceChildren();
@@ -83,7 +80,10 @@
     if(!sameView)visits.clear();
     generation++;
     context=version=action='';
-    pending=false;
+    pending=saving=polling=false;
+    failure=note.textContent=time.textContent='';
+    time.removeAttribute('datetime');
+    time.hidden=done.hidden=statusButton.hidden=true;
     result=null;
     updated=0;
     root.hidden=true;
@@ -261,7 +261,7 @@
     if(!current()||!result)return;
     const rows=historyRows(result);
     if(!rows.some(g=>g.name===selected))selected='';
-    dialog.querySelector('.tc-date').textContent=result.date.slice(5).replace('-','/')+' 수업 · 최신순';
+    syncTime();
     filters.replaceChildren();
     filters.hidden=rows.length<2;
     if(!filters.hidden) {
@@ -356,16 +356,16 @@
       setExpanded(false);
       return;
     }
+    if(result?.revision!==data.revision || data.confirmedAt)failure='';
     const unchanged=result?.revision===data.revision && !action && same(result?.history,data.history) &&
+      result.confirmedAt===data.confirmedAt && !!result.confirmationUnavailable===!!data.confirmationUnavailable &&
       !!result?.historyPartial===!!data.historyPartial;
     if(unchanged) {result=data;queueHighlights();return;}
     const active=data.changes.length>0;
-    const read=active && hasRead(data.revision);
     const keepOpen=active && !!result && !detail.hidden;
     result=data;
     action='';
-    root.dataset.state=active?(read?'read':'new'):'past';
-    heading.textContent=active?(read?'확인한 변경 ':'내 수업 변경 ')+data.changes.length+'건':'이전 수업 변경 이력';
+    paintReceipt();
     const priority=[...data.changes].sort((a,b)=>Number(attention(b))-Number(attention(a)));
     const facts=[...new Set(priority.map(difference))];
     hint.replaceChildren();
@@ -376,7 +376,6 @@
     toggle.hidden=!active;
     list.replaceChildren();
     priority.forEach(changeRow);
-    done.hidden=read;
     setExpanded(keepOpen);
     root.hidden=false;
     if(dialog.open)paintHistory();
@@ -403,20 +402,99 @@
     if(action==='retry') {sync(true);return;}
     if(current())setExpanded(detail.hidden);
   };
-  done.onclick=()=>{
-    if(!result||!current())return;
-    const id=result.revision;
-    memory.add(id);
+  function paintReceipt() {
+    const active=result?.changes.length>0;
+    const viewed=active && !authState.isMaster && Number.isSafeInteger(result.confirmedAt) && result.confirmedAt>0;
+    root.dataset.state=active?(viewed?'read':'new'):'past';
+    heading.textContent=active?(viewed?'확인한 변경 ':'내 수업 변경 ')+result.changes.length+'건':'이전 수업 변경 이력';
+    root.querySelector('.tc-heading svg').outerHTML=icon(viewed?'check':'bell');
+    time.hidden=!viewed;
+    time.textContent=viewed?stamp(result.confirmedAt)+' 확인':'';
+    if(viewed)time.dateTime=new Date(result.confirmedAt).toISOString();
+    else time.removeAttribute('datetime');
+    done.hidden=!active || viewed || authState.isMaster;
+    done.disabled=saving;
+    done.innerHTML=icon('check')+(saving?'저장 중…':'확인 완료');
+    statusButton.hidden=!authState.isMaster;
+    note.classList.toggle('tc-failed',!!failure);
+    note.textContent=authState.isMaster?'관리자 미리보기입니다. 강사의 확인 상태는 바뀌지 않습니다.':
+      viewed?stamp(result.confirmedAt)+'에 내 계정으로 확인했습니다.':
+      failure || (saving?'최신 시간표와 대조하고 있습니다.':
+      result.confirmationUnavailable?'확인 상태를 불러오지 못했습니다. 다시 연결하는 중입니다.':
+      '변경 '+result.changes.length+'건을 확인하면 PC와 모바일에 함께 반영됩니다.');
+    if(viewed)clearHighlights();
+    syncTime();
+  }
+  function syncTime() {
+    const at=result?.confirmedAt;
+    const label=result?.date?result.date.slice(5).replace('-','/')+' 수업 · 최신순':'';
+    dialog.querySelector('.tc-date').textContent=label+(!authState.isMaster&&Number.isSafeInteger(at)?' · '+stamp(at)+' 확인 완료':'');
+  }
+  function acceptReceipt(response) {
+    if(!Number.isSafeInteger(response.confirmedAt)||response.confirmedAt<=0||
+       response.revision!==result.revision||response.date!==result.date)throw Error('INVALID_CONFIRMATION');
+    failure='';
+    result.confirmedAt=response.confirmedAt;
+    result.confirmationUnavailable=false;
+    paintReceipt();
+  }
+  // Only check the current account's receipt while a change is outstanding.
+  // This does not reload the source spreadsheet or write a view/confirmation.
+  async function checkReceipt() {
+    if(document.hidden||pending||saving||polling||!current()||authState.isMaster||
+       !result?.changes.length||result.confirmedAt)return;
+    const seq=generation, revision=result.revision;
+    polling=true;
     try {
-      const old=JSON.parse(localStorage.getItem(historyKey)||'[]');
-      localStorage.setItem(historyKey,JSON.stringify([id,...old.filter(x=>typeof x==='string'&&x!==id)].slice(0,64)));
-    } catch { /* Private windows may only retain the current visit. */ }
-    root.dataset.state='read';
-    heading.textContent='확인한 변경 '+result.changes.length+'건';
-    done.hidden=true;
-    clearHighlights();
-    setExpanded(false);
-    toggle.focus({preventScroll:true});
+      const response=await snapshotRequest('teacher_confirmation_read',currentSheetName,'',null,{revision});
+      if(seq!==generation||!current()||result?.revision!==revision)return;
+      if(response.confirmedAt) {
+        const focused=document.activeElement===done;
+        acceptReceipt(response);
+        if(focused)toggle.focus({preventScroll:true});
+      } else if(result.confirmationUnavailable && response.revision===revision && response.date===result.date) {
+        result.confirmationUnavailable=false;
+        paintReceipt();
+      }
+    } catch {
+      if(seq===generation&&current()&&result) {
+        result.confirmationUnavailable=true;
+        paintReceipt();
+      }
+    } finally {
+      if(seq===generation)polling=false;
+    }
+  }
+  document.addEventListener('visibilitychange',checkReceipt);
+  window.addEventListener('focus',checkReceipt);
+  window.addEventListener('pageshow',checkReceipt);
+  setInterval(checkReceipt,15000);
+  statusButton.onclick=()=>window.teacherConfirmationStatus?.open(getActiveTeacherName());
+  done.onclick=async()=>{
+    if(!current()||!result?.changes.length||authState.isMaster||result.confirmedAt||saving)return;
+    const seq=++generation,revision=result.revision;
+    polling=pending=false;
+    saving=true;
+    failure='';
+    paintReceipt();
+    try {
+      const response=await snapshotRequest('teacher_confirmation_mark',currentSheetName,'',null,{version,revision});
+      if(seq!==generation||!current()||result?.revision!==revision)return;
+      saving=false;
+      if(response.stale) {
+        problem(true);
+        toggle.focus({preventScroll:true});
+        return;
+      }
+      acceptReceipt(response);
+      setExpanded(false);
+      if(!dialog.open)toggle.focus({preventScroll:true});
+    } catch {
+      if(seq!==generation||!current()||!result)return;
+      saving=false;
+      failure='확인 기록을 저장하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
+      paintReceipt();
+    }
   };
   root.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!detail.hidden) {setExpanded(false);toggle.focus({preventScroll:true});}
@@ -428,15 +506,16 @@
     const next=scope();
     if(!next||snapshotView||!lastData?.version||lastData.version==='ERROR'||lastData.error){reset();return;}
     if(next!==context||lastData.version!==version)reset(next===context);
-    if(pending||(!force&&Date.now()-updated<(action?60000:180000)))return;
+    if(saving||pending||(!force&&Date.now()-updated<(action?60000:180000)))return;
     if(!root.isConnected)document.querySelector('#mainPage .top-bar').after(root);
     context=next;
     version=lastData.version;
     const seq=++generation;
     pending=true;
+    polling=false;
     if(action) {toggle.disabled=true;toggle.textContent='확인 중…';}
     try {
-      const response=await snapshotRequest('teacher_changes',currentSheetName,authState.isMaster?getActiveTeacherName():'',null,{version,includeHistory:true});
+      const response=await snapshotRequest('teacher_changes',currentSheetName,authState.isMaster?getActiveTeacherName():'',null,{version,includeHistory:true,includeConfirmation:true});
       if(seq!==generation||!current())return;
       if(response.stale)problem(true);
       else if(response.date===attendanceDateKey(currentSheetName)&&Array.isArray(response.changes))show(response);

@@ -66,6 +66,12 @@ try {
       renderTable(lastData,true);
       snapshotRequest=async(action,sheet,who,receipt,extra)=>{
         checks.calls.push({action,sheet,who,extra});
+        if(action==='teacher_confirmation_mark') {
+          if(extra.revision!==checks.revision||who||receipt)throw Error('INVALID_CONFIRMATION');
+          checks.read={date:'2026-12-24',revision:extra.revision,confirmedAt:Date.now()};
+          return checks.read;
+        }
+        if(action==='teacher_confirmation_read')return checks.read||{date:'2026-12-24',revision:extra.revision,confirmedAt:null};
         if(action!=='teacher_changes')throw Error('UNEXPECTED_ACTION');
         if(checks.mode==='hold')await new Promise(r=>checks.release=r);
         if(checks.mode==='error')throw Error('OFFLINE');
@@ -80,7 +86,7 @@ try {
             ]}
           ]};
         }
-        return {date:'2026-12-24',revision:checks.revision,stale:checks.mode==='stale',changes:checks.mode==='empty'?[]:[
+        return {date:'2026-12-24',revision:checks.revision,confirmedAt:checks.read?.revision===checks.revision?checks.read.confirmedAt:null,stale:checks.mode==='stale',changes:checks.mode==='empty'?[]:[
           {name:'김소연',sentAt:Date.parse('2026-12-23T16:10:00+09:00'),title:'시간 변경',before:[before],after:[{...before,time:'16:30–18:00'}]},
           {name:'안다현',title:'출결 변경',before:[before],after:[{...before,status:'결석예고'}]},
           {name:'한서우',title:'수업 추가',before:[],after:[{...before,arrival:'16:10 도착 가능'}]}
@@ -164,7 +170,7 @@ try {
       assert((await p.locator('#teacherChangeList').innerText()).includes('16:30–18:00'));
       assert((await p.locator('#teacherChangeList').innerText()).includes('12/23 16:10 발송'));
       await shot('changes');
-      await p.locator('#teacherChanges footer button').click();
+      await p.locator('#teacherChanges').getByRole('button',{name:'확인 완료'}).click();
       assert.equal(await p.locator('#teacherChanges').getAttribute('data-state'),'read');
       await p.evaluate(async()=>{teacherScheduleChanges.reset();await teacherScheduleChanges.sync();});
       assert.equal(await p.locator('#teacherChanges').getAttribute('data-state'),'read');
@@ -322,7 +328,8 @@ try {
         return {outcomes,calls:window.checks.calls};
       });
       assert.deepEqual(checks.outcomes,['다시 확인','시간표 갱신','hidden',true,true]);
-      assert(checks.calls.every(c=>c.action==='teacher_changes' && !c.who && c.extra.version==='v1'));
+      assert.equal(checks.calls.filter(c=>c.action==='teacher_confirmation_mark').length,1);
+      assert(checks.calls.every(c=>!c.who && (c.action==='teacher_confirmation_read'||(['teacher_changes','teacher_confirmation_mark'].includes(c.action)&&c.extra.version==='v1'))));
     }
     assert.deepEqual(errors,[]);
     await ctx.close();

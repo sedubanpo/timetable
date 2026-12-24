@@ -34,7 +34,7 @@
       function snapshotRequestUnshared(action, sheet, teacher, receipt, extra) {
         var session = getScheduleSessionKey();
         var controller = new AbortController();
-        var timer, timeoutMs = (action === 'save' || action === 'visitor_banner_save') ? 95000 : action === 'teacher_changes' ? 40000 : 12000;
+        var timer, timeoutMs = (action === 'save' || action === 'visitor_banner_save') ? 95000 : ['teacher_changes','teacher_confirmation_mark','teacher_confirmation_status'].includes(action) ? 45000 : 12000;
         // Abort the transport and settle the caller even if authentication is still pending.
         var deadline = new Promise(function(_,reject) {
           timer=setTimeout(function(){
