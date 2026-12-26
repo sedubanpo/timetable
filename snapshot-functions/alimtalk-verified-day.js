@@ -1,6 +1,7 @@
 'use strict';
 const {dayChoiceMatches}=require('./alimtalk-day-choice');
 const {hash}=require('./alimtalk-service');
+const {noticePositionRevision}=require('./alimtalk-links');
 const {directorySchoolKey,studentNameKey}=require('./alimtalk-contract');
 const fail=code=>{throw Object.assign(Error(code),{code});};
 async function verifiedStudentDay({actor,date,id,signal,audience,loadSource,resolveStudent,reviewStore,allowUnchangedCells=false}){
@@ -21,7 +22,15 @@ async function verifiedStudentDay({actor,date,id,signal,audience,loadSource,reso
   if(!dayChoiceMatches(m,student,source,entries)&&!confirmedWithoutSchool&&(!directorySchool||entries[0].sourceSchool!==directorySchool&&!confirmedAlias))fail('STUDENT_SCHOOL_MISMATCH');
   let revision;
   const match=(audience==='guardian'||audience==='student') && source.directoryMatches?.find(candidate=>candidate.id===id);
-  if(match && match.identityRevision===student.identityRevision){
+  if(match?.positionRevision){
+    // This evidence comes only from a complete server-side directory lookup.
+    // A later cell edit, owner change or identity change requires a fresh match.
+    if(match.identityRevision!==student.identityRevision || student.registrationInactive || student.noticeDate ||
+       !directorySchool || entries.some(e=>e.sourceSchool!==directorySchool) ||
+       (!(source.snapshotAt&&source.snapshotDiffers) && m?.sourceCapturedAt>source.capturedAt) ||
+       match.positionRevision!==noticePositionRevision(source,audience,student,entries,assignments))fail('MAPPING_CHANGED');
+    revision=match.positionRevision;
+  }else if(match && match.identityRevision===student.identityRevision){
     if(entries.some(e=>assignments[hash(e.id)] && assignments[hash(e.id)].studentId!==id))fail('STUDENT_COVERAGE_INCOMPLETE');
     revision=hash(['directory-'+audience,actor.academyId,date,id,student.identityRevision,entries.map(e=>[e.id,e.fingerprint])]);
   }else{

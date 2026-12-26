@@ -2,12 +2,21 @@
 const {hash}=require('./alimtalk-service');
 const {studentNameKey,directorySchoolKey,exclusion}=require('./alimtalk-contract');
 const {dayChoiceMatches,dayChoices}=require('./alimtalk-day-choice');
+// A dispatch-only match never rewrites a former occupant's mapping. Bind the
+// preview to both the current lessons and the exact day assignments reviewed.
+function noticePositionRevision(source,audience,student,entries,assigned){
+ return hash(['notice-positions',source.academyId,source.date,source.revision,audience,student.id,student.identityRevision,
+  entries.map(e=>{
+   const prior=assigned[hash(e.id)];
+   return [e.id,e.fingerprint,prior?.studentId,prior?.revision,prior?.fingerprint];
+  })]);
+}
 // Directory matches without a prior link apply only to the current notice.
 function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
  return async(actor,source,audience,{choiceOnly=false}={})=>{
   if(!source.complete)return source;
   const groups=new Map();for(const e of source.entries){if(!groups.has(e.sourceName))groups.set(e.sourceName,[]);groups.get(e.sourceName).push(e);}
-  const names=[...groups.keys()],plans=[],directPlans=[],rowRepairs={},schoolChoices={},issues={},directoryMatches=[],confirmedEntries=new Set();let next=0;
+  const names=[...groups.keys()],plans=[],directPlans=[],rowRepairs={},schoolChoices={},issues={},directoryMatches=new Map(),confirmedEntries=new Set();let next=0;
   await Promise.all(Array.from({length:Math.min(6,names.length)},async()=>{while(next<names.length){
    const name=names[next++],entries=groups.get(name);
    const excludedOnly=entries.every(e=>exclusion(e.lesson));
@@ -45,21 +54,23 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
      await suggest();
      issues[name]='이름·학교·학년 불일치 · 원장 확인 필요';continue;
     }
+    const exactNotice=(audience==='guardian'||audience==='student') && candidates.length===1 &&
+     !student.registrationInactive && !student.noticeDate && !!student.identityRevision &&
+     entries.every(e=>e.sourceSchool===directorySchoolKey(student.school,student.grade));
     if(!proof || proof.identityRevision!==student.identityRevision){
-     const dispatch=audience==='guardian'||audience==='student';
-     if(dispatch && candidates.length===1 && !student.registrationInactive && !student.noticeDate && student.identityRevision &&
-        entries.every(e=>e.sourceSchool===directorySchoolKey(student.school,student.grade))){
-      directPlans.push({student,entries});
-      directoryMatches.push({id:student.id,identityRevision:student.identityRevision});
+     if(exactNotice){
+      directPlans.push({student,entries,exactNotice});
+      directoryMatches.set(student.id,{id:student.id,identityRevision:student.identityRevision});
       continue;
      }
      if(!proof){issues[name]='처음 연결하는 학생 · 학생 확인 필요';continue;}
     }
     if(proof.identityRevision!==student.identityRevision){issues[name]='원장 정보 변경 · 학생 연결 재확인 필요';continue;}
-    plans.push({student,proof,entries});
+    plans.push({student,proof,entries,exactNotice});
    }catch(e){issues[name]=e.code==='IDENTITY_MAPPING_LIMIT'?'동명이인·원장 연결 확인 필요':'원장·기존 학생 연결 조회 확인 필요';}
   }}));
-  const assigned=await store.dayAssignments(actor.academyId,source.date);
+  const initialAssignments=await store.dayAssignments(actor.academyId,source.date);
+  let assigned=initialAssignments;
   for(const [name,choices] of Object.entries(schoolChoices)){
    schoolChoices[name]=choices.filter(c=>c.entries.every(e=>!assigned[hash(e.id)]||assigned[hash(e.id)].studentId===c.studentId));
    if(!schoolChoices[name].length)delete schoolChoices[name];
@@ -68,7 +79,7 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
   // another verified student's old position. Release only through that student's
   // verified replacement plan, in the same transaction as all new assignments.
   const conflicts=new Map();
-  const knownStudents=new Map(plans.map(p=>[p.student.id,p.student]));
+  const knownStudents=new Map([...plans,...directPlans].map(p=>[p.student.id,p.student]));
   let safe=[...plans],removed;
   do{
    removed=false;
@@ -85,14 +96,49 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
    });
   }while(removed);
 
-  for(const p of directPlans){
-   const blocked=p.entries.filter(e=>assigned[hash(e.id)] && assigned[hash(e.id)].studentId!==p.student.id);
-   if(blocked.length)conflicts.set(studentNameKey(p.student.name),blocked);
+  const foreign=p=>p.entries.filter(e=>assigned[hash(e.id)] && assigned[hash(e.id)].studentId!==p.student.id);
+  if(!choiceOnly && safe.length && !source.snapshotDiffers){
+   try{
+    await store.synchronizeMappings(actor,source,safe,now());
+    // A verified move can free some positions in a chain that ends in a
+    // directory-only match. Inspect the committed state for those positions.
+    if(conflicts.size||directPlans.some(p=>foreign(p).length))assigned=await store.dayAssignments(actor.academyId,source.date);
+   }catch(error){
+    if(!source.snapshotAt || error.code!=='SOURCE_CHANGED')throw error;
+    source={...source,snapshotDiffers:true};
+   }
   }
-  const targets=new Map([...plans,...directPlans].map(p=>[studentNameKey(p.student.name),p]));
-  // Look up only the previous owners needed for the explanation. A missing name
-  // must not suppress a hold or prevent the rest of the roster from loading.
-  for(const [name,entries] of conflicts){
+  const stale=!!(source.snapshotAt&&source.snapshotDiffers);
+  const assignedCounts=new Map();
+  if(stale)for(const {studentId} of Object.values(assigned)){
+   assignedCounts.set(studentId,(assignedCounts.get(studentId)||0)+1);
+  }
+  const uniqueRows=new Set(source.entries.map(e=>e.id)).size===source.entries.length;
+  const priorMappings=new Map();
+  for(const p of [...plans,...directPlans]){
+   const name=studentNameKey(p.student.name);
+   if(!stale && p.proof && !conflicts.has(name))continue;
+   if(p.entries.some(e=>{
+    const old=initialAssignments[hash(e.id)];
+    return old && old.studentId!==p.student.id && old.fingerprint===e.fingerprint;
+   })){
+    issues[name]='기존 수업의 학생 정보 확인 필요';
+    continue;
+   }
+   const entries=foreign(p);
+   const canMatch=p.exactNotice && !choiceOnly && uniqueRows && source.academyId===actor.academyId &&
+    !!source.revision && Number.isFinite(source.capturedAt) &&
+    p.entries.every(e=>e.id && e.fingerprint && !e.lesson.reviewReasons?.includes('원본 학생 행 확인 필요'));
+   const useCurrentRows=()=>directoryMatches.set(p.student.id,{id:p.student.id,identityRevision:p.student.identityRevision,
+    positionRevision:noticePositionRevision(source,audience,p.student,p.entries,assigned)});
+   if(!entries.length){
+    // Old snapshots are preview-only. Do not let a newer day map hide their
+    // actual contents, and never overwrite that map from the old snapshot.
+    // Preserve existing daily contact clearances on unaffected lessons.
+    if(stale && canMatch && p.proof && (assignedCounts.get(p.student.id)!==p.entries.length ||
+       p.entries.some(e=>assigned[hash(e.id)]?.fingerprint!==e.fingerprint)))useCurrentRows();
+    continue;
+   }
    const details=[],rows=[];
    for(const entry of entries){
     const id=assigned[hash(entry.id)].studentId;
@@ -112,9 +158,21 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
      rows.push({id:entry.id,slot,previous,current:name,ownerId:id,revision:old.revision,fingerprint:old.fingerprint});
     if(details.length<3)details.push([slot,'기존 연결 '+owner].filter(Boolean).join(' · '));
    }
-   const p=targets.get(name);
-   const foreign=p.entries.filter(e=>assigned[hash(e.id)] && assigned[hash(e.id)].studentId!==p.student.id);
-   if(rows.length===foreign.length && rows.length===entries.length && p.student.identityRevision){
+   if(rows.length===entries.length && p.student.identityRevision){
+    if(canMatch){
+     // An edited position is safe only when its old record describes a
+     // different, known person. Never copy that person's contacts or history.
+     const verified=await Promise.all(rows.map(async row=>{
+      if(!priorMappings.has(row.ownerId))priorMappings.set(row.ownerId,
+       store.mapping(actor.academyId,source.date,row.ownerId).catch(()=>null));
+      const m=await priorMappings.get(row.ownerId);
+      return m?.academyId===actor.academyId && m.date===source.date && m.studentId===row.ownerId &&
+       m.verifiedBy && m.revision===row.revision && !!m.identityRevision && m.identityRevision===knownStudents.get(row.ownerId).identityRevision &&
+       (stale || !(m.sourceCapturedAt>source.capturedAt)) &&
+       m.entries?.some(e=>e.id===row.id && e.fingerprint===row.fingerprint);
+     }));
+     if(verified.every(Boolean)){useCurrentRows();continue;}
+    }
     const targetEntries=p.entries.map(({id,fingerprint})=>({id,fingerprint}));
     const token=hash([actor.academyId,source.date,p.student.id,p.student.identityRevision,targetEntries,rows]);
     rowRepairs[name]={studentId:p.student.id,identityRevision:p.student.identityRevision,entries:targetEntries,rows,token};
@@ -123,16 +181,8 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
    issues[name]='학생 연결 확인 필요 — '+details.join(' / ')+more+'. 원본 시간표에서 이 자리의 학생 이름과 순서를 확인해 주세요.';
   }
 
-  if(!choiceOnly && safe.length && !source.snapshotDiffers){
-   try{await store.synchronizeMappings(actor,source,safe,now());}
-   catch(error){
-    // A newer verified mapping wins. Read existing mappings for the preview.
-    if(!source.snapshotAt || error.code!=='SOURCE_CHANGED')throw error;
-    source={...source,snapshotDiffers:true};
-   }
-  }
   const entries=source.entries.map(e=>confirmedEntries.has(e)?{...e,lesson:{...e.lesson,reviewReasons:e.lesson.reviewReasons.filter(reason=>reason!=='학교·학년 확인 필요')}}:e);
-  return {...source,entries,directoryMatches,rowRepairs,schoolChoices,linkIssues:issues,linkedStudentIds:safe.map(p=>p.student.id)};
+  return {...source,entries,directoryMatches:[...directoryMatches.values()],rowRepairs,schoolChoices,linkIssues:issues,linkedStudentIds:safe.map(p=>p.student.id)};
  };
 }
-module.exports={createLinkResolver};
+module.exports={createLinkResolver,noticePositionRevision};

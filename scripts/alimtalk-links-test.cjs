@@ -136,8 +136,9 @@ test('automatic guardian matching requires a unique active student and free sche
  }
 });
 
-test('staff compares a reused slot and corrects only the selected day before dispatch',async()=>{
+test('a changed prior identity still requires explicit review of that day only',async()=>{
  const x=await movedStudents();x.source.entries.pop();
+ x.students[2].identityRevision='prior-identity-changed';
  const loadSource=(actor,date,signal,audience)=>x.link(actor,x.source,audience);
  const review=require('../snapshot-functions/alimtalk-review').createReviewService({
   authorize:async()=>({...x.actor,role:'STAFF',active:true,canSendTimetable:true}),loadSource,store:x.store
@@ -227,4 +228,144 @@ test('same-name candidates stay distinct and only the chosen one can pass verifi
  assert((await verify('s2')).students[0].mappingVerified);
  await assert.rejects(verify('s1'));assert.equal(await x.store.rememberedMapping('banpo','s2'),null);
  assert(!(await loadSource()).schoolChoices[x.student.name]);
+});
+
+async function noticeMoves({stale=false,direct=false}={}){
+ const x=await movedStudents();
+ const {deps,sent,records,lesson}=require('./alimtalk-fixture.cjs').fixture();
+ for(const [i,s] of x.students.entries())s.recipients=[
+  {id:'mother',relation:'모',phone:'0100000000'+(i+1),verified:true},
+  {id:'student',relation:'학생',phone:'0100000000'+(i+4),verified:true}
+ ];
+ const {source}=x;
+ source.entries.pop();
+ if(direct){
+  x.students.push({id:'d',name:'라학생',school:'가상중',grade:'2',identityRevision:'fresh',recipients:[{id:'mother',relation:'모',verified:true,phone:'01000000009'}]});
+  source.entries[1].sourceName='라학생';
+ }
+ source.entries.push({...source.entries[1],id:'cell-3',fingerprint:'next-hour'});
+ source.entries.forEach((entry,i)=>{
+  entry.lesson={...lesson,date:source.date,sourceId:entry.id,room:'8강의실',start:(11+i)+':00',end:(12+i)+':00',reviewReasons:[]};
+ });
+ if(stale)Object.assign(source,{snapshotAt:200,snapshotDiffers:true});
+ const loadSource=(actor,date,signal,audience)=>x.link(actor,source,audience);
+ deps.store.dayHistory=async()=>[...records.values()];
+ deps.store.observeSchedule=async()=>{};
+ const batch=require('../snapshot-functions/alimtalk-batch').createBatch({...deps,loadSource,resolveStudent:x.resolveStudent,reviewStore:x.store});
+ const args={date:source.date,audience:'guardian',mode:'unsent'};
+ return {...x,sent,records,batch,args,loadSource};
+}
+test('an edited sheet position follows the exact current student in both audiences without changing stored links',async()=>{
+ for(const direct of [false,true]){
+  const x=await noticeMoves({direct}),original=structuredClone(x.db.data);
+  const target=direct?'d':'b';
+  const roster=await x.batch.batchRoster('',x.args);
+  assert.deepEqual(roster.rows.map(r=>r.studentId),['a',target]);
+  assert(roster.rows.every(r=>!r.issue&&!r.repair&&r.policyPreview.includes(r.name)));
+  const second=roster.rows.find(r=>r.studentId===target);
+  assert.match(second.policyPreview,/12:00–14:00/);
+  assert(!second.policyPreview.includes('다학생'));
+  const preview=await x.batch.batchPreview('',x.args);
+  const item=preview.items.find(t=>t.studentId===target);
+  assert.equal(item.masked,direct?'010-****-0009':'010-****-0002');
+  assert.equal(item.text,second.policyPreview);
+  const checked={...x.args,previewId:preview.previewId,tickets:[item.ticket]};
+  assert.deepEqual(await x.batch.batchCheck('',checked),{checked:1});
+  if(!direct){
+   const student=await x.batch.batchPreview('',{...x.args,audience:'student',studentIds:['b']});
+   assert.equal(student.items[0].masked,'010-****-0005');
+  }else assert.equal(await x.store.rememberedMapping('banpo','d'),null);
+  assert.deepEqual(x.db.data,original);
+  assert.equal(x.sent.length,0);
+ }
+});
+test('a changed room and time compare against the correct receipt and the departed student stays separate',async()=>{
+ const x=await noticeMoves();
+ const original=(await x.batch.batchRoster('',x.args)).rows.find(r=>r.studentId==='b').policyPreview;
+ const previous=original.replaceAll('8강의실','3강의실').replaceAll('12:00','11:00');
+ for(const [index,id] of ['b','c'].entries()){
+  const name=x.students[index+1].name,text=previous.replaceAll('나학생',name);
+  x.records.set(id,{id,studentId:id,state:'DELIVERED',createdAt:100,academyId:'banpo',date:x.source.date,phone:x.students[index+1].recipients[0].phone,relation:'모',text,version:hash(['banpo',x.source.date,id,text])});
+ }
+ const preview=await x.batch.batchPreview('',{...x.args,mode:'changed'});
+ const current=preview.rows.find(r=>r.studentId==='b');
+ assert.equal(current.issue,'');assert.equal(current.comparisons[0].previous,previous);
+ assert.equal(current.current,original);assert.equal(current.policyPreview,original);
+ assert.match(preview.rows.find(r=>r.studentId==='c').issue,/현재 시간표에 수업 없음/);
+ assert.deepEqual(preview.items.map(r=>r.studentId),['b']);
+ assert.equal(x.sent.length,0);
+});
+test('an outdated snapshot can show edited lessons but yields no deliverable preview and cannot replace newer mappings',async()=>{
+ const x=await noticeMoves({stale:true}),before=structuredClone(x.db.data);
+ x.source.entries[0].id='cell-0';
+ const roster=await x.batch.batchRoster('',x.args);
+ assert.equal(roster.snapshotDiffers,true);
+ assert(roster.rows.every(r=>!r.issue&&!r.repair&&r.policyPreview.includes(r.name)));
+ await assert.rejects(x.batch.batchPreview('',x.args),{code:'SNAPSHOT_OUTDATED'});
+ assert.deepEqual(x.db.data,before);assert.equal(x.sent.length,0);
+});
+test('a roster match is bound to the source, audience, previous occupant, identity and verified numbers',async()=>{
+ for(const change of ['number','owner','edit','identity','school','missing-owner','fingerprint','malformed','duplicate']){
+  const x=await noticeMoves(),p=await x.batch.batchPreview('',x.args),ticket=p.items.find(i=>i.studentId==='b').ticket;
+  const before=await x.link(x.actor,x.source,'guardian');
+  const verify=(audience='guardian')=>verifiedStudentDay({actor:x.actor,date:x.source.date,id:'b',audience,loadSource:async()=>before,resolveStudent:x.resolveStudent,reviewStore:x.store});
+  await assert.rejects(verify('student'));
+  if(change==='number')x.students[1].recipients[0].verified=false;
+  if(change==='owner'){
+   x.db.data.get('timetableStudentMappingDays/'+hash(['banpo',x.source.date,'day'])).assignments[hash('cell-2')].revision='another-review';
+   await assert.rejects(verify(),{code:'MAPPING_CHANGED'});
+  }
+  if(change==='edit'){x.source.entries[1].fingerprint='new-fp';await assert.rejects(verify(),{code:'MAPPING_CHANGED'});}
+  if(change==='identity'){x.students[1].identityRevision='edited';await assert.rejects(verify(),{code:'MAPPING_CHANGED'});}
+  if(change==='school')x.source.entries[1].sourceSchool='다른고1';
+  if(change==='missing-owner')x.students.pop();
+  if(change==='fingerprint')x.source.entries[1].fingerprint='old-fp-c';
+  if(change==='malformed')x.source.entries[1].lesson.reviewReasons.push('원본 학생 행 확인 필요');
+  if(change==='duplicate')x.students.push({...x.students[1],id:'other'});
+  await assert.rejects(x.batch.batchCheck('',{...x.args,previewId:p.previewId,tickets:[ticket]}),{code:'BATCH_CHANGED'},change);
+  assert.equal(x.sent.length,0);
+ }
+});
+
+test('an actual grid overwrite keeps both hours and uses the new classroom for the current recipient only',async()=>{
+ const {parseSnapshot}=require('../snapshot-functions/alimtalk-grid');
+ const x=await noticeMoves(),now=Date.parse('2026-11-07T03:00:00Z'),date='2026-11-07';
+ const {deps,sent}=require('./alimtalk-fixture.cjs').fixture();
+ const grid={},owners={},headers=['1관 1강의실','1관 8강의실'];
+ for(let h=8;h<=23;h++){grid[h]=[[],[]];owners[h]=[[],[]];}
+ const s={schema:1,date,sheet:'11/7(토)',capturedAt:now,data:{headers,version:'v1',grid},owners,rooms:{rooms:headers,rows:[]}};
+ for(const h of [11,12])grid[h]=[['개별 수학 가상T','가학생 가상중2 정규'],['개별 수학 가상T','나학생 가상중2 정규']];
+ const initial=parseSnapshot(s,now);
+ for(const student of x.students.slice(0,2)){
+  const entries=initial.entries.filter(e=>e.sourceName===student.name).map(({id,fingerprint})=>({id,fingerprint}));
+  assert.equal(entries.length,2);
+  await x.store.saveMapping({academyId:'banpo',date,studentId:student.id,verifiedBy:'staff',verifiedAt:now,identityRevision:student.identityRevision,revision:'initial-'+student.id,sourceRevision:'v1',sourceCapturedAt:now,entries},null);
+ }
+ for(const h of [11,12])grid[h]=[[],['개별 수학 가상T','가학생 가상중2 정규']];
+ s.data.version='v2';s.capturedAt+=1000;
+ const previous=await x.store.dayAssignments('banpo',date);
+ const loadSource=async(actor,date,signal,audience)=>x.link(actor,parseSnapshot(s,s.capturedAt,await x.store.dayAssignments('banpo',date)),audience);
+ deps.store.dayHistory=async()=>[];deps.store.observeSchedule=async()=>{};
+ const batch=require('../snapshot-functions/alimtalk-batch').createBatch({...deps,loadSource,resolveStudent:x.resolveStudent,reviewStore:x.store});
+ for(const audience of ['guardian','student']){
+  const input={date,audience,mode:'unsent'};
+  const r=await batch.batchRoster('',input);
+  assert.equal(r.rows.length,1);
+  const [row]=r.rows;
+  assert.equal(row.studentId,'a');assert(!row.issue&&!row.repair);
+  assert.match(row.policyPreview,/11:00–13:00/);assert.match(row.policyPreview,/8강의실/);
+  assert.doesNotMatch(row.policyPreview,/나학생|1강의실/);
+  const preview=await batch.batchPreview('',input);
+  assert.deepEqual(preview.items.map(i=>i.masked),[audience==='guardian'?'010-****-0001':'010-****-0004']);
+  assert.equal(preview.items[0].text,row.policyPreview);
+ }
+ assert.deepEqual(await x.store.dayAssignments('banpo',date),previous);
+ assert.equal(sent.length,0);
+});
+test('unrelated edits to a snapshot keep the existing mapping revision for unchanged lessons',async()=>{
+ const x=await noticeMoves({stale:true});
+ Object.assign(x.source.entries[0],{id:'cell-0',fingerprint:'old-fp-a'});
+ const day=await verifiedStudentDay({actor:x.actor,date:x.source.date,id:'a',audience:'guardian',allowUnchangedCells:true,
+   loadSource:x.loadSource,resolveStudent:x.resolveStudent,reviewStore:x.store});
+ assert.equal(day.mappingRevision,'old-a');
 });

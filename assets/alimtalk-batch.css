@@ -7,6 +7,7 @@
 #studentImageModal #batchRosterStatus{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:8px;color:#536778;font-size:13px}
 #studentImageModal .roster-group{padding:7px;background:var(--paper);border-bottom:1px solid white}
 #studentImageModal .roster-changed{--paper:#fff4c8;--ink:#74530b}
+#studentImageModal .recipient-student .roster-change-label{display:block;width:fit-content;max-width:100%;margin-top:5px;padding:3px 6px;border-radius:5px;background:#ffeb9c;color:#6b4900;font-weight:700;font-size:11px;line-height:1.5}
 #studentImageModal .roster-unsent{--paper:#ffebeb;--ink:#833b43}
 #studentImageModal .roster-sent{--paper:#e2f5e9;--ink:#235940}
 #studentImageModal .roster-pending,#studentImageModal .roster-held{--paper:#edf1f6;--ink:#42556c}
@@ -140,7 +141,10 @@
 /* Name selection and the delivery shortcut are separate, keyboard-accessible controls. */
 #studentImageModal .roster-student-card{display:flex;align-items:center;gap:4px;min-width:0;border-radius:8px;background:rgba(255,255,255,.64)}
 #studentImageModal .roster-student-card .recipient-student{flex:1;min-width:0;width:auto;background:transparent;overflow-wrap:anywhere}
-#studentImageModal .roster-student-card .roster-student-action{flex:none;margin-right:6px;padding:6px 8px;min-height:36px;border:1px solid #b4c9dd;background:white;color:#194b78;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+#studentImageModal .roster-student-card .roster-student-action{flex:none;margin-right:6px;padding:6px 8px;min-height:40px;min-width:40px;border:1px solid #b4c9dd;background:white;color:#194b78;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+#studentImageModal .roster-student-action[aria-busy=true]{cursor:wait;opacity:.7}
+#studentImageModal .roster-unconfirmed{background:#fff4df}
+#studentImageModal .roster-unconfirmed .roster-tiles{grid-template-columns:1fr}
 #studentImageModal .roster-student-action:hover{background:#eaf2ff;border-color:#326c9d}
 #studentImageModal .roster-student-card button:focus-visible{outline:2px solid #285ca3;outline-offset:2px}
 #studentImageModal .roster-pending .roster-tiles,#studentImageModal .roster-failed .roster-tiles,#studentImageModal .roster-unsent .roster-tiles,#studentImageModal .roster-changed .roster-tiles{grid-template-columns:1fr}
@@ -242,6 +246,14 @@
  #studentImageModal .roster-versions :is(h3,pre){padding:7px}
 }
 
+#studentImageModal .day-student-choice{display:grid;gap:12px;color:#182d53;line-height:1.5;white-space:normal}
+#studentImageModal .day-student-choice p{margin:0;color:#52647c;font-size:14px}
+#studentImageModal .day-student-choice button{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;text-align:left;padding:14px 16px;font:inherit;border:1px solid #a7bee5;background:#f5f8ff;color:#163e80;border-radius:10px;cursor:pointer}
+#studentImageModal .day-student-choice button:is(:hover,:focus-visible){background:#eaf1ff;border-color:#345fa8}
+#studentImageModal .day-student-choice button:disabled{cursor:wait;opacity:.65}
+#studentImageModal .day-student-choice small{display:block;color:#465d79;font-size:13px;margin-top:3px}
+#studentImageModal .day-student-choice b{padding:7px 12px;color:white;background:#233e79;border-radius:6px;font-size:14px}
+#studentImageModal .day-student-choice [role=status]:empty{display:none}
 #studentImageModal .card-reference-body:has(.notice-scene){padding:0;border:0;background:none;white-space:normal}
 #studentImageModal .notice-scene{box-sizing:border-box;width:min(100%,calc(43ch + 30px));min-width:0;max-width:100%;padding:14px;background:#e0ecf1;border:1px solid #d0e0e7;border-radius:15px;text-align:left;color:#203549}
 #studentImageModal .notice-scene+.notice-scene{margin-top:12px}
@@ -336,37 +348,19 @@
 #studentImageModal #cardBatchPicker input[type=search]{margin:0}
 #studentImageModal #cardBatchPicker .batch-student-picker{grid-template-columns:minmax(0,1fr) auto}
 #studentImageModal #cardBatchPicker .batch-student-picker>h4{align-self:center}
+#studentImageModal #cardBatchPicker .batch-fold{display:none}
+@media(max-width:720px){
+ #studentImageModal #cardBatchPicker .batch-student-picker>h4{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ #studentImageModal #cardBatchPicker .batch-fold{display:inline-flex;align-items:center;gap:7px;padding:5px 8px;min-height:36px;background:transparent;border:none;color:#305988;font:inherit;font-size:13px;cursor:pointer}
+ #studentImageModal #cardBatchPicker .batch-fold::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:translateY(2px) rotate(-45deg)}
+ #studentImageModal #cardBatchPicker .batch-fold[aria-expanded=false]::after{transform:translateY(-2px) rotate(135deg)}
+ #studentImageModal[data-card-mode=message]:has(#cardAlimtalkPanel[data-bulk=true]:not([hidden])) #cardDeliveryWorkspace:has(#cardBatchPicker .batch-fold[aria-expanded=false]){grid-template-rows:54px minmax(0,1fr)}
+ #studentImageModal #cardBatchPicker:has(.batch-fold[aria-expanded=false]) .batch-student-picker>:not(h4),
+ #studentImageModal #cardBatchPicker:has(.batch-fold[aria-expanded=false]) .batch-comparisons{display:none}
+}
 #studentImageModal #cardBatchPicker .batch-student-picker>.bulk-pick{min-height:30px;font-size:13px}
 #studentImageModal #cardBatchPicker .batch-student-picker>:nth-child(n+3){grid-column:1/-1}
 
-/* Dispatch navigation, roster and message share one work surface. */
-#studentImageModal .dispatch-shell{display:contents}
-#studentImageModal[data-card-mode=message] .dispatch-shell{
- --dispatch-ink:#26376b;--dispatch-rail:#293d78;--dispatch-wash:#f4f5fb;
- display:flex;flex:1;min-width:0;min-height:0;overflow:hidden;border:1px solid #d6dbea;border-radius:18px;
-}
-#studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{
- display:flex;flex-flow:column nowrap;align-items:stretch;justify-content:flex-start;flex:0 0 108px;
- gap:14px;margin:0;padding:12px 8px;overflow:auto;background:var(--dispatch-rail);color:white;border:0;border-radius:0;
-}
-#studentImageModal .dispatch-shell .batch-actions,#studentImageModal .dispatch-shell .recipient-switch{
- display:flex;flex-flow:column nowrap;align-items:stretch;gap:4px;margin:0;
-}
-#studentImageModal .dispatch-shell .batch-actions button{
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;
- border:0;border-radius:12px;background:transparent;color:#e4e9fc;font-size:13px;font-weight:600;
-}
-#studentImageModal .dispatch-shell .batch-actions button:hover{background:#384d89;color:white}
-#studentImageModal .dispatch-shell .batch-actions [aria-current=page]{background:#f0f2ff;color:#243970}
-#studentImageModal .dispatch-shell .recipient-switch{padding:3px;gap:2px;background:#1e305f;border-radius:10px}
-#studentImageModal .dispatch-shell .recipient-switch button{background:transparent;color:#e0e6fa;border:0;border-radius:7px;font-size:12px;min-height:34px;padding:5px}
-#studentImageModal .dispatch-shell .recipient-switch button[aria-pressed=true]{background:#e1e7fb;color:#203564;box-shadow:inset 0 2px 4px #27396b30;transform:translateY(1px)}
-#studentImageModal .dispatch-shell #cardDeliveryWorkspace{min-width:0;border:0;border-radius:0}
-#studentImageModal[data-card-mode=message] .student-list-panel{padding:16px;background:var(--dispatch-wash)}
-#studentImageModal[data-card-mode=message] .student-list-panel #studentImageList{background:transparent}
-#studentImageModal[data-card-mode=message] .student-preview-panel-head{padding:13px 20px;color:var(--dispatch-ink)}
-#studentImageModal[data-card-mode=message] .card-workarea{background:#fcfcfe}
-#studentImageModal .dispatch-shell #noticeBackToRoster{display:none}
 #studentImageModal .dispatch-shell .batch-notice-preview{margin:0;padding:0}
 #studentImageModal .dispatch-shell .batch-student-picker{display:grid;grid-template-columns:1fr;gap:10px}
 #studentImageModal .batch-all-actions{display:flex;align-items:center;gap:5px;grid-column:1/-1}
@@ -429,23 +423,6 @@
 #noticeCalendar #noticeOpenDay{width:100%;min-height:38px;margin-top:auto;background:#304780;color:white;border:0;border-radius:9px;font-size:14px;font-weight:650}
 #noticeCalendar #noticeOpenDay:disabled{opacity:.45;cursor:default}
 #studentImageModal :is(.notice-date-nav,.batch-actions,.recipient-switch,.batch-all-actions,#noticeCalendar) button:focus-visible{outline:3px solid #83a3f3;outline-offset:1px}
-@media(min-width:721px){#studentImageModal[data-card-mode=message] .dispatch-shell #cardDeliveryWorkspace{grid-template-columns:minmax(255px,.85fr) minmax(0,1.45fr)}}
-@media(max-width:720px){
- #studentImageModal[data-card-mode=message] .dispatch-shell{flex-direction:column;border-radius:12px}
- #studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{flex:0 0 auto;flex-direction:column;align-items:stretch;gap:4px;padding:4px 6px;overflow:auto}
- #studentImageModal .dispatch-shell .batch-actions,#studentImageModal .dispatch-shell .recipient-switch{flex-direction:row;gap:2px}
- #studentImageModal .dispatch-shell .batch-actions button,#studentImageModal .dispatch-shell .recipient-switch button{flex:1}
- #studentImageModal .dispatch-shell .batch-actions button{min-height:39px;gap:2px;padding:3px 5px;font-size:11px;white-space:nowrap}
- #studentImageModal .dispatch-shell .batch-actions svg{width:15px;height:15px}
- #studentImageModal .dispatch-shell .recipient-switch{align-self:flex-start;padding:2px}
- #studentImageModal .dispatch-shell .recipient-switch button{min-width:60px;min-height:28px;white-space:nowrap;font-size:12px}
- #studentImageModal[data-card-mode=message] .student-list-panel{padding:8px}
- #studentImageModal[data-card-mode=message] .student-preview-panel-head{padding:7px 10px}
- #studentImageModal .notice-date-nav{padding:2px;gap:0}
- #studentImageModal .notice-date-nav button{min-width:34px;padding:3px 6px;font-size:12px}
- #studentImageModal .card-modal-head{margin-bottom:6px}
- #studentImageModal .dispatch-shell #cardDeliveryWorkspace{flex:1}
-}
 @media(max-width:500px){
  #noticeCalendar .notice-cal-layout{grid-template-columns:1fr}
  #noticeCalendar .notice-cal-detail{border-left:0;border-top:1px solid #e2e6f1;padding:12px 16px}
@@ -461,4 +438,326 @@
  #studentImageModal #noticeSendBar .bulk-send-footer{gap:4px 8px;padding:6px 10px}
  #studentImageModal #noticeSendBar .bulk-selection{flex-basis:100%;font-size:12px}
  #studentImageModal #noticeSendBar .send-action{min-height:34px;padding:6px 9px}
+}
+
+/* Daily dispatch. The audience and workflow stay visible above the student list. */
+#studentImageModal .dispatch-shell{display:contents}
+#studentImageModal #noticeRosterReturn{display:none}
+#studentImageModal #cardBatchPicker .batch-comparisons{margin:12px 0 16px;border-top:1px solid var(--dispatch-line);color:#385071;font-size:13px;line-height:1.6}
+#studentImageModal #cardBatchPicker .batch-comparisons summary{padding:11px 0;font-weight:650;cursor:pointer}
+#studentImageModal #cardBatchPicker .batch-comparisons .change-overview,
+#studentImageModal #cardBatchPicker .batch-comparisons .change-count{display:none}
+#studentImageModal #cardBatchPicker .change-student{padding:12px;border-radius:8px;background:white;margin-bottom:8px;border:1px solid var(--dispatch-line);word-break:keep-all;overflow-wrap:anywhere}
+#studentImageModal #cardBatchPicker .change-student h4{font-size:14px;color:var(--dispatch-ink)}
+#studentImageModal #cardBatchPicker .change-student pre{white-space:pre-wrap;font:inherit}
+#studentImageModal #cardBatchPicker .change-student .change-hold{display:block;color:#84501a;margin:6px 0}
+#studentImageModal #cardBatchPicker .change-title{display:flex;gap:6px}
+#studentImageModal #cardBatchPicker .change-student .change-field{display:flex;gap:6px;flex-wrap:wrap}
+#studentImageModal #cardBatchPicker .change-student .change-field strong{color:#195997}
+#studentImageModal .batch-selected-change{margin:0 0 12px;padding:12px;background:#f2f6fb;border:1px solid var(--dispatch-line);border-radius:10px}
+#studentImageModal .batch-selected-change:empty{display:none}
+#studentImageModal #cardAlimtalkPanel .batch-selected-change .change-lesson{background:transparent;padding:0;margin:7px 0;color:#213e5f;word-break:keep-all;font-size:14px}
+#studentImageModal .batch-selected-change .change-caption{margin:0;font-size:13px;font-weight:600;color:#486381}
+#studentImageModal .batch-selected-change .change-field del{color:#586984;text-decoration:none}
+#studentImageModal .batch-selected-change .change-field strong{color:#125799}
+#studentImageModal #cardAlimtalkPanel .batch-selected-change summary{padding:4px 0;font-size:13px}
+#studentImageModal #cardAlimtalkPanel[data-bulk-mode=history]>h3:first-child{display:none}
+#studentImageModal #studentImageRefreshBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 12px;font-size:13px;font-weight:600}
+#studentImageModal[data-card-mode=message]{
+ --dispatch-ink:#182f50;--dispatch-rail:#1d3559;--dispatch-blue:#234f92;--dispatch-wash:#f5f8fc;
+ --dispatch-line:#dbe3ee;--dispatch-muted:#526783;
+}
+#studentImageModal[data-card-mode=message] .student-img-box{
+ box-sizing:border-box;width:min(1456px,97vw);height:96dvh;max-height:calc(100dvh - 20px);padding:18px 20px 12px;
+ color:var(--dispatch-ink);font-variant-numeric:tabular-nums;
+}
+#studentImageModal[data-card-mode=message] .card-modal-head{gap:10px;margin-bottom:14px}
+#studentImageModal[data-card-mode=message] .card-modal-head .modal-title{font-size:21px;letter-spacing:-.03em;margin-right:6px}
+#studentImageModal[data-card-mode=message] .card-mode-tabs button{font-weight:650;font-size:13px;min-height:36px}
+#studentImageModal[data-card-mode=message] .card-mode-tabs svg{width:17px;height:17px}
+#studentImageModal[data-card-mode=message] #noticeSnapshotInfo{margin-left:auto}
+#studentImageModal #noticeSnapshotInfo:not([hidden])+.notice-source{margin-left:0}
+#studentImageModal[data-card-mode=message] .dispatch-shell{
+ display:flex;flex-flow:column nowrap;flex:1;min-width:0;min-height:0;overflow:hidden;
+ border:1px solid var(--dispatch-line);border-radius:14px;
+}
+#studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:12px;flex:none;
+ margin:0;padding:0 16px 0 10px;background:var(--dispatch-rail);color:white;border:0;border-radius:0;
+}
+#studentImageModal .dispatch-shell :is(.batch-actions,.recipient-switch){
+ display:flex;flex-flow:row nowrap;align-items:center;margin:0;
+}
+#studentImageModal .dispatch-shell .batch-actions{gap:4px;order:-1;align-self:stretch}
+#studentImageModal .dispatch-shell .batch-actions button{
+ display:flex;align-items:center;justify-content:center;gap:7px;min-height:52px;position:relative;
+ padding:0 17px;border:0;border-radius:0;background:transparent;color:#d6e2f2;font-size:14px;font-weight:600;white-space:nowrap;
+}
+#studentImageModal .dispatch-shell .batch-actions svg{width:18px;height:18px}
+#studentImageModal .dispatch-shell .batch-actions button:hover{background:#29466c;color:white}
+#studentImageModal .dispatch-shell .batch-actions [aria-current=page]{background:#2c496f;color:white;font-weight:750}
+#studentImageModal .dispatch-shell .batch-actions [aria-current=page]::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:#9ccdff}
+#studentImageModal .dispatch-shell .recipient-switch{gap:2px;padding:3px;background:#102846;border-radius:9px}
+#studentImageModal .dispatch-shell .recipient-switch::before{content:"발송 대상";color:#d6e2f2;margin:0 10px;font-size:12px;font-weight:600}
+#studentImageModal .dispatch-shell .recipient-switch button{background:transparent;color:#e0ebf9;border:0;border-radius:6px;font-size:13px;min-height:32px;padding:5px 16px;white-space:nowrap}
+#studentImageModal .dispatch-shell .recipient-switch button[aria-pressed=true]{background:white;color:#1a3a67;box-shadow:0 1px 3px #03162d2e}
+#studentImageModal .dispatch-shell #cardDeliveryWorkspace{min-width:0;border:0;border-radius:0}
+#studentImageModal[data-card-mode=message] .student-list-panel{padding:17px 16px 0;background:var(--dispatch-wash);border-color:var(--dispatch-line);gap:9px}
+#studentImageModal[data-card-mode=message] .student-list-panel-title{font-size:16px;font-weight:750;letter-spacing:-.025em;white-space:nowrap}
+#studentImageModal[data-card-mode=message] #studentImageSearch{min-width:0;width:100%;min-height:36px;border:1px solid #ccd8e6;border-radius:8px;background:white;padding:7px 12px;font-size:14px;color:var(--dispatch-ink)}
+#studentImageModal[data-card-mode=message] #studentImageSearch:focus-visible{outline:2px solid #5a82bd;outline-offset:1px}
+#studentImageModal[data-card-mode=message] .student-list-panel .roster-filters{
+ display:flex;align-items:stretch;flex-wrap:nowrap;width:100%;gap:3px;padding:3px;box-sizing:border-box;background:#e7edf5;border-radius:9px
+}
+#studentImageModal[data-card-mode=message] .roster-filters button{flex:1 1 auto;min-width:0;min-height:36px;padding:3px;color:var(--dispatch-muted);font-size:13px;white-space:nowrap;font-weight:550;line-height:1.4}
+#studentImageModal .roster-filters button strong{font-size:14px;font-weight:720}
+#studentImageModal .roster-filters [data-roster-filter=changed] strong{color:#a2510c}
+#studentImageModal .roster-filters [data-roster-filter=sent] strong{color:#12694f}
+#studentImageModal[data-card-mode=message] .roster-filters button[aria-pressed=true]{color:#15375e;font-weight:750;background:white;box-shadow:0 1px 3px #17294322}
+#studentImageModal[data-card-mode=message] #batchRosterStatus{margin:0;color:#596b81;font-size:12px;max-width:100%;max-height:130px;overflow:auto;overflow-wrap:anywhere}
+#studentImageModal #batchRosterStatus summary{cursor:pointer;padding:4px 2px}
+#studentImageModal #batchRosterStatus details[open] div{padding:8px 10px;line-height:1.6;background:#fff7e8;color:#6a4715;border-radius:6px}
+#studentImageModal[data-card-mode=message] .student-list-panel #studentImageList{background:transparent;padding:0 3px 12px 0;max-height:none;scroll-padding:6px}
+#studentImageModal[data-card-mode=message] .roster-group{gap:9px;padding:14px 0;border-top:1px solid var(--dispatch-line)}
+#studentImageModal[data-card-mode=message] .roster-group:first-child{padding-top:2px;border-top:0}
+#studentImageModal .roster-group .roster-heading{padding:0;gap:7px;color:var(--dispatch-ink);font-size:14px;line-height:1.6}
+#studentImageModal .roster-group .roster-heading strong{font-weight:750}
+#studentImageModal .roster-group .roster-heading span{font-size:13px;font-weight:550;color:var(--dispatch-muted)}
+#studentImageModal .roster-changed .roster-heading span{color:#9c4c0a}
+#studentImageModal .roster-sent .roster-heading span{color:#146650}
+#studentImageModal[data-card-mode=message] .roster-group .roster-tiles{gap:6px}
+#studentImageModal[data-card-mode=message] .roster-changed .roster-tiles{flex-direction:column;align-items:stretch}
+#studentImageModal .roster-change-cluster{gap:5px;padding-inline-start:92px}
+#studentImageModal .roster-change-cluster .roster-student-card:first-child{margin-inline-start:-92px;gap:9px}
+#studentImageModal .roster-change-tag{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:83px;min-height:26px;padding:2px 3px;font-size:11.5px;border-radius:6px}
+#studentImageModal #studentImageList .roster-hall{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:start;gap:6px}
+#studentImageModal #studentImageList .roster-hall h4{font-weight:650;color:var(--dispatch-muted);font-size:12px;margin:0;padding:9px 0 0;line-height:16px;word-break:keep-all}
+#studentImageModal .roster-group .hall-students{gap:5px}
+#studentImageModal[data-card-mode=message] .roster-group .recipient-student{
+ min-height:34px;min-width:48px;padding:5px 9px;line-height:1.3;border:1px solid #d6e1ec;border-radius:7px;text-align:center;background:white;
+ font-size:13px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;color:#294365;font-weight:550;
+}
+#studentImageModal[data-card-mode=message] .roster-changed .recipient-student{border-color:#eddbb4;color:#784916;background:#fffbef}
+#studentImageModal[data-card-mode=message] .roster-sent .recipient-student{border-color:#d3e7e0;color:#23604f;background:#eef8f4}
+#studentImageModal[data-card-mode=message] .roster-group .recipient-student:hover{border-color:#6187bb;background:#edf5ff;color:#173d70}
+#studentImageModal[data-card-mode=message] .roster-group .recipient-student[aria-pressed=true]{background:var(--dispatch-blue);color:#fff;border-color:var(--dispatch-blue);box-shadow:0 1px 3px #17417024}
+#studentImageModal[data-card-mode=message] .roster-group .recipient-student:active{transform:scale(.96)}
+#studentImageModal[data-card-mode=message] .student-preview-panel-head{padding:13px 20px;color:var(--dispatch-ink);gap:10px;border-color:var(--dispatch-line)}
+#studentImageModal[data-card-mode=message] .student-preview-panel-head>div{flex:1;min-width:0;gap:10px}
+#studentImageModal[data-card-mode=message] .student-preview-panel-title{color:var(--dispatch-ink);font-size:18px;font-weight:750;line-height:1.5;letter-spacing:-.02em;overflow-wrap:anywhere}
+#studentImageModal[data-card-mode=message] .student-preview-panel-title span{color:var(--dispatch-muted);font-size:14px;font-weight:550}
+#studentImageModal #rosterDetail{flex:1;min-width:0;gap:8px}
+#studentImageModal #rosterDetail:empty{display:none}
+#studentImageModal #rosterDetail .notice-status{font-size:13px;line-height:1.5;border-radius:6px;overflow-wrap:anywhere}
+#studentImageModal #rosterDetail .notice-status[data-tone=changed]{background:#fff1d9;color:#8a480a}
+#studentImageModal #rosterDetail :is(.roster-student-action,.roster-live-action){margin-left:auto;min-height:38px;padding:7px 15px;border:1px solid #b9cbe2;border-radius:8px;color:#244d82;background:#f1f6fd;font-size:14px;font-weight:700;cursor:pointer}
+#studentImageModal #rosterDetail [data-intent=send]{background:#20549d;color:white;border-color:#20549d}
+#studentImageModal #rosterDetail [data-intent=send]:hover{background:#174580}
+#studentImageModal #rosterDetail button:active{transform:scale(.97)}
+#studentImageModal #rosterDetail .notice-identity-review{width:100%;max-height:116px;overflow:auto;font-size:13px;line-height:1.55}
+#studentImageModal .notice-identity-review summary{cursor:pointer;font-weight:650;color:#305985;padding:4px 0}
+#studentImageModal[data-card-mode=message] .card-workarea{background:#fafbfd;padding:18px 20px;container-type:inline-size}
+#studentImageModal[data-card-mode=message] #cardEditorSidebar:has(#cardAlimtalkPanel[hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;max-width:530px}
+#studentImageModal #cardEditorSidebar:has(#cardAlimtalkPanel:not([hidden])) #noticeStudentInfo,
+#studentImageModal .student-preview-panel:has(#rosterDetail:empty) #noticeStudentInfo{display:none}
+#studentImageModal #noticeStudentInfo{min-width:0;color:var(--dispatch-ink)}
+#studentImageModal :is(#rosterSchedule,.notice-changes) h3,#studentImageModal .card-reference-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:16px;font-weight:750;letter-spacing:-.02em;line-height:1.6;margin:0 0 10px}
+#studentImageModal :is(#rosterSchedule,.notice-changes) h3 span{font-size:12px;font-weight:550;letter-spacing:0;color:var(--dispatch-muted)}
+#studentImageModal #rosterSchedule>div,#studentImageModal #rosterComparison .change-lesson{
+ min-width:0;padding:14px;background:white;border:1px solid var(--dispatch-line);border-radius:10px;
+ font-size:14px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;
+}
+#studentImageModal #rosterSchedule>div+div{margin-top:8px}
+#studentImageModal #rosterSchedule>div strong{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:17px;color:#1b4d85}
+#studentImageModal #rosterSchedule>div span{font-size:13px;color:#294567}
+#studentImageModal #rosterSchedule p,#studentImageModal #rosterComparison p{margin:5px 0 0;color:#465c76;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+#studentImageModal #rosterComparison .notice-changes{gap:8px;color:var(--dispatch-ink)}
+#studentImageModal #rosterComparison .notice-changes h3{margin-bottom:2px}
+#studentImageModal #rosterComparison .change-title{display:flex;gap:7px;align-items:center}
+#studentImageModal #rosterComparison .change-tag{display:inline-block;border-radius:5px;padding:2px 6px;background:#edf2f8;color:#345b83;font-size:12px;font-weight:700}
+#studentImageModal #rosterComparison .change-tag.add{background:#e1f4ee;color:#145f51}
+#studentImageModal #rosterComparison .change-tag.remove{background:#fcebe7;color:#90392e}
+#studentImageModal #rosterComparison .change-field{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px 8px;margin-top:10px;padding-top:9px;border-top:1px solid #e7edf4}
+#studentImageModal #rosterComparison .change-field>span:first-child{grid-column:1/-1;color:var(--dispatch-ink);font-size:13px;font-weight:700}
+#studentImageModal #rosterComparison .change-field del{text-decoration:none;color:#5b6b80}
+#studentImageModal #rosterComparison .change-field :is(del,strong){font-size:15px;line-height:1.45}
+#studentImageModal #rosterComparison .change-field :is(del,strong)::before{display:block;margin-bottom:3px;font-size:11px;line-height:1.45;font-weight:600}
+#studentImageModal #rosterComparison .change-field del::before{content:'이전 안내';color:#62758c}
+#studentImageModal #rosterComparison .change-field strong::before{content:'변경 후'}
+#studentImageModal #rosterComparison .change-field>span:nth-child(3){align-self:end;padding-bottom:1px;color:#7189a4;font-size:16px}
+#studentImageModal #rosterComparison .change-field strong{color:#155ca3}
+#studentImageModal #rosterComparison small{display:block;margin-top:9px;color:var(--dispatch-muted);font-size:13px}
+#studentImageModal #rosterComparison .notice-versions{margin:4px 0 10px}
+#studentImageModal .notice-versions summary{color:#355d87;padding:8px 0;margin:0;font-size:13px}
+#studentImageModal #rosterComparison .roster-versions{grid-template-columns:minmax(0,1fr);gap:6px}
+#studentImageModal #rosterComparison .roster-versions :is(h3,pre){font-size:13px;padding:8px 10px}
+#studentImageModal #rosterTools{margin-top:20px;border-top:1px solid var(--dispatch-line)}
+#studentImageModal #rosterTools summary{cursor:pointer;padding:13px 0 10px;font-size:14px;font-weight:700;color:#2f4665}
+#studentImageModal #rosterTools button{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:41px;padding:9px 4px;color:#35536f;background:transparent;border:0;border-radius:6px;text-align:left;font:inherit;font-size:14px;cursor:pointer}
+#studentImageModal #rosterTools button svg{flex:none;color:#537397}
+#studentImageModal #rosterTools button::after{content:"";width:6px;height:6px;transform:rotate(45deg);border:solid currentColor;border-width:1.5px 1.5px 0 0;margin:0 5px 0 auto}
+#studentImageModal #rosterTools button:hover{background:#eaf1fa}
+#studentImageModal #rosterTools button:active{background:#dfeaf6}
+#studentImageModal #rosterTools .roster-contact-action::before{content:"";width:17px;height:17px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23537397' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3h12v18H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 8h4M3 16h4M10 17q3-5 6 0'/%3E%3Ccircle cx='13' cy='10' r='2'/%3E%3C/svg%3E")}
+#studentImageModal[data-card-mode=message] #cardMessageReference{min-width:0}
+#studentImageModal[data-card-mode=message] #cardMessageReference .notice-scene{width:100%;max-width:520px;margin-inline:auto}
+#studentImageModal[data-card-mode=message] .notice-scene pre.notice-message{text-wrap:pretty}
+#studentImageModal[data-card-mode=message] .card-actions{padding-top:10px}
+#studentImageModal[data-card-mode=message] .card-actions .close-card{min-height:38px;padding:7px 18px}
+#studentImageModal .dispatch-shell #noticeBackToRoster{display:none}
+#studentImageModal[data-card-mode=message] #noticeStudentInfo:has(.notice-exclusion)+#cardMessageReference{display:none}
+#studentImageModal #noticeStudentInfo:has(.notice-exclusion){grid-column:1/-1}
+#studentImageModal #noticeStudentPager{display:flex;gap:6px;align-items:center;margin-left:auto;font-size:13px;font-variant-numeric:tabular-nums}
+#studentImageModal #noticeStudentPager[hidden],
+#studentImageModal:has(#cardAlimtalkPanel:not([hidden]),.card-test-tools[open]) #noticeStudentPager{display:none}
+#studentImageModal #noticeStudentPager output{min-width:64px;color:#445976;text-align:center}
+#studentImageModal #noticeStudentPager button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:38px;padding:4px 10px;gap:4px;font-size:13px;border:0;background:transparent;color:#244e83}
+#studentImageModal #noticeStudentPager button:hover:not(:disabled){background:#eaf1fa}
+#studentImageModal #noticeStudentPager button:disabled{color:#8493a6;cursor:default}
+#studentImageModal .student-preview-panel:has(#cardAlimtalkPanel:not([hidden])) #rosterDetail [data-intent=send]{display:none}
+#studentImageModal #rosterTools:not([open]) :is(#rosterContact,.notice-student-actions){display:none}
+@container (min-width:680px){
+ #studentImageModal #noticeStudentInfo:has(.notice-exclusion){display:grid;grid-template-columns:minmax(0,1.4fr) minmax(240px,1fr);gap:30px}
+ #studentImageModal #noticeStudentInfo:has(.notice-exclusion) #rosterTools{margin:0;border:0}
+ #studentImageModal #noticeStudentInfo:has(.notice-exclusion) #rosterTools summary{padding-top:3px}
+}
+@media(max-width:720px){
+ #studentImageModal[data-notice-pane=list] #noticeStudentPager{display:none}
+ #studentImageModal #noticeStudentPager{gap:0}
+ #studentImageModal #noticeStudentPager button{min-height:40px;padding:0 4px}
+ #studentImageModal #noticeStudentPager button span{display:none}
+ #studentImageModal #noticeStudentPager output{min-width:45px}
+ #studentImageModal .card-test-tools summary{padding-inline:4px}
+}
+@media(max-width:370px){
+ #studentImageModal[data-card-mode=message] .card-actions{gap:4px}
+ #studentImageModal[data-card-mode=message] .card-actions .close-card{padding-inline:10px}
+}
+@container (min-width:680px){
+ #studentImageModal[data-card-mode=message] #cardEditorSidebar:has(#cardAlimtalkPanel[hidden]):has(#noticeStudentInfo){grid-template-columns:minmax(250px,1fr) minmax(375px,1.48fr);gap:22px;max-width:956px}
+ #studentImageModal #cardEditorSidebar:has(#cardAlimtalkPanel[hidden]) #cardMessageReference{grid-column:2}
+ #studentImageModal[data-card-mode=message] #cardMessageReference .notice-scene{padding:14px 16px 16px}
+}
+@container (max-width:679px){
+ #studentImageModal #rosterSchedule{display:none}
+ #studentImageModal #rosterTools{margin:0;border:0}
+ #studentImageModal #rosterTools summary{padding:8px 2px}
+ #studentImageModal #rosterComparison .roster-versions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #studentImageModal #rosterComparison .change-lesson{padding:10px 12px}
+ #studentImageModal #rosterComparison .change-lesson:has(.change-field) small{display:block;margin-top:6px}
+ #studentImageModal #rosterComparison .change-field{margin-top:6px;padding-top:6px;gap:2px 6px}
+ #studentImageModal #rosterComparison .change-field :is(del,strong){font-size:14px}
+ #studentImageModal #rosterComparison .notice-versions{margin-bottom:0}
+ #studentImageModal #cardEditorSidebar:has(#cardAlimtalkPanel[hidden]){gap:8px}
+}
+@media(min-width:721px){
+ #studentImageModal[data-card-mode=message] .dispatch-shell #cardDeliveryWorkspace{grid-template-columns:clamp(320px,34%,478px) minmax(0,1fr)}
+}
+@media(max-width:1180px){
+ #studentImageModal[data-card-mode=message] .student-img-box{padding:14px 12px 10px;width:98vw}
+ #studentImageModal[data-card-mode=message] .card-modal-head{gap:7px;margin-bottom:10px}
+ #studentImageModal[data-card-mode=message] .card-modal-head .modal-title{font-size:18px;margin-right:0}
+ #studentImageModal[data-card-mode=message] .card-mode-tabs button{gap:5px;padding:4px 6px}
+ #studentImageModal[data-card-mode=message] .student-list-panel{padding:12px 10px 0}
+ #studentImageModal[data-card-mode=message] .roster-filters button strong{display:block}
+ #studentImageModal[data-card-mode=message] .student-preview-panel-head{padding:10px 12px}
+ #studentImageModal[data-card-mode=message] .card-workarea{padding:12px}
+ #studentImageModal[data-card-mode=message] #studentImageRefreshBtn{width:38px;padding:0}
+ #studentImageModal[data-card-mode=message] #studentImageRefreshBtn span{display:none}
+}
+@media(max-width:940px){
+ #studentImageModal .dispatch-shell .batch-actions button{font-size:13px;padding:0 10px}
+ #studentImageModal .dispatch-shell .recipient-switch::before{display:none}
+ #studentImageModal[data-card-mode=message] .card-modal-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto}
+ #studentImageModal[data-card-mode=message] .card-mode-tabs{justify-self:start}
+ #studentImageModal[data-card-mode=message] #noticeSnapshotInfo{grid-column:3/-1;grid-row:1}
+ #studentImageModal[data-card-mode=message] .notice-source{grid-column:1/3;grid-row:2;margin-left:0;justify-self:start}
+ #studentImageModal[data-card-mode=message] .notice-date-nav{grid-area:2/3}
+ #studentImageModal[data-card-mode=message] #studentImageRefreshBtn{grid-area:2/4}
+ #studentImageModal[data-card-mode=message] .student-preview-panel-title{font-size:16px}
+ #studentImageModal[data-card-mode=message] #rosterDetail{flex-basis:auto}
+}
+@media(max-width:720px){
+ #studentImageModal[data-card-mode=message] .student-img-box{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;padding:calc(9px + env(safe-area-inset-top)) 10px calc(6px + env(safe-area-inset-bottom));border-radius:0}
+ #studentImageModal[data-card-mode=message] .dispatch-shell{border-radius:12px}
+ #studentImageModal[data-card-mode=message] .dispatch-shell .batch-bar{flex-flow:column nowrap;align-items:stretch;gap:3px;padding:5px 4px 0}
+ #studentImageModal .dispatch-shell .batch-actions{order:0;gap:1px}
+ #studentImageModal .dispatch-shell .batch-actions button{flex:1;min-height:40px;font-size:12px;gap:4px;padding:3px 1px}
+ #studentImageModal .dispatch-shell .batch-actions svg{width:15px;height:15px}
+ #studentImageModal .dispatch-shell .recipient-switch{align-self:stretch;justify-content:center;gap:3px}
+ #studentImageModal .dispatch-shell .recipient-switch button{flex:1;min-height:34px;padding:3px 5px;font-size:13px}
+ #studentImageModal[data-card-mode=message] .card-modal-head{display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;gap:6px 4px}
+ #studentImageModal[data-card-mode=message] .card-modal-head .modal-title{font-size:17px}
+ #studentImageModal[data-card-mode=message] .card-mode-tabs{margin-left:auto}
+ #studentImageModal[data-card-mode=message] .card-mode-tabs button{font-size:12px;min-height:32px;padding:4px 6px}
+ #studentImageModal[data-card-mode=message] .card-modal-head .card-mode-tabs svg{padding:2px;width:16px;height:16px}
+ #studentImageModal[data-card-mode=message] #noticeSnapshotInfo:not([hidden]){order:5;margin:0 0 0 auto;min-height:20px;gap:6px;justify-content:flex-end}
+ #studentImageModal[data-card-mode=message] .notice-source{margin:0;gap:0;padding:2px}
+ #studentImageModal[data-card-mode=message] .notice-source button{padding:3px 7px;font-size:12px;min-height:36px}
+ #studentImageModal[data-card-mode=message] .notice-date-nav{padding:2px;gap:0;flex:auto;justify-content:center}
+ #studentImageModal .notice-date-nav button{flex:auto;min-width:32px;padding:3px 4px;font-size:12px;min-height:36px}
+ #studentImageModal[data-card-mode=message] #studentImageRefreshBtn{flex:none}
+ #studentImageModal .dispatch-shell #cardDeliveryWorkspace{flex:1}
+ #studentImageModal[data-card-mode=message] .student-list-panel{padding:12px 11px 0;gap:8px}
+ #studentImageModal[data-card-mode=message] #studentImageSearch{font-size:16px;min-height:39px}
+ #studentImageModal[data-card-mode=message] .roster-filters button{font-size:12px;min-height:40px}
+ #studentImageModal[data-card-mode=message] .roster-group .recipient-student{min-height:40px;padding:6px 10px;font-size:14px}
+ #studentImageModal #studentImageList .roster-hall h4{padding-top:12px}
+ #studentImageModal[data-card-mode=message] .student-preview-panel-head{gap:6px;padding:10px}
+ #studentImageModal[data-card-mode=message] .student-preview-panel-head>div{gap:5px 8px}
+ #studentImageModal[data-card-mode=message] .student-preview-panel-title span{display:none}
+ #studentImageModal[data-card-mode=message] #rosterDetail{gap:5px}
+ #studentImageModal #rosterDetail :is(.roster-student-action,.roster-live-action){min-height:40px;font-size:13px;padding:6px 10px}
+ #studentImageModal #rosterDetail .notice-status{font-size:12px;padding:4px 7px}
+ #studentImageModal[data-card-mode=message] .card-workarea{padding:12px}
+ #studentImageModal[data-card-mode=message] .card-actions{padding-top:5px}
+ #studentImageModal[data-card-mode=message] .card-actions .close-card{min-height:40px}
+ #studentImageModal[data-card-mode=message][data-notice-pane=list]:not(:has(#cardAlimtalkPanel:not([hidden]))) #cardDeliveryWorkspace,
+ #studentImageModal[data-card-mode=message]:is([data-notice-pane=detail],:has(#cardAlimtalkPanel:not([hidden]))):not(:has(#cardBatchPicker:not(:empty))) #cardDeliveryWorkspace{grid-template-rows:minmax(0,1fr)}
+ #studentImageModal[data-card-mode=message][data-notice-pane=list]:not(:has(#cardAlimtalkPanel:not([hidden]))) .student-preview-panel,
+ #studentImageModal[data-card-mode=message]:is([data-notice-pane=detail],:has(#cardAlimtalkPanel:not([hidden]))):not(:has(#cardBatchPicker:not(:empty))) .student-list-panel{display:none}
+ #studentImageModal[data-card-mode=message][data-notice-pane=detail]:not(:has(#cardAlimtalkPanel[data-bulk=true]:not([hidden]))) #noticeRosterReturn{
+  display:inline-flex;align-items:center;gap:1px;padding:4px 6px 4px 2px;min-height:40px;background:none;border:0;color:#305988;font-weight:650;font-size:13px;cursor:pointer
+ }
+}
+@media(max-width:370px){
+ #studentImageModal .dispatch-shell .batch-actions svg{display:none}
+ #studentImageModal[data-card-mode=message] .card-mode-tabs button{padding:4px;font-size:11px}
+ #studentImageModal[data-card-mode=message] .notice-source button{padding:2px 5px}
+ #studentImageModal[data-card-mode=message] .student-list-panel{padding-inline:7px}
+ #studentImageModal[data-card-mode=message] .roster-filters button{font-size:11px}
+ #studentImageModal[data-card-mode=message] .card-workarea{padding:9px}
+}
+@media(max-height:560px){
+ #studentImageModal[data-card-mode=message] .student-img-box{overflow:auto;min-height:0}
+ #studentImageModal[data-card-mode=message] .dispatch-shell{min-height:310px;overflow:visible}
+}
+@media(min-width:721px) and (max-height:560px){
+ #studentImageModal[data-card-mode=message] .student-img-box{
+  width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;padding:5px max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));border-radius:0
+ }
+ #studentImageModal[data-card-mode=message] .card-modal-head{display:flex;flex-flow:row wrap;gap:4px;margin-bottom:5px}
+ #studentImageModal[data-card-mode=message] .card-modal-head .modal-title{display:none}
+ #studentImageModal[data-card-mode=message] .card-mode-tabs button{min-height:32px;font-size:12px;padding:3px 5px}
+ #studentImageModal[data-card-mode=message] .card-mode-tabs svg{display:none}
+ #studentImageModal[data-card-mode=message] .notice-source button{padding:3px 6px}
+ #studentImageModal[data-card-mode=message] .notice-date-nav button{padding:3px 5px;min-width:38px;font-size:12px}
+ #studentImageModal[data-card-mode=message] .notice-date-nav{padding:1px}
+ #studentImageModal[data-card-mode=message] #noticeSnapshotInfo[hidden]+.notice-source{margin-left:auto}
+ #studentImageModal[data-card-mode=message] .dispatch-shell{min-height:200px;overflow:hidden}
+ #studentImageModal #noticeSendBar .bulk-send-footer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;padding:5px 8px}
+ #studentImageModal #noticeSendBar .bulk-send-footer :is(.bulk-pick,.bulk-selection){grid-column:1;font-size:12px;line-height:1.4}
+ #studentImageModal #noticeSendBar .bulk-guidance{grid-column:1/-1;font-size:12px}
+ #studentImageModal #noticeSendBar .send-action{grid-area:1/2/3/3;min-height:38px;padding:6px 9px;font-size:13px}
+ #studentImageModal .dispatch-shell .batch-actions button{min-height:41px}
+ #studentImageModal[data-card-mode=message] .student-list-panel{padding:6px 8px 0;gap:5px}
+ #studentImageModal[data-card-mode=message] .student-list-panel .roster-filters button{padding-inline:3px;font-size:12px}
+ #studentImageModal[data-card-mode=message] .student-list-panel .roster-filters button strong{display:inline}
+ #studentImageModal[data-card-mode=message] .student-preview-panel-head{padding:5px 10px;max-height:42%;overflow:auto}
+ #studentImageModal[data-card-mode=message] .card-workarea{padding:9px}
+ #studentImageModal[data-card-mode=message] .card-actions{padding-top:4px}
+ #studentImageModal[data-card-mode=message] .card-actions button{min-height:34px;padding-block:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ #studentImageModal .dispatch-shell button:active{transform:none}
 }

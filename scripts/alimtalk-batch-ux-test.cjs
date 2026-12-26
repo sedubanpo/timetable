@@ -250,3 +250,20 @@ for(const audience of ['guardian','student']){
   }finally{s.dom.window.close();}
  });
 }
+
+test('a second timetable edit after reviewing a student stops the shortcut before delivery',async()=>{
+ for(const channel of ['ATA','LMS']){
+  const calls=[],updates=[];
+  const s=setup(async action=>{
+   calls.push(action);
+   return {...preview,items:[{...preview.items[0],channel,text:'수학 15:00 · 2강의실'}]};
+  },u=>updates.push(u));
+  try{
+   await s.ui.quickSend('changed',{studentId:'s',name:'가상학생',reviewed:{ATA:'수학 15:00 · 1강의실',LMS:'수학 15:00 · 1강의실'}});
+   assert.deepEqual(calls,['batchPreview']);
+   assert.match(s.host.textContent,/미리본 뒤 원본 시간표/);
+   assert.equal(updates.length,1);
+   assert.equal(updates[0].submitted,false);
+  }finally{s.w.close();}
+ }
+});
