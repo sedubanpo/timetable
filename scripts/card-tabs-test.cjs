@@ -186,3 +186,43 @@ for(const file of ['Index.html','docs/index.html']){
   w.cardNoticeSource='live';w.filterStudentImageList();assert(banner.hidden);
  });
 }
+
+for(const file of ['Index.html','docs/index.html']){
+ test(file+' rechecks saved rosters when the grid finishes loading or a live read discovers a later edit',async t=>{
+  const {window:w,document:d,evaluate}=openTimetablePage(file,t);
+  const calls=[],actor={getIdToken:async()=>'mock'};
+  evaluate(require('node:fs').readFileSync(require.resolve('../assets/alimtalk-ui.js'),'utf8'));
+  w.getLiveFirebaseAuth=async()=>({currentUser:actor});
+  w.getScheduleSessionKey=()=>'demo';
+  w.attendanceDateKey=()=> '2026-12-26';
+  w.TimetableAlimtalk=require('../assets/alimtalk-contract');
+  evaluate("currentSheetName='12/26(토)';studentCardMode='message';selectedStudentForImage='가학생';lastSuccessfulSchedule=null");
+  d.getElementById('studentImageModal').style.display='flex';
+  w.renderStudentImagePreview=()=>{};
+  w.fetch=async(_url,init)=>{
+   const {action,input}=JSON.parse(init.body);
+   calls.push([action,input.sourceMode,input.gridVersion]);
+   const rows=[{name:'가학생',state:'unsent',studentId:'id0',policyPreview:'현재 수업 안내'}];
+   const body=input.sourceMode==='live'?{rows,liveGridVersion:'v3'}:{rows,snapshotAt:Date.now()-10000,snapshotDiffers:!!input.gridVersion&&input.gridVersion!=='v1'};
+   return {ok:true,json:async()=>body};
+  };
+  const reuse=()=>w.reloadCardRoster({reuse:true,background:true});
+  await reuse();
+  const label=d.querySelector('#noticeSnapshotInfo span');
+  assert.doesNotMatch(label.textContent,/원본 변경/);
+  evaluate("lastSuccessfulSchedule={session:'demo',sheet:currentSheetName,data:{version:'v2_T_filter'}}");
+  await reuse();await reuse();
+  assert.match(label.textContent,/원본 변경/);
+  assert(d.querySelector('#rosterDetail .roster-live-action'));
+  assert.equal(d.querySelector('#rosterDetail [data-intent=send]'),null);
+  evaluate("cardNoticeSource='live'");await reuse();
+  evaluate("cardNoticeSource='snapshot'");await reuse();
+  assert.match(label.textContent,/원본 변경/);
+  assert.deepEqual(calls,[
+   ['batchRoster','snapshot',undefined],['batchRoster','snapshot','v2'],['batchRoster','live',undefined],['batchRoster','snapshot','v3']
+  ]);
+  evaluate("currentSheetName='12/27(일)'");assert.equal(w.noticeGridVersion(),'');
+  evaluate("currentSheetName='12/26(토)';lastSuccessfulSchedule.data.version='v4'");assert.equal(w.noticeGridVersion(),'v4');
+  w.getScheduleSessionKey=()=>'other';assert.equal(w.noticeGridVersion(),'');
+ });
+}

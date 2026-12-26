@@ -19,7 +19,27 @@ function setCardNoticeSource(mode){
   if(bulkMode==='history')openCardBulk('history');
  }
 }
-function rosterKey(){return JSON.stringify(cardBatchContext());}
+// The timetable may still be loading when the dialog opens. Scope the
+// saved roster to the live revision used in its comparison, not just the date.
+var lastNoticeOrigin=null;
+function displayedNoticeVersion(){
+ const grid=typeof lastSuccessfulSchedule!=='undefined'&&lastSuccessfulSchedule;
+ const version=grid&&grid.sheet===currentSheetName&&grid.session===getScheduleSessionKey()&&grid.data?.version;
+ return typeof version==='string'?version.split('_T_')[0]:'';
+}
+function rememberNoticeOrigin(version){
+ if(cardNoticeSource!=='live'||typeof version!=='string'||!version)return;
+ lastNoticeOrigin={session:cardBatchContext().session,sheet:currentSheetName,displayed:displayedNoticeVersion(),version};
+}
+function noticeGridVersion(){
+ const displayed=displayedNoticeVersion(),live=lastNoticeOrigin;
+ return live&&live.session===cardBatchContext().session&&live.sheet===currentSheetName&&live.displayed===displayed?live.version:displayed;
+}
+function rosterKey(){
+ const ctx=cardBatchContext();
+ if(ctx.sourceMode==='snapshot')ctx.gridVersion=noticeGridVersion();
+ return JSON.stringify(ctx);
+}
 var cardRosterCache=new Map(),cardRosterCacheScope='';
 function acceptCardRoster(rows,key,studentIds,snapshotAt,snapshotDiffers){
  if(key!==rosterKey()||!isStudentImageModalOpen()||studentCardMode!=='message'||!Array.isArray(rows))return;
@@ -400,7 +420,8 @@ async function refreshNoticeSnapshotFromHeader(){
  const task={key,pending:true,failed:false};noticeSnapshotSave=task;
  updateNoticeSnapshotInfo(entry);
  try{
-  const saved=await saveCurrentNoticeSnapshot(false);
+  // A direct live read may be newer than the grid behind the dialog.
+  const saved=await saveCurrentNoticeSnapshot(!displayedNoticeVersion()||displayedNoticeVersion()!==noticeGridVersion());
   if(key!==rosterKey()||!isStudentImageModalOpen())return;
   task.failed=!saved;
   if(saved){resetCardAlimtalk();filterStudentImageList();}

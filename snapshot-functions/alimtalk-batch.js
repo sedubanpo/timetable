@@ -170,11 +170,14 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   ...(r.state==='unsent'&&!r.issue?{waitReason:waitReason(r)}:{}),
   ...(r.policyPreview?{policyPreview:r.text,...(r.smsPreview?{smsPreview:r.smsPreview,smsOnly:r.smsOnly}:{})}:{}),
   ...(r.state==='changed'?{current:r.text,comparisons:r.comparisons,...(r.absentSubjects?.length?{absentSubjects:r.absentSubjects}:{}),...(r.stoppedWithoutLessons?{stoppedWithoutLessons:true}:{})}:{}),failed:!!r.failed,trackingMissing:(r.past||[]).some(x=>outstanding.has(x.state)&&(!x.messageId||!x.groupId))});
+ // Let the open dispatch window compare a freshly read grid with its saved
+ // copy even when the main timetable loaded first or has not finished loading.
+ const liveVersion=ref=>ref?.source==='live' && typeof ref.version==='string'?{liveGridVersion:ref.version}:{};
  async function roster(session,input){
   const a=await reviewer(session);validate(input);await store.rate(a.uid,'batchRoster',now(),30);
-  const {rows,sourceProblem,snapshotAt,snapshotDiffers}=await scan(a,input,input.studentIds,true);const access=await reviewer(session);
+  const {rows,sourceProblem,snapshotAt,snapshotDiffers,snapshotRef}=await scan(a,input,input.studentIds,true);const access=await reviewer(session);
   if(!access.canSendTimetable)for(const row of rows)delete row.schoolChoices;
-  return {rows:rows.map(summary),...(snapshotAt?{snapshotAt,snapshotDiffers:!!snapshotDiffers}:{}),...(sourceProblem?{sourceProblem}:{})};
+  return {rows:rows.map(summary),...liveVersion(snapshotRef),...(snapshotAt?{snapshotAt,snapshotDiffers:!!snapshotDiffers}:{}),...(sourceProblem?{sourceProblem}:{})};
  }
  async function prepare(session,input){
   const {date,audience,mode}=input;
@@ -195,13 +198,13 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
     const n=r.items.filter(x=>x.state==='unsent').length;
     return n?[{name:r.name,count:n,text:r.text}]:[];
    }):[];
-   return {date,audience,mode,...(snapshotAt?{snapshotAt,snapshotDiffers:!!snapshotDiffers}:{}),readOnly:true,eligibleStudents,changes,rows:rows.map(summary),items:[]};
+   return {date,audience,mode,...liveVersion(snapshotRef),...(snapshotAt?{snapshotAt,snapshotDiffers:!!snapshotDiffers}:{}),readOnly:true,eligibleStudents,changes,rows:rows.map(summary),items:[]};
   }
   const previewId=randomUUID(),expires=now()+15*60000;
   await actor(session);
   if(tickets.length&&!snapshotDiffers)await store.savePreview(previewId,{kind:'bulk',academyId:a.academyId,actor:a.uid,date,audience,mode,expires,snapshotRef,
    tickets:Object.fromEntries(tickets.map(x=>[x.ticket,x.studentId]))});
-  return {date,audience,mode,...(snapshotAt?{snapshotAt,snapshotDiffers:!!snapshotDiffers}:{}),batchSize:40,previewId,expires,changes,rows:rows.map(summary),items:tickets.map(x=>({
+  return {date,audience,mode,...liveVersion(snapshotRef),...(snapshotAt?{snapshotAt,snapshotDiffers:!!snapshotDiffers}:{}),batchSize:40,previewId,expires,changes,rows:rows.map(summary),items:tickets.map(x=>({
    ticket:x.ticket,studentId:x.studentId,name:x.name,relation:x.recipient.relation,masked:rules.mask(x.recipient.phone),previous:x.previous,...(x.recipient.channel==='LMS'?{channel:'LMS',text:require('./alimtalk-fallback').fallbackText(x.variables)}:{text:x.text}),retry:x.lastState==='FAILED'
   }))};
  }

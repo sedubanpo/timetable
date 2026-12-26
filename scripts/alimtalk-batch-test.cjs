@@ -385,3 +385,17 @@ test('both audiences group students by attended buildings and ignore cancelled l
   assert.deepEqual(rows.map(r=>r.building),['1관','혼합','관 미확인']);
  }
 });
+
+test('a live read identifies its revision for subsequent snapshot comparisons without returning the sheet or tickets in the roster',async()=>{
+ const x=setup(1);
+ x.src.snapshotRef={source:'live',sheet:'test',version:'new-live-grid'};
+ const r=await x.b.batchRoster('',{...x.base,sourceMode:'live'});
+ assert.equal(r.liveGridVersion,'new-live-grid');
+ assert(!r.snapshotRef&&!r.items);
+ const preview=await x.preview({sourceMode:'live'});
+ assert.equal(preview.liveGridVersion,'new-live-grid');
+ x.src.snapshotRef={sheet:'test',version:'saved-grid'};
+ const saved=await x.b.batchRoster('',{...x.base,sourceMode:'snapshot'});
+ assert.equal(saved.liveGridVersion,undefined);
+ assert.equal(x.f.sent.length,0);
+});
