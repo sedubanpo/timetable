@@ -463,6 +463,7 @@
 #studentImageModal #cardAlimtalkPanel .batch-selected-change summary{padding:4px 0;font-size:13px}
 #studentImageModal #cardAlimtalkPanel[data-bulk-mode=history]>h3:first-child{display:none}
 #studentImageModal #studentImageRefreshBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 12px;font-size:13px;font-weight:600}
+#studentImageBtn[aria-busy=true]{cursor:progress;opacity:.76}
 #studentImageModal[data-card-mode=message]{
  --dispatch-ink:#182f50;--dispatch-rail:#1d3559;--dispatch-blue:#234f92;--dispatch-wash:#f5f8fc;
  --dispatch-line:#dbe3ee;--dispatch-muted:#526783;

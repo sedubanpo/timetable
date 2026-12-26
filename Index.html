@@ -3300,6 +3300,7 @@
 #studentImageModal #cardAlimtalkPanel .batch-selected-change summary{padding:4px 0;font-size:13px}
 #studentImageModal #cardAlimtalkPanel[data-bulk-mode=history]>h3:first-child{display:none}
 #studentImageModal #studentImageRefreshBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 12px;font-size:13px;font-weight:600}
+#studentImageBtn[aria-busy=true]{cursor:progress;opacity:.76}
 #studentImageModal[data-card-mode=message]{
  --dispatch-ink:#182f50;--dispatch-rail:#1d3559;--dispatch-blue:#234f92;--dispatch-wash:#f5f8fc;
  --dispatch-line:#dbe3ee;--dispatch-muted:#526783;
@@ -9876,6 +9877,7 @@ root.TimetableNoticeContactsUI={mount};
         var retainLive = currentSheetName===n && !snapshotView && lastSuccessfulSchedule &&
           lastSuccessfulSchedule.sheet===n && lastSuccessfulSchedule.session===sessionKey;
         var retainDisplay = retainLive || canKeepSnapshot();
+        setNoticeLauncherLoading(!retainDisplay);
         closeSnapshotHistory();
         currentSheetName=n;
         globalThis.teacherConfirmationStatus?.checkScope();
@@ -9988,6 +9990,7 @@ root.TimetableNoticeContactsUI={mount};
           if (scheduleLoadSucceeded) document.getElementById('updateText').textContent = '업데이트 확인됨!';
           if(!d || d.error) { d = { headers: [], grid: {}, version: "ERROR" }; } 
           lastData=d;
+          setNoticeLauncherLoading(false);
           window.updateTeacherRoomGuide?.(document.getElementById('classroomGuideDialog'),true);
           setSnapshotNotice(snapshotView && snapshotView.savedAt);
           resetVisitorLookupIndexCache();
@@ -11292,6 +11295,19 @@ function applyNoticeDay(){
 var cardBulkUI=null,cardRosterRows=null,cardRosterScope='',cardRosterError='',cardRosterRead=0;
 var cardRosterSourceBlocked=false,cardNoticeSource='snapshot';
 function cardBatchContext(){return {sourceMode:cardNoticeSource,date:attendanceDateKey(currentSheetName),audience:cardAudience,session:getScheduleSessionKey()+'|'+timetableLoginSequence};}
+// Do not open a previous day's roster while a new date is still loading.
+// Same-day background refreshes keep the displayed schedule available.
+function setNoticeLauncherLoading(loading){
+ const button=document.getElementById('studentImageBtn');
+ if(!button)return;
+ button.disabled=loading;
+ button.setAttribute('aria-busy',String(loading));
+ button.setAttribute('aria-label',loading?'시간표 발송 준비 중':'시간표 발송');
+ button.title=loading?'선택한 날짜의 시간표를 불러오고 있습니다.':'시간표 발송';
+ const caption=button.querySelector('span'),short=button.querySelector('.short-label');
+ if(caption)caption.textContent=loading?'조회 중…':'시간표 발송';
+ if(short)short.textContent=loading?'조회 중':'발송';
+}
 function syncCardNoticeSource(){
  document.querySelectorAll('[data-notice-source]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.noticeSource===cardNoticeSource)));
 }

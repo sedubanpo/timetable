@@ -226,3 +226,31 @@ for(const file of ['Index.html','docs/index.html']){
   w.getScheduleSessionKey=()=>'other';assert.equal(w.noticeGridVersion(),'');
  });
 }
+
+for(const file of ['Index.html','docs/index.html']){
+ test(file+' dispatch waits for the chosen day, ignores a late old day and remains available during same-day refresh',async t=>{
+  const {window:w,document:d}=openTimetablePage(file,t);
+  const button=d.getElementById('studentImageBtn'),requests=[],alerts=[];
+  w.requestScheduleGrid=(sheet)=>new Promise(resolve=>requests.push({sheet,resolve}));
+  w.withScheduleSnapshot=read=>read;
+  w.getScheduleSessionKey=()=>'offline-session';
+  w.getActiveTeacherName=()=>'';
+  w.loadStudentEnrollmentStatusWarnings=async()=>false;
+  w.alert=text=>alerts.push(text);
+  for(const name of ['calendarSync','closeSnapshotHistory','loadOperationMemosForCurrentSheet','renderTable','renderOperationCommonMemos','recordTeacherViewAfterSuccessfulLoad','setSnapshotNotice','invalidateReviewReads'])w[name]=()=>{};
+  const first=w.loadData('12/25(금)',false);
+  assert(button.disabled);assert.equal(button.getAttribute('aria-busy'),'true');
+  assert.match(button.querySelector('span').textContent,/조회 중/);
+  const second=w.loadData('12/26(토)',false);
+  const grid=i=>({version:'v'+i,headers:[],grid:{}});
+  requests[0].resolve(grid(1));await first;
+  assert(button.disabled);
+  requests[1].resolve(grid(2));await second;
+  assert(!button.disabled);assert.equal(button.getAttribute('aria-busy'),'false');
+  assert.equal(button.querySelector('span').textContent,'시간표 발송');
+  const refresh=w.loadData('12/26(토)',true);
+  assert(!button.disabled);
+  requests[2].resolve(grid(3));await refresh;
+  assert(!button.disabled);assert.deepEqual(alerts,[]);
+ });
+}

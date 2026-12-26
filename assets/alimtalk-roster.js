@@ -2,6 +2,19 @@
 var cardBulkUI=null,cardRosterRows=null,cardRosterScope='',cardRosterError='',cardRosterRead=0;
 var cardRosterSourceBlocked=false,cardNoticeSource='snapshot';
 function cardBatchContext(){return {sourceMode:cardNoticeSource,date:attendanceDateKey(currentSheetName),audience:cardAudience,session:getScheduleSessionKey()+'|'+timetableLoginSequence};}
+// Do not open a previous day's roster while a new date is still loading.
+// Same-day background refreshes keep the displayed schedule available.
+function setNoticeLauncherLoading(loading){
+ const button=document.getElementById('studentImageBtn');
+ if(!button)return;
+ button.disabled=loading;
+ button.setAttribute('aria-busy',String(loading));
+ button.setAttribute('aria-label',loading?'시간표 발송 준비 중':'시간표 발송');
+ button.title=loading?'선택한 날짜의 시간표를 불러오고 있습니다.':'시간표 발송';
+ const caption=button.querySelector('span'),short=button.querySelector('.short-label');
+ if(caption)caption.textContent=loading?'조회 중…':'시간표 발송';
+ if(short)short.textContent=loading?'조회 중':'발송';
+}
 function syncCardNoticeSource(){
  document.querySelectorAll('[data-notice-source]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.noticeSource===cardNoticeSource)));
 }
