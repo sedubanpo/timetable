@@ -73,7 +73,11 @@ function shouldHideStatus(status) {
 function getTypeBadgeText(text) {
   return detectClassType(text);
 }
-function parseStudentRawText(rawText, forIntranet) {
+function internationalSchoolGrade(school) {
+  var match = String(school || "").match(/^([가-힣A-Za-z][가-힣A-Za-z0-9.·-]*)[Gg]([1-9]|1[0-2])$/);
+  return match ? { school: match[1], grade: match[2] } : null;
+}
+function parseStudentRawText(rawText) {
   var text = String(rawText || "").replace("확인필요", "").trim();
   var chunks = text.match(/\S+\s*/g) || [];
   var tokens = chunks.map(function(part){ return part.trimEnd(); });
@@ -87,8 +91,9 @@ function parseStudentRawText(rawText, forIntranet) {
     var tk = tokens[i];
     if (!tk) continue;
     // Only the school token immediately after the name can supply a G1–G12 grade.
-    if (forIntranet && i === 1 && /^[가-힣A-Za-z][가-힣A-Za-z0-9.·-]*[Gg](?:[1-9]|1[0-2])$/.test(tk)) {
-      school = tk.replace(/g(?=\d+$)/, "G");
+    var international = i === 1 && internationalSchoolGrade(tk);
+    if (international) {
+      school = international.school + "G" + international.grade;
       continue;
     }
     if (i === 1 && (TimetableAlimtalk.isKisJejuGrade(tk) || TimetableAlimtalk.isHomeschoolLabel(tk) || TimetableAlimtalk.isEducationOfficeYear(tk))) { school = tk; continue; }
@@ -139,6 +144,8 @@ function normalizeSchoolNameForExport(schoolText) {
   var school = String(schoolText || "").trim();
   if (!school) return "";
   school = school.replace(/\s*(정규|특강|보강|보충|결석예고|당일취소).*$/g, "").trim();
+  var international = internationalSchoolGrade(school);
+  if (international) return international.school;
   var schoolMatch = school.match(/^(.+?(?:초|중|고))\d*$/);
   if (schoolMatch && schoolMatch[1]) return schoolMatch[1].trim();
   var gradeLess = school.match(/^([가-힣A-Za-z]+)\d+$/);
@@ -231,7 +238,7 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
         var rawText = String(text || "").trim();
         if (!rawText || isTeacherHeader(rawText)) return;
 
-        var parsed = parseStudentRawText(rawText, forIntranet);
+        var parsed = parseStudentRawText(rawText);
         if (!parsed.name || shouldHideStatus(parsed.status)) return;
 
         var subject = subjectName || (/자습|자기주도/.test(rawText) ? "자습" : "수업");

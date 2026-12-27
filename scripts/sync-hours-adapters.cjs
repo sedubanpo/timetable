@@ -18,7 +18,7 @@ function sync(file,body) {
 const utilities=[
   'extractTeacherName','detectClassType','detectStudentStatus','detectStudentStatusFromTokens',
   'normalizeNoticeText','normalizeStatusLabel','shouldHideStatus','getTypeBadgeText',
-  'parseStudentRawText','isTeacherHeader','getSubjectName','normalizeSchoolNameForExport',
+  'internationalSchoolGrade','parseStudentRawText','isTeacherHeader','getSubjectName','normalizeSchoolNameForExport',
   'normalizeExportClassType','mapExportAttendanceStatus','buildExportClassName',
   'getExportTimeRange','formatTime','buildScheduleHoursRows'
 ];

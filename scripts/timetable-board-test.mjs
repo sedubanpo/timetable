@@ -59,8 +59,13 @@ try {
         if(i%2===0) rows.push(pupil+'도영 가상여중3 '+(i%4?'정규':'당일취소'));
         if(i%5===4) rows.push(pupil+'아름 가상고2 정규');
         if(i===10) rows.push('남궁하늘 검증국제고등학교3 결석예고');
+        if(i===0 && (h===17 || h===18)) rows.push('가유진 브랭섬G7 정규 12/24(목)확정');
         return rows;
       });
+      studentEnrollmentStatusState=buildEnrollmentStatusIndex([
+        {id:'old',name:'가유진',school:'브랭섬',grade:'G7',status:'MERGED',isAlias:true},
+        {id:'active',name:'가유진',school:'브랭섬',grade:'7',status:'ACTIVE'}
+      ]);
       lastData={headers,grid,version:'v1'};
       teacherMobileSimpleView=true;
       renderTable(lastData,true);
@@ -99,6 +104,12 @@ try {
     await p.evaluate(()=>document.fonts.ready);
     assert(await p.locator('.staff-status').isHidden());
     assert(await p.locator('#firstLessonList').isHidden());
+    const schoolLabels=width>768?'#scheduleTable .school-text':'.teacher-simple-school';
+    assert.equal(await p.locator(schoolLabels).filter({hasText:'브랭섬7학년'}).count(),2);
+    if(width>768){
+      const rows=p.locator('#scheduleTable .is-student').filter({hasText:'가유진'});
+      assert.deepEqual(await rows.locator('.status-note-btn').evaluateAll(buttons=>buttons.map(b=>decodeURIComponent(b.dataset.note))),['비고 없음','비고 없음']);
+    }
     await shot('base');
     const firstSummary=p.locator('.first-lesson-summary');
     const firstPos=await firstSummary.boundingBox();
@@ -198,6 +209,7 @@ try {
       await p.waitForTimeout(160);
       assert.deepEqual(await names(),[true,true,false,true]);
       assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.teacher-student-name .teacher-lesson-time')).filter),'none');
+      assert.equal(await p.locator('.teacher-student-school').filter({hasText:'브랭섬7학년'}).count(),2);
       await p.evaluate(()=>{teacherMobileSimpleView=true;renderTable(lastData,true);});
     }
     if(width>768)assert.deepEqual(await p.evaluate(async()=>{
@@ -330,6 +342,16 @@ try {
       assert.deepEqual(checks.outcomes,['다시 확인','시간표 갱신','hidden',true,true]);
       assert.equal(checks.calls.filter(c=>c.action==='teacher_confirmation_mark').length,1);
       assert(checks.calls.every(c=>!c.who && (c.action==='teacher_confirmation_read'||(['teacher_changes','teacher_confirmation_mark'].includes(c.action)&&c.extra.version==='v1'))));
+    }
+    if (teacher) {
+      await p.evaluate(()=>{
+        accessMode='lookup';
+        document.getElementById('searchInput').value='가유진';
+        resetVisitorLookupIndexCache();
+        renderVisitorLookupResults();
+      });
+      assert.equal(await p.locator('.visitor-lookup-school').innerText(),'브랭섬7학년');
+      assert.equal(await p.locator('.visitor-lookup-card').count(),1);
     }
     assert.deepEqual(errors,[]);
     await ctx.close();

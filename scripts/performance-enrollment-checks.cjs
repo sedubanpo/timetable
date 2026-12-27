@@ -7,7 +7,7 @@ const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve()
 async function check(file) {
   const html = fs.readFileSync(path.join(root, file), 'utf8');
   const app = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => s.includes("function loadData("));
-  const scope = {TimetableAlimtalk: require("../assets/alimtalk-contract.js"), console, AbortController, window: {addEventListener() {}}, document: {addEventListener() {}, getElementById() {return {style: {}, classList: {add() {}, remove() {}}};}, querySelectorAll: () => []}, localStorage: {getItem: () => null}, setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {}, URLSearchParams, Date, Promise, Set, Map};
+  const scope = {TimetableAlimtalk: require("../assets/alimtalk-contract.js"), console, AbortController, window: {addEventListener() {}}, document: {addEventListener() {}, getElementById(id) {if (id === 'firstLessonNotice') return null; return {style: {}, classList: {add() {}, remove() {}}};}, querySelectorAll: () => []}, localStorage: {getItem: () => null}, setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {}, URLSearchParams, Date, Promise, Set, Map};
   vm.createContext(scope);
   vm.runInContext(app, scope);
   const run = code => vm.runInContext(code, scope);
@@ -67,6 +67,52 @@ async function check(file) {
   }
   run("studentEnrollmentStatusState=buildEnrollmentStatusIndex(identityRows.concat({id:'ambiguous',name:'합성학생B',school:'가상중2'}))");
   assert.equal(run("getEnrollmentIdentityForStudent('합성학생b','가상중2')"), null);
+  // International-school rows share the intranet directory, but the raw key must
+  // remain stable before the directory loads and during a redraw.
+  scope.enrolled = { id: 'active', name: '검증학생', school: '가상 School', grade: '7', status: 'ACTIVE' };
+  scope.gridRow = '검증학생 가상schoolg7 정규 12/28(월)확정';
+  const parsed = run('parseStudentRawText(gridRow)');
+  assert.equal(parsed.school, '가상schoolG7');
+  assert.equal(parsed.status, '정규');
+  assert.equal(parsed.note, '');
+  assert.equal(parsed.sourceNote, '12/28(월)확정');
+  assert.equal(run("scheduleSchoolLabel('검증학생','가상schoolG7')"), '가상school7학년');
+  run("studentEnrollmentStatusState=buildEnrollmentStatusIndex([enrolled,{...enrolled,id:'old',grade:'G7',status:'MERGED',isAlias:true}])");
+  assert.equal(run("scheduleSchoolLabel('검증학생',parseStudentRawText(gridRow).school)"), '가상 School7학년');
+  assert.equal(run("getEnrollmentIdentityForStudent('검증학생','가상schoolG7').studentId"), 'active');
+  assert.equal(run("parseStudentRawText(gridRow).school"), parsed.school);
+  for (const patch of [{grade:8},{grade:''},{school:'다른학교'},{isAlias:true},{status:'INACTIVE'},{campusId:'other'}]) {
+    scope.patch = patch;
+    run("studentEnrollmentStatusState=buildEnrollmentStatusIndex([{...enrolled,...patch}])");
+    assert.equal(run("getEnrollmentIdentityForStudent('검증학생','가상schoolG7')"), null);
+    assert.equal(run("scheduleSchoolLabel('검증학생','가상schoolG7')"), '가상school7학년');
+  }
+  run("studentEnrollmentStatusState=buildEnrollmentStatusIndex([enrolled,{...enrolled,id:'duplicate'}])");
+  assert.equal(run("getEnrollmentIdentityForStudent('검증학생','가상schoolG7')"), null);
+  assert.equal(run("scheduleSchoolLabel('검증학생','가상schoolG7')"), '가상school7학년');
+  for (let grade=1; grade<=12; grade++) {
+    scope.grade = grade;
+    run("studentEnrollmentStatusState=buildEnrollmentStatusIndex([{...enrolled,school:'',schoolName:'브랭섬',grade:grade%3===0?'G'+grade:grade%3===1?grade:grade+'학년'}])");
+    assert.equal(run("getEnrollmentIdentityForStudent('검증학생','브랭섬G'+grade).studentId"), 'active');
+    assert.equal(run("scheduleSchoolLabel('검증학생',parseStudentRawText('검증학생 브랭섬G'+grade+' 정규').school)"), '브랭섬'+grade+'학년');
+    assert.equal(run("attendanceSchoolGrade({school:'브랭섬G'+grade}).grade"), grade+'학년');
+  }
+  for (const label of ['브랭섬G0','브랭섬G13','브랭섬G7반','G7']) {
+    scope.label=label;
+    assert.equal(run("parseStudentRawText('검증학생 '+label+' 정규').school"), '');
+  }
+  assert.equal(run("parseStudentRawText('검증학생 정규 브랭섬G7').note"), '브랭섬G7');
+  assert.equal(run("parseStudentRawText('검증학생 가상중3 정규 브랭섬G7').school"), '가상중3');
+  assert.equal(run("scheduleSchoolLabel('검증학생','KIS제주2012')"), 'KIS제주2012');
+  assert.equal(run("scheduleSchoolLabel('검증학생','가상중3')"), '가상중3');
+  scope.grid = {headers:['3관 1강의실'], grid:{17:[['개별 영어 검증T',scope.gridRow]],18:[['개별 영어 검증T',scope.gridRow]]}};
+  for (const [mode,school] of [[true,'가상schoolG7'],[false,'가상school']]) {
+    const hours = run("buildScheduleHoursRows(grid,'12/28(월)',"+mode+")");
+    assert.equal(hours.length,1);
+    assert.equal(hours[0]['학교'],school);
+    assert.equal(hours[0]['시간'],2);
+    assert.equal(hours[0]['참고'],'');
+  }
   run('studentEnrollmentStatusState=previousEnrollment');
   const failed = run('loadStudentEnrollmentStatusWarnings(true)');
   await flush(); run(`requests.at(-1).reject(new Error('offline'))`);

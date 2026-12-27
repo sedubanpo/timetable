@@ -5,7 +5,7 @@ for(const file of ['Index.html','docs/index.html']){
  const rows=[12,13].map(hour=>({hour,subject:'수학',teacher:'검증',room:'1강의실',classType:'개별',note:'12:30-14:30 내부 메모'}));
  const scope={TimetableAlimtalk:require("../assets/alimtalk-contract"),console,Set,Map,Date,Promise,previewNoteDrafts:Object.create(null),currentSheetName:'9/21',getScheduleSessionKey:()=> 'test',studentCardHideNote:false,studentImageScheduleMap:{검증학생:rows}};
  vm.createContext(scope);
- ['attendanceDateKey','previewNoteKey','previewNoteValue','previewNoteHidden','getExportTimeRange','getCardNoteTimeRange','formatCardHour','buildStudentCardViewModel'].forEach(n=>vm.runInContext(extract(n),scope));
+ ['internationalSchoolGrade','scheduleSchoolLabel','attendanceDateKey','previewNoteKey','previewNoteValue','previewNoteHidden','getExportTimeRange','getCardNoteTimeRange','formatCardHour','buildStudentCardViewModel'].forEach(n=>vm.runInContext(extract(n),scope));
  let model=scope.buildStudentCardViewModel('검증학생');
  assert.equal(model.timelineRows[0].start,12.5);assert.equal(model.timelineRows[0].end,14.5);assert.equal(scope.formatCardHour(12.5),'12:30');
  scope.studentCardHideNote=true;model=scope.buildStudentCardViewModel('검증학생');assert.equal(model.timelineRows[0].note,'');assert.equal(model.timelineRows[0].end,14.5);

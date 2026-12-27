@@ -5825,7 +5825,7 @@ root.TimetableNoticeContactsUI={mount};
           identitiesByName[key].push({
             studentId: studentId,
             name: String(row.studentName || row.name || row.displayName || "").trim(),
-            school: String(row.school || "").trim(),
+            school: String(row.school || row.schoolName || "").trim(),
             grade: String(row.grade || "").trim(),
             active: !label && !archived
           });
@@ -5858,14 +5858,34 @@ root.TimetableNoticeContactsUI={mount};
         }
         return TimetableAlimtalk.directorySchoolKey(name, level);
       }
+      // The intranet stores the school and grade separately. Keep the source token
+      // for lesson keys and compare both fields before using a directory record.
+      function internationalSchoolGrade(school) {
+        var match = String(school || "").match(/^([가-힣A-Za-z][가-힣A-Za-z0-9.·-]*)[Gg]([1-9]|1[0-2])$/);
+        return match ? { school: match[1], grade: match[2] } : null;
+      }
+      function matchesInternationalSchool(row, source) {
+        var grade = String(row.grade || "").trim().match(/^G?\s*([1-9]|1[0-2])(?:학년)?$/i);
+        return grade && grade[1] === source.grade &&
+          normalizeScheduleStudentSchool(row.school || row.schoolName) === normalizeScheduleStudentSchool(source.school);
+      }
       function getEnrollmentIdentityForStudent(name, school) {
-        var schoolKey = attendanceSchoolIdentityKey(school);
-        if (!schoolKey) return null;
+        var international = internationalSchoolGrade(school);
+        var schoolKey = international ? "" : attendanceSchoolIdentityKey(school);
+        if (!international && !schoolKey) return null;
         var candidates = studentEnrollmentStatusState.identitiesByName[normalizeEnrollmentStudentName(name)] || [];
         var matches = candidates.filter(function(item) {
-          return item.active && item.studentId && attendanceSchoolIdentityKey(item.school, item.grade) === schoolKey;
+          if (!item.active || !item.studentId) return false;
+          return international ? matchesInternationalSchool(item, international) : attendanceSchoolIdentityKey(item.school, item.grade) === schoolKey;
         });
         return matches.length === 1 ? matches[0] : null;
+      }
+      function scheduleSchoolLabel(name, school) {
+        var source = internationalSchoolGrade(school);
+        if (!source) return school || "";
+        var student = getEnrollmentIdentityForStudent(name, school);
+        // The sheet alone still supplies a display label while enrollment loads.
+        return (student ? student.school : source.school) + source.grade + "학년";
       }
       function getEnrollmentWarningForStudent(name) {
         var rows = studentEnrollmentStatusState.byName[normalizeEnrollmentStudentName(name)] || [];
@@ -5947,7 +5967,7 @@ root.TimetableNoticeContactsUI={mount};
         });
       }
       function fetchEnrollmentStatusStudents(idToken,current,identity) {
-        var fields=['studentId','id','studentName','name','displayName','school','grade','status','studentStatus','state','active','isActive','isAlias','isDeleted','deletedAt','mergedInto','identityStatus','canonicalStudentId','disabled','campusId'];
+        var fields=['studentId','id','studentName','name','displayName','school','schoolName','grade','status','studentStatus','state','active','isActive','isAlias','isDeleted','deletedAt','mergedInto','identityStatus','canonicalStudentId','disabled','campusId'];
         return fetchTimetableCollection('students',idToken,20000,0,current,identity,fields);
       }
       function fetchSlmsSchoolEventsCollection(idToken,current,identity) {
@@ -6169,7 +6189,7 @@ root.TimetableNoticeContactsUI={mount};
         };
         var existing = getAttendanceReportForContext(attendanceComposerContext);
         document.getElementById("teacherAttendanceContext").textContent = attendanceComposerContext.studentName +
-          (attendanceComposerContext.school ? " · " + attendanceComposerContext.school : "") + " · " +
+          (attendanceComposerContext.school ? " · " + scheduleSchoolLabel(attendanceComposerContext.studentName, attendanceComposerContext.school) : "") + " · " +
           attendanceComposerContext.sheetName + " " + attendanceComposerContext.hour + ":00 · " + attendanceComposerContext.room;
         applyTeacherAttendanceExistingState(existing);
         openAttendanceDialog("teacherAttendanceComposerModal");
@@ -6764,7 +6784,11 @@ root.TimetableNoticeContactsUI={mount};
       function attendanceSchoolGrade(report) {
         var grade = String(report && report.grade || "").trim();
         var school = String(report && report.school || "").trim();
-        if (!grade) {
+        var international = internationalSchoolGrade(school);
+        if (international) {
+          school = international.school;
+          grade = international.grade;
+        } else if (!grade) {
           var match = school.match(/^(.*?)([1-6])$/);
           if (match) { school = match[1]; grade = match[2]; }
         }
@@ -10621,7 +10645,7 @@ root.TimetableNoticeContactsUI={mount};
         var requestTimer;var context=firstLessonContext(),seq=firstLessonUI.sequence,controller=new AbortController();firstLessonUI.controller=controller;
         var dialog=document.getElementById('firstLessonDialog'),body=document.getElementById('firstLessonBody'),retry=document.getElementById('firstLessonRetry');
         var name=button.dataset.firstLessonName,school=button.dataset.firstLessonSchool||'';
-        document.getElementById('firstLessonStudent').textContent=name+(school?' · '+school:'');body.textContent='첫수업 정보를 확인하고 있습니다.';retry.disabled=true;
+        document.getElementById('firstLessonStudent').textContent=name+(school?' · '+scheduleSchoolLabel(name, school):'');body.textContent='첫수업 정보를 확인하고 있습니다.';retry.disabled=true;
         dialog.showModal();dialog.querySelector('.first-lesson-close').focus();
         function current(){return seq===firstLessonUI.sequence&&context===firstLessonContext()&&canShowFirstLesson()&&!controller.signal.aborted&&dialog.open;}
         function check(){if(!current())throw Error('STALE');}
@@ -10638,7 +10662,9 @@ root.TimetableNoticeContactsUI={mount};
           var pairs=await Promise.all([query('students','studentName',name,3),query('students','name',name,3)]);
           if(pairs.some(function(a){return a.length>=3;}))throw Error('AMBIGUOUS');
           var ids=new Map();pairs.flat().forEach(function(r){ids.set(r.studentId||r.__id,r);});var students=Array.from(ids.values());
-          if(school){var key=normalizeScheduleStudentSchool(school).replace(/\d+$/,'');students=students.filter(function(r){return normalizeScheduleStudentSchool(r.school||'').replace(/\d+$/,'')===key;});}
+          var international = internationalSchoolGrade(school);
+          if (international) students = students.filter(function(r){ return matchesInternationalSchool(r, international) && !r.isAlias && !r.mergedInto && r.status !== "MERGED"; });
+          else if(school){var key=normalizeScheduleStudentSchool(school).replace(/\d+$/,'');students=students.filter(function(r){return normalizeScheduleStudentSchool(r.school||'').replace(/\d+$/,'')===key;});}
           if(students.length!==1)throw Error(students.length?'AMBIGUOUS':'NO_STUDENT');
           var student=students[0];if(getEnrollmentStatusLabel(student))throw Error('INACTIVE_STUDENT');
           var records=await query('studentLogs','studentId',String(student.studentId||student.__id),101);
@@ -10789,7 +10815,7 @@ root.TimetableNoticeContactsUI={mount};
       function closeSelectionModal() { document.getElementById('selectionModal').style.display = 'none'; }
       function copyMessage(){ var t=document.getElementById("generatedMsg"); t.select(); document.execCommand("copy"); alert("복사 완료!"); }
       function closeMsgModal(){ document.getElementById('messageModal').style.display='none'; }
-      function parseStudentRawText(rawText, forIntranet) {
+      function parseStudentRawText(rawText) {
         var text = String(rawText || "").replace("확인필요", "").trim();
         var chunks = text.match(/\S+\s*/g) || [];
         var tokens = chunks.map(function(part){ return part.trimEnd(); });
@@ -10803,8 +10829,9 @@ root.TimetableNoticeContactsUI={mount};
           var tk = tokens[i];
           if (!tk) continue;
           // Only the school token immediately after the name can supply a G1–G12 grade.
-          if (forIntranet && i === 1 && /^[가-힣A-Za-z][가-힣A-Za-z0-9.·-]*[Gg](?:[1-9]|1[0-2])$/.test(tk)) {
-            school = tk.replace(/g(?=\d+$)/, "G");
+          var international = i === 1 && internationalSchoolGrade(tk);
+          if (international) {
+            school = international.school + "G" + international.grade;
             continue;
           }
           if (i === 1 && (TimetableAlimtalk.isKisJejuGrade(tk) || TimetableAlimtalk.isHomeschoolLabel(tk) || TimetableAlimtalk.isEducationOfficeYear(tk))) { school = tk; continue; }
@@ -12167,7 +12194,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
         var statusSet = new Set(target.map(function(v){ return normalizeStatusLabel(v.status); }));
         var statusText = Array.from(statusSet).join(" / ");
         var school = target.find(function(v){ return String(v.school || "").trim(); });
-        var schoolText = school ? (" (" + school.school + ")") : "";
+        var schoolText = school ? (" (" + scheduleSchoolLabel(name, school.school) + ")") : "";
         var sheetLabel = currentSheetName || "";
         var hasCancel = statusSet.has("당일취소");
         var hasAbsent = statusSet.has("결석예고");
@@ -12712,7 +12739,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
           timelineRows.push(block);occupiedEnd=Math.max(occupiedEnd===null?block.end:occupiedEnd,block.end);
         });
         var firstSchool = schedules.find(function(v){ return String(v.school || "").trim(); });
-        var metaSchool = firstSchool ? String(firstSchool.school || "").trim() : "";
+        var metaSchool = firstSchool ? scheduleSchoolLabel(studentName, firstSchool.school).trim() : "";
         return {
           name: studentName,
           schedules: schedules,
@@ -13896,7 +13923,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             items.push({
               type: issueType,
               name: parsed.name,
-              school: parsed.school || "",
+              school: scheduleSchoolLabel(parsed.name, parsed.school),
               status: getAttendanceDisplayStatus(issueType, parsed.status, parsed.note),
               note: parsed.note || "",
               subject: subject || "수업",
@@ -14586,7 +14613,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 "<div class='teacher-simple-name-row'>" +
                     "<button type='button' class='teacher-simple-name-trigger' data-note='" + safeNote + "' onclick='toggleNoteBubble(this, event)'>" + escapeHtml(entry.name) + "</button>" +
                     "<span class='teacher-lesson-time'>" + entry.block.label + "</span>" +
-                    (entry.school ? "<span class='teacher-simple-school'>" + escapeHtml(entry.school) + "</span>" : "") +
+                    (entry.school ? "<span class='teacher-simple-school'>" + escapeHtml(scheduleSchoolLabel(entry.name, entry.school)) + "</span>" : "") +
                     (enrollmentLabel ? "<span class='enrollment-alert-badge'>" + escapeHtml(enrollmentLabel) + "</span>" : "") +
                   "</div>" +
                   "<div class='teacher-simple-inline'>" +
@@ -14644,7 +14671,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               var attendanceContext = buildAttendanceContext(parsed.rawText, h, lesson.room, lesson.subject, lesson.lessonType);
               return "<div class='teacher-student-item" + alertClass + "' data-schedule-hour='" + h + "' data-schedule-subject='" + escapeHtml(lesson.subject) + "'><div class='teacher-student-head'><div class='teacher-student-name'><span class='mobile-student-name'>" + escapeHtml(parsed.name || "학생") + "</span>" +
                      "<span class='teacher-lesson-time'>" + block.label + "</span>" +
-                     (parsed.school ? "<span class='teacher-student-school'>" + escapeHtml(parsed.school) + "</span>" : "") + "</div>" +
+                     (parsed.school ? "<span class='teacher-student-school'>" + escapeHtml(scheduleSchoolLabel(parsed.name, parsed.school)) + "</span>" : "") + "</div>" +
                      "<div class='teacher-student-inline-meta'>" + hourBadge + statusBadge + firstLessonButton(parsed.name,parsed.school,normalizedStatus,lesson.subject,lesson.teacher) + (enrollmentLabel ? "<span class='enrollment-alert-badge'>" + escapeHtml(enrollmentLabel) + "</span>" : "") + buildTeacherAttendanceButtonHtml(attendanceContext) + "</div></div>" +
                      progressBar +
                      "<div class='teacher-student-note-chip'>" + escapeHtml(noteText) + "</div>" +
@@ -15213,7 +15240,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             "<div class='visitor-lookup-summary'>" +
               "<div>" +
                 "<div class='visitor-lookup-student'>" + escapeHtml(summary.studentName) + "</div>" +
-                (summary.school ? "<div class='visitor-lookup-school'>" + escapeHtml(summary.school) + "</div>" : "") +
+                (summary.school ? "<div class='visitor-lookup-school'>" + escapeHtml(scheduleSchoolLabel(summary.studentName, summary.school)) + "</div>" : "") +
               "</div>" +
               "<div class='visitor-lookup-count'>총 " + matches.length + "개 수업</div>" +
             "</div>" +
@@ -16899,7 +16926,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             row.students.forEach(function(raw,index){
               var p=raw==='이름 비공개'?{name:raw,school:'',status:'',note:''}:parseStudentRawText(raw);
               var status=p.status||'정규',bad=/결석|취소|휴강/.test(status),warn=/지각|보강|보충/.test(status),ink=bad?'#ac2943':warn?'#8a590c':'#245a96',fill=bad?'#fff0f2':warn?'#fff4d5':'#eaf2ff';
-              var names=lines(p.name,162,'700 19px sans-serif'),schools=lines(p.school,292,'500 15px sans-serif'),n=Math.max(1,names.length,schools.length);
+              var names=lines(p.name,162,'700 19px sans-serif'),schools=lines(scheduleSchoolLabel(p.name, p.school),292,'500 15px sans-serif'),n=Math.max(1,names.length,schools.length);
               names.forEach(function(t,i){text(t,56,y+20+i*25,'700 19px sans-serif','#1c304c');});schools.forEach(function(t,i){text(t,234,y+20+i*25,'500 15px sans-serif','#61738a');});
               box(548,y,116,28,fill,7);text(status,560,y+19,'700 13px sans-serif',ink);y+=n*25+9;
               if(p.note && !document.body.classList.contains('teacher-privacy-active')){
@@ -16997,7 +17024,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           var studentName = parsed.name || rawText.split(/\s+/)[0] || "";
           var statusLabel = normalizeStatusLabel(parsed.status || "");
           var noteButton = getStatusButtonHtml(statusLabel, parsed.note);
-          var schoolText = parsed.school ? (" <span class='school-text'>" + escapeHtml(parsed.school) + "</span>") : "";
+          var schoolText = parsed.school ? (" <span class='school-text'>" + escapeHtml(scheduleSchoolLabel(studentName, parsed.school)) + "</span>") : "";
           itemDiv.dataset.studentIdentity = JSON.stringify([studentName.trim(), String(parsed.school || '').replace(/\s+/g, '')]);
           itemDiv.innerHTML = "<span class='student-info'><button type='button' class='student-name-button' aria-pressed='false' aria-label='" + escapeHtml(studentName + " 같은 날 수업 강조") + "'>" + escapeHtml(studentName) + "</button>" + schoolText + "</span>" + noteButton + firstLessonButton(studentName,parsed.school,statusLabel,itemDiv.dataset.scheduleSubject,itemDiv.dataset.scheduleTeacher) + allBadges;
         } 
@@ -17772,6 +17799,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         var school = String(schoolText || "").trim();
         if (!school) return "";
         school = school.replace(/\s*(정규|특강|보강|보충|결석예고|당일취소).*$/g, "").trim();
+        var international = internationalSchoolGrade(school);
+        if (international) return international.school;
         var schoolMatch = school.match(/^(.+?(?:초|중|고))\d*$/);
         if (schoolMatch && schoolMatch[1]) return schoolMatch[1].trim();
         var gradeLess = school.match(/^([가-힣A-Za-z]+)\d+$/);
@@ -17854,7 +17883,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               var rawText = String(text || "").trim();
               if (!rawText || isTeacherHeader(rawText)) return;
 
-              var parsed = parseStudentRawText(rawText, forIntranet);
+              var parsed = parseStudentRawText(rawText);
               if (!parsed.name || shouldHideStatus(parsed.status)) return;
 
               var subject = subjectName || (/자습|자기주도/.test(rawText) ? "자습" : "수업");
