@@ -174,7 +174,7 @@ test('staff can select a directory student for an unlabelled day; only unchanged
  assert.equal((await f.api('batchPreview',request)).items.length,0);
  assert.equal(f.sent.length,0);
 });
-for(const [guest,school] of [[false,''],[true,''],[false,'KIS제주2012'],[true,'KIS제주2012']])test('newcomer guardian review '+JSON.stringify({guest,school}),async()=>{
+for(const [guest,school] of [[false,''],[true,''],[false,'KIS제주2012'],[true,'KIS제주2012'],[true,'가상국제G7']])test('newcomer guardian review '+JSON.stringify({guest,school}),async()=>{
  const f=fixture({guest});f.snapshot.data.grid[19]=[[]];
  for(const hour of [14,15])f.snapshot.data.grid[hour]=[['수학 1:1 검증T',[f.name,school,'신규생'].filter(Boolean).join(' ')]];
  if(!guest && school==='KIS제주2012'){
@@ -192,4 +192,41 @@ for(const [guest,school] of [[false,''],[true,''],[false,'KIS제주2012'],[true,
  const send=await f.api('batchSend',{date:f.date,audience:'guardian',mode:'unsent',previewId:p.previewId,tickets:p.items.map(i=>i.ticket),confirmed:true});
  assert.equal(send.code,200);assert.equal(f.sent[0].to,guest?'01000000004':'01000000002');
  assert.match(JSON.stringify(f.sent[0]),/14:00–16:00/);
+});
+
+test('two international school lessons appear once in both rosters and previews, with no alias or name-only match',async()=>{
+ const f=fixture(),core=require('../snapshot-functions/core');
+ const {date,snapshot,db,name}=f;
+ const student=db.data.get('students/s1');
+ Object.assign(student,{status:'ACTIVE',school:'가상국제',grade:'G7'});
+ db.data.set('students/old',{...student,status:'MERGED',isAlias:true,mergedInto:'s1'});
+ snapshot.data.headers=['3관 1강의실'];
+ snapshot.data.grid[19]=[[]];
+ for(const hour of [17,18])snapshot.data.grid[hour]=[['영어\t개별\t검증T',name+' 가상국제G7 정규 11/15(일)확정']];
+ await core.save(db,snapshot,snapshot.capturedAt);
+ for(const sourceMode of ['snapshot','live'])for(const audience of ['guardian','student']){
+  const request={date,audience,sourceMode,sheetHint:snapshot.sheet};
+  const roster=await f.api('batchRoster',request);
+  assert.equal(roster.code,200);
+  assert.equal(roster.sourceProblem,undefined);
+  assert.equal(roster.rows.length,1);
+  const [row]=roster.rows;
+  assert.equal(row.studentId,'s1');
+  assert.equal(row.state,'unsent');
+  assert.equal(row.building,'3관');
+  assert.match(row.policyPreview,/영어 정규 17:00–19:00/);
+  const preview=await f.api('batchPreview',{...request,mode:'unsent'});
+  assert.deepEqual(preview.items.map(item=>item.relation),[audience==='guardian'?'모':'학생']);
+  assert.match(preview.items[0].text,/영어 정규 17:00–19:00/);
+ }
+ for(const changes of [{school:'다른학교',grade:'G7'},{school:'가상국제',grade:'G8'},{school:'가상국제',grade:'G7'}]){
+  Object.assign(student,changes);
+  if(student.grade==='G7'&&student.school==='가상국제')db.data.set('students/second',{...student});
+  const ctx={date,audience:'guardian',sourceMode:'snapshot'};
+  const roster=await f.api('batchRoster',ctx);
+  assert.equal(roster.rows.length,1);
+  assert.ok(roster.rows[0].issue);
+  assert.deepEqual((await f.api('batchPreview',{...ctx,mode:'unsent'})).items,[]);
+ }
+ assert.equal(f.sent.length,0);
 });

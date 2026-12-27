@@ -410,3 +410,32 @@ test('named self-study survives sheet import and separate time slots in the noti
  for(const time of ['13:00–14:00','21:00–22:00'])assert(body.text.includes('자기주도학습(자습) '+time));
  assert(body.text.includes('과학 정규 14:00–15:00'));
 });
+
+test('G1–G12 only count in the school field and keep the original status and memo boundaries',()=>{
+ const R=require('../snapshot-functions/alimtalk-contract'),s=fixture();
+ for(const [school,raw,grade] of [['가상국제','가상국제G7','G7'],['Test.School','Test.Schoolg1','g1'],['국제학교','국제학교G12','G12']]){
+  s.data.grid[16][0][1]='가학생T\t'+raw+'\t정규\t11/7(토)확정';
+  const src=parseSnapshot(s,now);
+  assert.equal(src.sourceProblem,undefined);
+  assert.equal(src.entries.length,1);
+  const e=src.entries[0];
+  assert.equal(e.sourceName,'가학생t');
+  assert.equal(e.sourceSchool,school+grade.toUpperCase());
+  assert.equal(e.sourceSchool,R.directorySchoolKey(school,grade));
+  assert.equal(e.lesson.status,'정규');
+  assert.deepEqual(e.lesson.reviewReasons,[]);
+  s.data.grid[16][0][1]='가학생 '+raw+' 결석예고';
+  assert.equal(R.exclusion(parseSnapshot(s,now).entries[0].lesson),'결석예고');
+ }
+ for(const token of ['가상국제G13','가상국제G0','가상국제G7반','G7']){
+  s.data.grid[16][0][1]='가학생 '+token+' 정규';
+  assert.equal(parseSnapshot(s,now).sourceProblem.count,1);
+ }
+ s.data.grid[16][0][1]='가학생 정규 가상국제G7';
+ assert.equal(parseSnapshot(s,now).entries[0].sourceSchool,'');
+ s.data.grid[16][0][1]='가학생 가상중2 정규 가상국제G7';
+ assert.equal(parseSnapshot(s,now).entries[0].sourceSchool,'가상중2');
+ assert.equal(R.directorySchoolKey('가상국제','G13'),'');
+ assert.equal(R.directorySchoolKey('','G7'),'');
+ assert.notEqual(R.directorySchoolKey('가상국제G','1'),R.directorySchoolKey('가상국제','G1'));
+});

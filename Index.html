@@ -4283,6 +4283,10 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
   function isKisJejuGrade(value){
     return /^KIS제주(?:[1-9]|1[0-2]|20[0-9]{2})$/.test(String(value||''));
   }
+  function internationalSchoolGrade(school) {
+    var match = String(school || "").match(/^([가-힣A-Za-z][가-힣A-Za-z0-9.·-]*)[Gg]([1-9]|1[0-2])$/);
+    return match ? { school: match[1], grade: match[2] } : null;
+  }
   function isRemoteType(value){
     return /줌|zoom|비대면|온라인/i.test(value||'');
   }
@@ -4306,7 +4310,7 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
     // A student with suffix T followed by their school is a student row.
     if(!match[1].trim()){
       const next=text.slice(match[0].length).trim().split(/\s+/)[0];
-      if(/[초중고]\d+$/.test(next)||isRetakerLabel(next)||isHomeschoolLabel(next)||isEducationOfficeYear(next))return null;
+      if(/[초중고]\d+$/.test(next)||internationalSchoolGrade(next)||isRetakerLabel(next)||isHomeschoolLabel(next)||isEducationOfficeYear(next))return null;
     }
     const tokens=match[1].trim().split(/\s+/).filter(Boolean);
     const subject=/^(수학|수II|수I|수1|수2|미적|기하|확통|과학|물리|물리학|화학|생명과학|생명|지구과학|물|화|생|지|국어|언매|화작|영어|사회|한국사|역사|사탐|생활과윤리|윤리와사상|생윤|윤사|지리|한국지리|세계지리|한지|세지|사회문화|사문|정치와법|정법|경제|동아시아사|동사|세계사|컨설팅|클리닉|면접)(?:[12ⅠⅡ])?$/;
@@ -4359,11 +4363,16 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
   function directorySchoolKey(school,grade){
     const name=String(school||'').trim();
     const level=String(grade||'').trim();
+    // The directory keeps the G marker in the grade field. Never infer it from a name or memo.
+    const international=internationalSchoolGrade(name+level);
+    if(international && international.school===name)return name+'G'+international.grade;
     if(isKisJejuGrade(name+level)||isEducationOfficeYear(name+level))return name+level;
     if(isRetakerLabel(name)||isRetakerLabel(level)||isRetakerLabel(name+level))return '재수생';
     const digit=level.match(/^(?:초|중|고)?([1-6])(?:학년)?$/);
     if(!name||!digit)return '';
-    return name.replace(/고등학교$/,'고').replace(/중학교$/,'중').replace(/초등학교$/,'초')+digit[1];
+    const key=name.replace(/고등학교$/,'고').replace(/중학교$/,'중').replace(/초등학교$/,'초')+digit[1];
+    // Do not turn a trailing G in a different school's name into a grade prefix.
+    return internationalSchoolGrade(key)?'':key;
   }
   // Each grid cell is scoped before adjacent lessons are merged. Only a dated
   // heading starts a new entry; dates mentioned inside an explanation do not.
@@ -4620,7 +4629,7 @@ root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLesso
     return label;
   }
   function mask(phone){return /^010\d{8}$/.test(phone)?phone.slice(0,3)+'-****-'+phone.slice(-4):'번호 확인 필요';}
-  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,isRemoteType,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,isBackupSheet,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
+  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,internationalSchoolGrade,isRemoteType,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,isBackupSheet,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
 });
 </script>
 <script>(function(root){
@@ -5864,8 +5873,7 @@ root.TimetableNoticeContactsUI={mount};
       // The intranet stores the school and grade separately. Keep the source token
       // for lesson keys and compare both fields before using a directory record.
       function internationalSchoolGrade(school) {
-        var match = String(school || "").match(/^([가-힣A-Za-z][가-힣A-Za-z0-9.·-]*)[Gg]([1-9]|1[0-2])$/);
-        return match ? { school: match[1], grade: match[2] } : null;
+        return TimetableAlimtalk.internationalSchoolGrade(school);
       }
       function matchesInternationalSchool(row, source) {
         var grade = String(row.grade || "").trim().match(/^G?\s*([1-9]|1[0-2])(?:학년)?$/i);

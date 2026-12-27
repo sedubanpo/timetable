@@ -74,8 +74,7 @@ function getTypeBadgeText(text) {
   return detectClassType(text);
 }
 function internationalSchoolGrade(school) {
-  var match = String(school || "").match(/^([가-힣A-Za-z][가-힣A-Za-z0-9.·-]*)[Gg]([1-9]|1[0-2])$/);
-  return match ? { school: match[1], grade: match[2] } : null;
+  return TimetableAlimtalk.internationalSchoolGrade(school);
 }
 function parseStudentRawText(rawText) {
   var text = String(rawText || "").replace("확인필요", "").trim();

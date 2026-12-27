@@ -1,6 +1,6 @@
 'use strict';
 const {hash}=require('./alimtalk-service'),core=require('./core');
-const {studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,readTimeNote,isSaturdayChoiceNote}=require('./alimtalk-contract');
+const {studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,internationalSchoolGrade,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,readTimeNote,isSaturdayChoiceNote}=require('./alimtalk-contract');
 const fail=code=>{throw Object.assign(Error(code),{code});};
 // Conservative grammar: unsupported cells are held, never guessed or silently omitted.
 const statuses=new Set(['정규','보강','결석보강','보충','일반보충','당취보충','자습','오늘만','신규생','첫수업','결석','결석예고','당일취소','당취','휴강','지각','병결','직보','특강']);
@@ -47,8 +47,10 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={},readAttendance=nul
    if(/^(자습|자기주도(?:\s*학습)?)$/.test(raw))continue; // Explicit label, not a named student's lesson.
    const chunks=raw.match(/\S+\s*/g),parts=chunks.map(s=>s.trimEnd()),name=studentNameKey(parts[0]);
    const schoolNeedsReview=/^(신규생|첫수업)$/.test(parts[2]) && /^[가-힣A-Za-z][가-힣A-Za-z0-9·-]*$/.test(parts[1]) && !statuses.has(parts[1]);
-   const schoolToken=(isKisJejuGrade(parts[1])||isRetakerLabel(parts[1])||isHomeschoolLabel(parts[1])||isEducationOfficeYear(parts[1]))?parts[1]:(schoolNeedsReview?parts.slice(1,2):parts.slice(1)).find(s=>/[초중고]\d+$/.test(s));
-   const school=isRetakerLabel(schoolToken)?'재수생':schoolToken;
+   const international=internationalSchoolGrade(parts[1]);
+   const schoolToken=(international||isKisJejuGrade(parts[1])||isRetakerLabel(parts[1])||isHomeschoolLabel(parts[1])||isEducationOfficeYear(parts[1]))?parts[1]:(schoolNeedsReview?parts.slice(1,2):parts.slice(1)).find(s=>/[초중고]\d+$/.test(s));
+   // Keep schoolToken verbatim for locating the status and fingerprinting the row.
+   const school=international?international.school+'G'+international.grade:isRetakerLabel(schoolToken)?'재수생':schoolToken;
    if(!/^[가-힣A-Za-z]+$/.test(name)||(!school&&!statuses.has(parts[1])&&!schoolNeedsReview)){
     const candidate=studentNameKey(parts[0].replace(/[^가-힣A-Za-z]+$/u,''));
     if(candidate)uncertainNames.add(candidate);
