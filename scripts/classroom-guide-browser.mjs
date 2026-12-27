@@ -19,7 +19,7 @@ try {
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname.slice(1) || 'index.html';
     const mime = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.webp':'image/webp'}[path.extname(file)];
-    if (file === 'index.html' || /^(classroom-guide\.(css|js)|classroom-itinerary\.js|assets\/banpo-[\w-]+\.webp)$/.test(file)) {
+    if (file === 'index.html' || /^(visitor-kiosk\.(css|js)|classroom-guide\.(css|js)|classroom-itinerary\.js|assets\/banpo-[\w-]+\.webp)$/.test(file)) {
       return route.fulfill({contentType:mime,body:await readFile(path.join(docs,file))});
     }
     return route.abort();

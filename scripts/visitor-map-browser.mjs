@@ -15,7 +15,7 @@ const server = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'text/javascript'); res.end(fs.readFileSync(path.join(root, 'docs', moduleName))); return;
   }
   const assetPath=path.join(root,'docs',moduleName);
-  if(moduleName && fs.existsSync(assetPath) && fs.statSync(assetPath).isFile()){res.setHeader('Content-Type',moduleName.endsWith('.js')?'text/javascript':'application/octet-stream');res.end(fs.readFileSync(assetPath));return;}
+  if(moduleName && fs.existsSync(assetPath) && fs.statSync(assetPath).isFile()){res.setHeader('Content-Type',moduleName.endsWith('.js')?'text/javascript':moduleName.endsWith('.css')?'text/css':moduleName.endsWith('.webp')?'image/webp':'application/octet-stream');res.end(fs.readFileSync(assetPath));return;}
   res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(source);
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

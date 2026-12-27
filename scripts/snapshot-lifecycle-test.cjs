@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const html=fs.readFileSync('Index.html','utf8'),app=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('function loadData('));
 const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 const elements=new Map(),timers=new Map();let id=0;
-const el=k=>{if(!elements.has(k))elements.set(k,{style:{},classList:{add(){},remove(){}},setAttribute(){},removeAttribute(){}});return elements.get(k);};
+const el=k=>{if(!elements.has(k))elements.set(k,{style:{},querySelector:()=>({replaceChildren(){}}),classList:{add(){},remove(){}},setAttribute(){},removeAttribute(){}});return elements.get(k);};
 const c={window:{innerWidth:1440,addEventListener(){}},document:{getElementById:el,addEventListener(){},body:{classList:{add(){},remove(){}}}},localStorage:{getItem(){return null;}},console,alert(){},setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id),setInterval(){},clearInterval(){},Date,Intl,Promise,Set,Map,URLSearchParams};
 vm.createContext(c);vm.runInContext(app,c);const run=s=>vm.runInContext(s,c);
 run(`authState={loggedIn:true,isMaster:true,loginId:'a'};getActiveTeacherName=()=>'';isTeacherViewActive=()=>false;
