@@ -1219,35 +1219,11 @@
       .late-night-toggle-btn { width: 100%; border: 1px solid #cbd5e1; background: linear-gradient(180deg, #ffffff, #eef4ff); color: #1e3a8a; border-radius: 12px; padding: 9px 12px; font-size: 0.85rem; font-weight: 800; cursor: pointer; }
       .teacher-log-box { width: 980px; max-width: 96%; max-height: 88vh; overflow: auto; text-align: left; padding-bottom: 22px; }
       .teacher-log-box.dashboard { width: 1180px; }
-      #visitorLookupPane { display:none; width:min(1680px, calc(100vw - 56px)); max-width:1680px; margin:42px auto; }
-      body.visitor-lookup-mode { background:radial-gradient(circle at 28% 22%, rgba(45,95,210,0.96) 0%, rgba(30,67,160,0.98) 34%, #0b2f79 68%, #08285e 100%); }
-      .visitor-lookup-mode #mainPage,
-      .visitor-lookup-mode #tableContainer { background:transparent; }
-      .visitor-lookup-mode #tableContainer::before { content:""; position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 52%, rgba(255,255,255,0.13), transparent 28%), linear-gradient(145deg, rgba(255,255,255,0.05), transparent 42%); }
-      .visitor-lookup-mode .ticker-wrap { display:none !important; }
-      .visitor-lookup-mode .top-bar { position:relative; justify-content:center; padding:22px 20px; gap:14px; min-height:104px; background:rgba(8,40,94,0.32); border-bottom:1px solid rgba(191,219,254,0.28); box-shadow:0 18px 48px rgba(3,10,30,0.16); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
-      .visitor-lookup-mode .top-bar > * { display:none !important; }
-      .visitor-lookup-mode .top-bar > div:first-child { display:flex !important; position:absolute; left:20px; top:50%; transform:translateY(-50%); }
-      .visitor-lookup-mode .top-bar > #digitalClock { display:flex !important; position:absolute; right:28px; top:50%; transform:translateY(-50%); color:#ffffff; margin:0; }
-      .visitor-lookup-mode .top-bar > #digitalClock .clock-date,
-      .visitor-lookup-mode .top-bar > #digitalClock .clock-time { color:#ffffff; font-weight:900; }
-      .visitor-lookup-mode .top-bar > .search-wrapper { display:block !important; position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:min(560px, calc(100vw - 560px)); margin:0; }
-      .visitor-lookup-mode .top-bar > .search-wrapper .search-input { height:60px; font-size:1.14rem; border-radius:20px; border-color:rgba(219,234,254,0.66); background:rgba(255,255,255,0.94); box-shadow:0 18px 44px rgba(3,10,30,0.20); color:#0f172a; font-weight:800; padding:0 20px; }
-      .visitor-lookup-mode .top-bar > .search-wrapper .search-input::placeholder { color:#64748b; font-weight:800; }
-      .visitor-lookup-mode #scheduleTable,
-      .visitor-lookup-mode #teacherMobileList,
-      .visitor-lookup-mode #liveTimeline,
-      .visitor-lookup-mode #loading { display:none !important; }
-      .visitor-lookup-mode #visitorLookupPane { display:block; }
-      .visitor-lookup-mode .top-bar > div:first-child.lookup-header-toggle { padding:12px 18px; border-radius:12px; background:rgba(255,255,255,0.08); border:1px solid rgba(191,219,254,0.42); box-shadow:0 16px 36px rgba(3,10,30,0.18); color:#ffffff; }
-      .visitor-lookup-mode .top-bar > div:first-child.lookup-header-toggle .header-logo-img { height:34px; filter:none; }
-      .visitor-lookup-mode .top-bar > div:first-child.lookup-header-toggle span { margin-left:10px !important; color:#ffffff !important; font-size:0.98rem; }
+      #visitorLookupPane, .visitor-sync-wrap { display:none; }
+      .visitor-lookup-mode :is(#scheduleTable,#teacherMobileList,#liveTimeline,#loading,#mobileLoading,.ticker-wrap) { display:none !important; }
       .visitor-lookup-mode.visitor-lookup-show-full #visitorLookupPane { display:none !important; }
       .visitor-lookup-mode.visitor-lookup-show-full #scheduleTable { display:table !important; }
       .visitor-lookup-mode.visitor-lookup-show-full #liveTimeline { display:block !important; }
-      .visitor-lookup-mode.visitor-lookup-show-full .top-bar > .search-wrapper { display:none !important; }
-      .visitor-lookup-mode.visitor-lookup-show-full .top-bar { justify-content:flex-start; min-height:78px; }
-      .visitor-lookup-mode.visitor-lookup-show-full .top-bar > div:first-child { position:static; transform:none; }
       .visitor-lookup-mode.visitor-lookup-show-full #tableContainer { overflow:auto; background:#f8f9fa; }
       .visitor-lookup-mode.visitor-lookup-show-full #tableContainer::before { display:none; }
       .visitor-lookup-mode.visitor-lookup-show-full #scheduleTable thead { position:sticky; top:0; z-index:30; }
@@ -1256,154 +1232,6 @@
       .visitor-lookup-return-progress-fill { position:absolute; left:0; top:0; width:100%; height:100%; border-radius:inherit; background:linear-gradient(90deg,#dbeafe,#60a5fa,#1d4ed8); transition:width 0.1s linear; }
       .visitor-lookup-return-progress-text { position:relative; z-index:1; min-height:32px; display:flex; align-items:center; justify-content:center; padding:0 118px 0 18px; font-size:0.72rem; font-weight:900; color:#ffffff; text-shadow:0 1px 2px rgba(3,10,30,0.35); }
       .visitor-lookup-return-extend { position:absolute; right:4px; top:4px; bottom:4px; z-index:2; border:1px solid rgba(255,255,255,0.52); border-radius:999px; background:rgba(255,255,255,0.92); color:#0f3b8f; padding:0 14px; font-size:0.72rem; font-weight:900; cursor:pointer; box-shadow:0 8px 18px rgba(3,10,30,0.14); }
-      .visitor-lookup-shell { position:relative; overflow:hidden; background:linear-gradient(180deg,rgba(250,253,255,0.98),rgba(245,249,255,0.96)); border:1px solid rgba(191,219,254,0.78); border-radius:18px; box-shadow:0 30px 70px rgba(3,10,30,0.24); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
-      .visitor-lookup-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:30px 34px 24px; border-bottom:1px solid #dbe7ff; flex-wrap:wrap; }
-      .visitor-lookup-head-main { display:flex; align-items:flex-start; gap:14px; min-width:0; }
-      .visitor-lookup-logo-wrap { width:72px; height:72px; border-radius:20px; background:#ffffff; border:1px solid #dbeafe; box-shadow:0 16px 28px rgba(37,99,235,0.12); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-      .visitor-lookup-logo { width:48px; height:48px; object-fit:contain; }
-      .visitor-lookup-title { font-size:1.65rem; font-weight:900; color:#0f172a; letter-spacing:0; }
-      .visitor-lookup-sub { margin-top:7px; font-size:1rem; color:#475569; font-weight:800; line-height:1.5; }
-      .visitor-lookup-head-side { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
-      .visitor-lookup-sheet { font-size:0.95rem; font-weight:900; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:12px 18px; border-radius:999px; }
-      .visitor-lookup-toggle-btn { border:1px solid #93c5fd; background:linear-gradient(180deg,#ffffff,#dbeafe); color:#1e3a8a; border-radius:999px; padding:9px 14px; font-size:0.84rem; font-weight:900; cursor:pointer; box-shadow:0 10px 20px rgba(37,99,235,0.08); }
-      .visitor-lookup-toggle-btn.active { background:linear-gradient(180deg,#1d4ed8,#2563eb); border-color:#1d4ed8; color:#ffffff; }
-      .visitor-lookup-main { display:grid; grid-template-columns:minmax(620px, 1fr) minmax(660px, 1.02fr); gap:0; min-height:560px; }
-      .visitor-lookup-panel { padding:28px 30px 34px; min-width:0; }
-      .visitor-lookup-left { border-right:1px solid #dbe7ff; }
-      .visitor-lookup-tabs { display:flex; gap:12px; margin-bottom:24px; flex-wrap:wrap; }
-      .visitor-lookup-tab { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:0 24px; border-radius:8px; border:1px solid #dbe2ee; background:#eef2f7; color:#475569; font-size:0.95rem; font-weight:900; cursor:pointer; }
-      .visitor-lookup-tab.active { color:#ffffff; background:#0f1746; border-color:#0f1746; box-shadow:0 12px 24px rgba(15,23,66,0.22); }
-      .visitor-lookup-inline-search { display:grid; grid-template-columns:minmax(0,1fr) 128px; gap:12px; margin-bottom:22px; }
-      .visitor-lookup-inline-searchbox { min-height:62px; border:1px solid #cbd5e1; border-radius:10px; background:#ffffff; display:flex; align-items:center; gap:14px; padding:0 18px; color:#0f172a; font-size:1.06rem; font-weight:900; box-shadow:0 8px 20px rgba(15,23,42,0.04); }
-      .visitor-lookup-inline-icon { font-size:1.45rem; color:#1e3a8a; line-height:1; }
-      .visitor-lookup-inline-placeholder { color:#94a3b8; }
-      .visitor-lookup-search-btn { border:0; border-radius:10px; background:linear-gradient(180deg,#145de6,#0b43bb); color:#ffffff; font-size:1rem; font-weight:900; box-shadow:0 14px 24px rgba(29,78,216,0.20); }
-      .visitor-lookup-empty { padding:52px 20px; text-align:center; color:#475569; background:rgba(255,255,255,0.88); border:1px dashed #bfdbfe; border-radius:14px; font-size:1.02rem; font-weight:800; }
-      .visitor-lookup-result-label { margin-bottom:14px; color:#0f172a; font-size:0.98rem; font-weight:900; }
-      .visitor-lookup-result-list { display:flex; flex-direction:column; gap:14px; }
-      .visitor-lookup-summary { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:18px; padding:0 2px; }
-      .visitor-lookup-student { font-size:1.28rem; font-weight:900; color:#0f172a; letter-spacing:0; }
-      .visitor-lookup-school { margin-top:4px; font-size:0.92rem; color:#64748b; font-weight:800; }
-      .visitor-lookup-count { flex-shrink:0; font-size:0.85rem; color:#1d4ed8; font-weight:900; background:#eff6ff; border:1px solid #bfdbfe; border-radius:999px; padding:8px 13px; }
-      .visitor-lookup-card { display:grid; grid-template-columns:34px minmax(110px,0.72fr) minmax(132px,0.86fr) minmax(190px,1.12fr) minmax(104px,0.72fr) 18px; gap:12px; align-items:center; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px; box-shadow:0 10px 20px rgba(15,23,42,0.04); cursor:pointer; text-align:left; }
-      .visitor-lookup-card:hover { border-color:#93c5fd; box-shadow:0 12px 26px rgba(37,99,235,0.10); }
-      .visitor-lookup-card.active { border-color:#1357dc; box-shadow:0 12px 28px rgba(29,78,216,0.13), inset 0 0 0 1px #1357dc; }
-      .visitor-lookup-check { width:24px; height:24px; border-radius:999px; border:2px solid #cbd5e1; display:flex; align-items:center; justify-content:center; color:#ffffff; font-size:0.82rem; font-weight:900; }
-      .visitor-lookup-card.active .visitor-lookup-check { background:#1357dc; border-color:#1357dc; }
-      .visitor-lookup-namecell { min-width:0; }
-      .visitor-lookup-card-name { color:#0f172a; font-size:1.1rem; font-weight:900; }
-      .visitor-lookup-status { display:inline-flex; align-items:center; margin-top:6px; padding:4px 10px; border-radius:7px; color:#1d4ed8; background:#dbeafe; font-size:0.78rem; font-weight:900; }
-      .visitor-lookup-field { min-width:0; border-left:1px solid #e2e8f0; padding-left:12px; }
-      .visitor-lookup-field-label { color:#64748b; font-size:0.76rem; font-weight:900; margin-bottom:5px; }
-      .visitor-lookup-field-value { color:#0f172a; font-size:0.98rem; font-weight:900; line-height:1.3; }
-      .visitor-lookup-field-sub { margin-top:4px; color:#64748b; font-size:0.82rem; font-weight:800; white-space:nowrap; }
-      .visitor-lookup-room { color:#145de6; font-size:1.1rem; }
-      .visitor-lookup-card-arrow { color:#1e3a8a; font-size:1.5rem; font-weight:900; text-align:right; }
-      .visitor-lookup-time { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; text-align:left; color:#0f172a; font-weight:900; }
-      .visitor-lookup-time-main { font-size:0.96rem; line-height:1.25; letter-spacing:0; }
-      .visitor-lookup-time-sub { margin-top:4px; font-size:0.78rem; color:#64748b; font-weight:800; }
-      .visitor-lookup-content { display:flex; flex-direction:column; justify-content:center; min-width:0; }
-      .visitor-lookup-mainline { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-      .visitor-lookup-lesson { min-width:0; font-size:1rem; font-weight:900; color:#0f172a; line-height:1.35; }
-      .visitor-lookup-teacherline { margin-top:6px; font-size:0.89rem; font-weight:800; color:#475569; }
-      .visitor-lookup-note { margin-top:10px; border-radius:14px; padding:9px 11px; background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; font-size:0.82rem; font-weight:700; line-height:1.45; }
-      .visitor-map-head { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:24px; }
-      .visitor-map-kicker { color:#475569; font-size:0.92rem; font-weight:900; }
-      .visitor-map-title { margin-top:8px; color:#0f172a; font-size:2.1rem; font-weight:900; letter-spacing:0; }
-      .visitor-map-target { display:inline-flex; align-items:center; justify-content:center; min-width:104px; min-height:104px; border-radius:999px; color:#ffffff; background:#0f1746; box-shadow:0 18px 34px rgba(15,23,66,0.25); font-size:1rem; font-weight:900; text-align:center; line-height:1.2; }
-      .visitor-map-target-num { display:block; font-size:2.2rem; line-height:1; margin-bottom:4px; }
-      .visitor-map-building-tabs { display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
-      .visitor-map-building { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:116px; min-height:58px; border:1px solid #dbe2ee; border-radius:9px; background:#ffffff; color:#475569; font-weight:900; }
-      .visitor-map-building.active { background:#0f1746; color:#ffffff; border-color:#0f1746; }
-      .visitor-map-building span { margin-top:3px; font-size:0.78rem; opacity:0.78; }
-      .visitor-room-map { position:relative; height:360px; min-width:820px; border:1px solid #dbe2ee; border-radius:12px; background:#ffffff; overflow:hidden; }
-      .visitor-room-map-scroll { overflow-x:auto; overflow-y:visible; padding-bottom:2px; }
-      .visitor-lookup-right { min-width:0; }
-      .visitor-floorplan { display:block; width:100%; min-width:560px; height:auto; background:#fff; color:var(--primary); }
-      .visitor-floorplan text { text-anchor:middle; dominant-baseline:middle; font-family:inherit; fill:var(--primary); font-weight:800; font-size:20px; }
-      .visitor-map-outline { fill:#fff; stroke:var(--primary); stroke-width:3; }
-      .visitor-map-room rect, .visitor-map-office { fill:var(--bg); stroke:var(--primary); stroke-width:3; }
-      .visitor-map-room.empty rect { fill:#f0fdf4; }
-      .visitor-map-room.empty text { fill:#166534; }
-      .visitor-map-room.active rect { fill:var(--sedu-blue); }
-      .visitor-map-room.active text { fill:#fff; }
-      .visitor-floorplan .visitor-map-room-state, .visitor-floorplan .visitor-map-caption { font-size:15px; }
-      .visitor-map-desk { fill:var(--bg); stroke:var(--primary); stroke-width:2; }
-      .visitor-map-door { fill:none; stroke:#fff; stroke-width:6; }
-      .visitor-map-route-base { fill:none; stroke:var(--sedu-blue); stroke-width:5; opacity:0.2; }
-      .visitor-map-route { fill:none; stroke:var(--sedu-blue); stroke-width:5; stroke-linejoin:round; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:0; animation:visitor-route-reveal 700ms ease-out both; }
-      #visitorMapArrow path { fill:var(--sedu-blue); }
-      .visitor-map-origin { fill:var(--sedu-blue); stroke:#fff; stroke-width:3; }
-      .visitor-floorplan .visitor-map-origin-label { font-size:17px; fill:var(--sedu-blue); }
-      .visitor-map-instruction { margin:0 0 16px; color:var(--primary); font-size:0.95rem; line-height:1.6; }
-      .visitor-annex-image { display:block; width:100%; height:auto; outline:1px solid rgba(0,0,0,0.1); }
-      .visitor-annex-link { display:inline-flex; align-items:center; min-height:44px; color:var(--sedu-blue); font-weight:700; text-underline-offset:4px; }
-      .visitor-annex-link:focus-visible { outline:2px solid var(--sedu-blue); outline-offset:2px; }
-      .visitor-room-map-scroll:focus-visible { outline:2px solid var(--sedu-blue); outline-offset:2px; }
-      @keyframes visitor-route-reveal { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
-      @media (prefers-reduced-motion:reduce) { .visitor-map-route { animation:none; } }
-      .visitor-room-map::before { content:""; position:absolute; left:12%; right:8%; top:42%; height:56px; border-radius:8px; background:rgba(254,205,211,0.28); border:1px solid rgba(251,113,133,0.15); }
-      .visitor-room-map::after { content:""; position:absolute; left:66%; right:8%; top:42%; height:92px; border-radius:8px; background:rgba(254,205,211,0.24); border:1px solid rgba(251,113,133,0.12); }
-      .visitor-room { position:absolute; width:17%; height:24%; border:1.5px solid #d4dbe8; background:linear-gradient(180deg,#f9fafb,#eef2f7); box-shadow:inset 0 0 0 2px rgba(255,255,255,0.72); display:flex; flex-direction:column; align-items:center; justify-content:center; color:#0f172a; font-weight:900; }
-      .visitor-room.empty { border-color:#86efac; background:linear-gradient(180deg,#f0fdf4,#dcfce7); box-shadow:inset 0 0 0 3px rgba(187,247,208,0.58); }
-      .visitor-room.active { border:2px solid #145de6; background:#ffffff; box-shadow:0 0 0 4px rgba(59,130,246,0.16), 0 14px 28px rgba(37,99,235,0.16); z-index:6; }
-      .visitor-room-num { display:flex; align-items:center; justify-content:center; width:42px; height:42px; border-radius:999px; background:#145de6; color:#ffffff; font-size:1.35rem; font-weight:900; margin-bottom:7px; }
-      .visitor-room-name { font-size:0.98rem; }
-      .visitor-room-pin { display:none; position:absolute; top:-16px; left:50%; width:34px; height:34px; border-radius:999px 999px 999px 0; background:#1d4ed8; transform:translateX(-50%) rotate(-45deg); box-shadow:0 10px 24px rgba(37,99,235,0.28); z-index:8; }
-      .visitor-room-pin::after { content:""; position:absolute; width:12px; height:12px; border-radius:999px; background:#ffffff; left:11px; top:11px; }
-      .visitor-room.active .visitor-room-pin { display:block; }
-      .visitor-room-6 { left:15%; top:12%; }
-      .visitor-room-7 { left:36%; top:12%; }
-      .visitor-room-8 { left:57%; top:12%; }
-      .visitor-room-9 { left:79%; top:0; width:15%; height:30%; }
-      .visitor-room-5 { left:4%; top:43%; height:24%; width:15%; }
-      .visitor-room-4 { left:20%; bottom:4%; }
-      .visitor-room-3 { left:38%; bottom:4%; }
-      .visitor-room-2 { left:56%; bottom:4%; }
-      .visitor-room-1 { left:74%; bottom:4%; width:17%; }
-      .visitor-route-line { position:absolute; left:19%; right:16%; top:48%; height:6px; background:#facc15; border-radius:999px; box-shadow:0 0 0 5px rgba(250,204,21,0.18); z-index:4; }
-      .visitor-route-line::before { content:""; position:absolute; right:0; top:-7px; width:18px; height:18px; border-top:6px solid #facc15; border-right:6px solid #facc15; transform:rotate(45deg); border-radius:3px; }
-      .visitor-route-branch { position:absolute; width:6px; height:74px; left:49.5%; top:28%; background:#facc15; border-radius:999px; box-shadow:0 0 0 3px rgba(250,204,21,0.20); z-index:4; }
-      .visitor-map-textonly { display:flex; min-height:360px; border:1px solid #dbe7ff; border-radius:14px; background:linear-gradient(180deg,#ffffff,#f8fbff); align-items:center; justify-content:center; text-align:center; padding:28px; }
-      .visitor-map-textonly-title { color:#0f172a; font-size:2.15rem; font-weight:900; letter-spacing:0; }
-      .visitor-map-textonly-sub { margin-top:12px; color:#64748b; font-size:1rem; font-weight:800; }
-      .visitor-study-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px; }
-      .visitor-study-room { border:1px solid #bbf7d0; background:linear-gradient(180deg,#f0fdf4,#dcfce7); border-radius:12px; padding:14px; color:#166534; font-size:1.02rem; font-weight:900; text-align:left; }
-      .visitor-study-room-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
-      .visitor-study-room-name { color:#14532d; white-space:nowrap; }
-      .visitor-study-room-count { color:#0f3b8f; background:#dbeafe; border:1px solid #bfdbfe; border-radius:999px; padding:3px 8px; font-size:0.78rem; white-space:nowrap; }
-      .visitor-study-gauge { display:grid; grid-template-columns:repeat(8, 1fr); gap:4px; }
-      .visitor-study-gauge-cell { height:12px; border-radius:3px; background:#dbeafe; border:1px solid #bfdbfe; box-shadow:inset 0 1px 1px rgba(15,23,42,0.08); }
-      .visitor-study-gauge-cell.filled { background:linear-gradient(180deg,#3b82f6,#1d4ed8); border-color:#1d4ed8; box-shadow:0 4px 10px rgba(29,78,216,0.18); }
-      .visitor-study-meta { margin-bottom:14px; color:#475569; font-size:0.94rem; font-weight:800; line-height:1.45; }
-      @media (max-width: 1100px) {
-        #visitorLookupPane { width:calc(100vw - 48px); }
-        .visitor-lookup-main { grid-template-columns:1fr; }
-        .visitor-lookup-left { border-right:0; border-bottom:1px solid #dbe7ff; }
-      }
-      .visitor-lookup-fullwrap { margin-top:18px; padding-top:18px; border-top:1px solid #dbeafe; }
-      .visitor-lookup-fullhead { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:12px; flex-wrap:wrap; }
-      .visitor-lookup-fulltitle { font-size:1.05rem; font-weight:900; color:#0f172a; }
-      .visitor-lookup-fullsub { margin-top:4px; font-size:0.84rem; color:#64748b; font-weight:700; }
-      .visitor-lookup-fullcount { font-size:0.8rem; font-weight:800; color:#475569; background:#fff; border:1px solid #dbeafe; border-radius:999px; padding:7px 11px; }
-      .visitor-lookup-hourlist { display:flex; flex-direction:column; gap:10px; }
-      .visitor-lookup-hourcard { display:grid; grid-template-columns:104px minmax(0, 1fr); gap:12px; align-items:stretch; background:#ffffff; border:1px solid #dbeafe; border-radius:22px; padding:12px; box-shadow:0 12px 24px rgba(148,163,184,0.10); }
-      .visitor-lookup-hourtime { border-radius:18px; background:linear-gradient(180deg,#1e293b,#0f172a); color:#f8fafc; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:14px 10px; min-height:96px; }
-      .visitor-lookup-hourtime-main { font-size:1rem; font-weight:900; line-height:1.15; }
-      .visitor-lookup-hourtime-sub { margin-top:8px; font-size:0.8rem; color:#cbd5e1; font-weight:800; }
-      .visitor-lookup-hourbody { display:flex; flex-direction:column; gap:10px; min-width:0; }
-      .visitor-lookup-roomblock { border:1px solid #dbeafe; border-radius:16px; padding:12px 14px; background:linear-gradient(180deg,#ffffff,#f8fbff); }
-      .visitor-lookup-roomhead { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; flex-wrap:wrap; }
-      .visitor-lookup-roomname { font-size:0.98rem; font-weight:900; color:#0f172a; }
-      .visitor-lookup-roommeta { font-size:0.8rem; font-weight:800; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:999px; padding:6px 10px; }
-      .visitor-lookup-roomstudents { display:flex; flex-direction:column; gap:8px; }
-      .visitor-lookup-roomstudent { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding-top:8px; border-top:1px dashed #dbeafe; }
-      .visitor-lookup-roomstudent:first-child { border-top:0; padding-top:0; }
-      .visitor-lookup-roomstudent-main { min-width:0; }
-      .visitor-lookup-roomstudent-name { font-size:0.95rem; font-weight:900; color:#0f172a; }
-      .visitor-lookup-roomstudent-school { margin-left:6px; font-size:0.82rem; font-weight:700; color:#64748b; }
-      .visitor-lookup-roomstudent-line { margin-top:4px; font-size:0.84rem; font-weight:800; color:#475569; line-height:1.45; }
-      .visitor-lookup-roomstudent-type { flex-shrink:0; font-size:0.78rem; font-weight:900; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:999px; padding:6px 9px; }
       .teacher-log-controls { display:flex; gap:12px; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; }
       .teacher-log-toolbar-left { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
       .teacher-log-toolbar-right { display:flex; align-items:center; gap:10px; flex:1 1 320px; justify-content:flex-end; flex-wrap:wrap; }
@@ -1576,11 +1404,6 @@
         .attendance-chat-head { align-items:stretch; flex-direction:column; }
         .attendance-chat-head-actions { justify-content:flex-start; }
         .attendance-inbox-controls { grid-template-columns:1fr; }
-        .visitor-lookup-mode .top-bar { min-height:82px; padding:14px 16px; flex-wrap:nowrap; }
-        .visitor-lookup-mode .top-bar > div:first-child { position:static; transform:none; flex-shrink:0; }
-        .visitor-lookup-mode .top-bar > #digitalClock { display:none !important; }
-        .visitor-lookup-mode .top-bar > .search-wrapper { position:static; transform:none; width:auto; min-width:0; flex:1; }
-        .visitor-lookup-mode .top-bar > .search-wrapper .search-input { width:100%; min-width:0; box-sizing:border-box; }
         .visitor-lookup-return-progress { width:calc(100vw - 132px); bottom:6px; }
         .teacher-log-controls { align-items:stretch; }
         .teacher-log-toolbar-left, .teacher-log-toolbar-right { width:100%; justify-content:space-between; }
@@ -1596,27 +1419,6 @@
         .teacher-log-analytics-grid { grid-template-columns:1fr; }
         .teacher-room-summary { grid-template-columns:1fr; }
         .teacher-room-dashboard-grid { grid-template-columns:1fr; }
-        .visitor-lookup-head-main { width:100%; }
-        .visitor-lookup-head-side { width:100%; justify-content:flex-start; }
-        .visitor-lookup-head { padding:22px 18px; }
-        .visitor-lookup-title { font-size:1.35rem; }
-        .visitor-lookup-main { grid-template-columns:1fr; min-height:0; }
-        .visitor-lookup-panel { padding:18px; }
-        .visitor-lookup-left { border-right:0; border-bottom:1px solid #dbe7ff; }
-        .visitor-lookup-inline-search { grid-template-columns:1fr; }
-        .visitor-lookup-search-btn { min-height:48px; }
-        .visitor-lookup-summary { flex-direction:column; align-items:flex-start; }
-        .visitor-lookup-card { grid-template-columns:30px minmax(0,1fr); }
-        .visitor-lookup-field { grid-column:2; border-left:0; padding-left:0; border-top:1px solid #e2e8f0; padding-top:10px; }
-        .visitor-lookup-card-arrow { display:none; }
-        .visitor-lookup-time { min-height:auto; padding:12px; }
-        .visitor-lookup-mainline { flex-direction:column; align-items:flex-start; }
-        .visitor-map-head { flex-direction:column; }
-        .visitor-map-title { font-size:1.55rem; }
-        .visitor-room-map { height:300px; overflow:auto; }
-        .visitor-room { min-width:64px; font-size:0.8rem; }
-        .visitor-room-num { width:34px; height:34px; font-size:1.1rem; }
-        #visitorLookupPane { width:calc(100vw - 28px); margin:18px auto; }
         body, html { overflow: auto; }
         input, select, textarea { font-size: 16px !important; }
         table { min-width: 1400px !important; width: auto !important; }
@@ -1796,21 +1598,9 @@
       .toolbar-first-row > .refresh-container { margin-left:auto; }
       .toolbar-first-row > .primary-actions, .toolbar-first-row > .action-group { display:flex; flex-wrap:nowrap; gap:3px; margin-left:0; max-width:none; }
       .top-bar > .toolbar-row-break { display:none; }
-      .visitor-lookup-mode .top-bar > .toolbar-first-row { display:contents !important; position:static; transform:none; }
-      .visitor-lookup-mode .toolbar-first-row > * { display:none !important; }
-      .visitor-lookup-mode .toolbar-first-row > #roomOverviewBtn { display:flex !important; position:absolute; left:170px; top:50%; transform:translateY(-50%); min-height:44px; }
-      @media (max-width:600px) {
-        .visitor-lookup-mode .top-bar { flex-wrap:wrap; }
-        .visitor-lookup-mode .toolbar-first-row > #roomOverviewBtn { position:static; transform:none; margin-left:auto; }
-        .visitor-lookup-mode .top-bar > .search-wrapper { flex:1 1 100%; }
-      }
-      .visitor-lookup-mode .toolbar-first-row > .toolbar-home { display:flex !important; position:absolute; left:20px; top:50%; transform:translateY(-50%); }
-      .visitor-lookup-mode .toolbar-first-row > #digitalClock { display:flex !important; position:absolute; right:28px; top:50%; transform:translateY(-50%); margin:0; }
-      .visitor-lookup-mode .toolbar-first-row .clock-date, .visitor-lookup-mode .toolbar-first-row .clock-time { color:white; }
+      .visitor-lookup-mode .toolbar-first-row > #roomOverviewBtn { display:flex !important; }
       @media (max-width:600px) {
         .attendance-window { flex:1 1 220px; }
-        .visitor-lookup-mode .toolbar-first-row > #digitalClock { display:none !important; }
-        .visitor-lookup-mode .toolbar-first-row > .toolbar-home { position:static; transform:none; }
       }
       .subject-badge { white-space:nowrap; }
       .shared-subject-icon { display:inline-grid; place-items:center; width:16px; height:16px; margin-right:2px; vertical-align:middle; }
@@ -2307,89 +2097,9 @@
       @keyframes hours-export-spin { to { transform:rotate(360deg); } }
       @media(prefers-reduced-motion:reduce) { .hours-export-spinner { animation:none; } }
 
-      .visitor-lookup-mode .toolbar-first-row > #roomOverviewBtn { left:auto;right:24px;top:20px;transform:none;width:auto;min-width:112px;white-space:nowrap;padding:12px 18px;border-radius:10px;background:#fff;color:#153c77;border:1px solid #c7d8f2;font-weight:800; }
-      .visitor-lookup-mode .toolbar-first-row > #digitalClock { right:28px;top:82px; }
-      .visitor-occupancy { display:inline-flex;align-items:center;gap:5px;color:#245bb2;font-weight:800;font-size:14px;flex-wrap:wrap; }
-      .visitor-occupancy svg { width:19px;height:22px;fill:currentColor; }
-      .visitor-occupancy small { font-size:10px;color:#526781; }
-      .visitor-portrait { position:relative;display:inline-flex;width:48px;height:48px;vertical-align:middle;margin-right:8px;border-radius:12px;background:#e2edff;overflow:hidden;color:#4779ba;align-items:center;justify-content:center; }
-      .visitor-portrait img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#edf4ff;z-index:1; }
-      .visitor-portrait svg {width:28px;height:30px;fill:currentColor;}
-      .visitor-entry-notice { padding:14px 16px;background:#edf4ff;color:#27466c;border-radius:8px;line-height:1.65;font-weight:700; }
-      .visitor-entry-notice strong { display:block;margin-bottom:4px; }
-      .visitor-entry-notice.busy { background:#fff1da;color:#7c4c0b; }
-      .visitor-study-until { margin-top:10px;font-size:12px;color:#315477;font-weight:800;line-height:1.5; }
-      @media(max-width:600px){.visitor-lookup-mode .toolbar-first-row > #roomOverviewBtn {position:static;margin-left:auto;min-height:44px;} .visitor-lookup-mode .toolbar-first-row > #digitalClock {display:none!important;}}
-
-
-      body.visitor-lookup-mode #mainPage .top-bar > .toolbar-first-row {display:contents!important;position:static!important;transform:none!important;}
-      .visitor-lookup-mode #roomOverviewBtn { display:flex!important;position:absolute;right:24px;left:auto;top:20px;width:auto;min-width:112px;white-space:nowrap;padding:12px 18px;border-radius:10px;background:#fff;color:#153c77;border:1px solid #c7d8f2;font-weight:800; }
-      .visitor-lookup-card { grid-template-columns:26px minmax(64px,.7fr) minmax(90px,1fr) minmax(100px,1.2fr) minmax(82px,.8fr) 12px;gap:8px; }
-      .visitor-lookup-field {min-width:0;overflow-wrap:anywhere;}
-      .visitor-teacher-value {display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
-      .visitor-teacher-value .visitor-portrait {flex-shrink:0;margin:0;}
-      .visitor-map-room.active .visitor-map-count {fill:#fff;}
-      @media(max-width:900px){.visitor-lookup-card {grid-template-columns:26px minmax(0,1fr);} .visitor-lookup-field {grid-column:2;} .visitor-lookup-card-arrow{display:none;} .visitor-teacher-value{flex-direction:row;align-items:center;}}
-      @media(max-width:600px){.visitor-lookup-mode #roomOverviewBtn{position:static;margin-left:auto;}}
-
       #visitorBannerAdminBtn[hidden] {display:none!important;}
       body.visitor-lookup-mode #snapshotNotice {display:none!important;}
-      body.visitor-lookup-mode #visitorLookupPane {width:calc(100vw - 48px);max-width:none;margin:24px;}
-      .visitor-screen {display:grid;grid-template-columns:minmax(0,4fr) minmax(0,1fr);gap:20px;align-items:start;}
-      .visitor-screen .visitor-lookup-head {padding:16px 24px;align-items:center;}
-      .visitor-screen .visitor-lookup-logo-wrap {width:44px;height:44px;border-radius:12px;box-shadow:none;}
-      .visitor-screen .visitor-lookup-logo {width:32px;height:32px;}
-      .visitor-screen .visitor-lookup-title {font-size:1.2rem;}
-      .visitor-screen .visitor-lookup-sub {font-size:.85rem;margin-top:4px;}
-      .visitor-screen .visitor-lookup-sheet {padding:8px 12px;font-size:.85rem;}
-      .visitor-screen .visitor-lookup-main {grid-template-columns:minmax(300px, .28fr) minmax(0, .72fr);min-height:0;align-items:start;}
-      .visitor-screen .visitor-lookup-panel {padding:16px 24px;min-width:0;}
-      .visitor-screen .visitor-lookup-left {border-right:1px solid #dbe7ff;border-bottom:0;align-self:stretch;}
-      .visitor-screen .visitor-lookup-tabs {margin-bottom:12px;gap:8px;}
-      .visitor-screen .visitor-lookup-tab {min-height:36px;padding:0 18px;font-size:.85rem;}
-      .visitor-screen .visitor-lookup-summary {margin-bottom:8px;align-items:center;}
-      .visitor-screen .visitor-lookup-student {font-size:1rem;}
-      .visitor-screen .visitor-lookup-school {display:inline;margin-left:8px;font-size:.82rem;}
-      .visitor-screen .visitor-lookup-result-label {font-size:.82rem;margin-bottom:8px;}
-      .visitor-screen .visitor-lookup-card {grid-template-columns:26px minmax(0,1fr) minmax(0,1.25fr);gap:12px 8px;padding:14px;}
-      .visitor-screen .visitor-lookup-namecell {grid-column:2 / -1;}
-      .visitor-screen .visitor-lookup-card .visitor-lookup-field:nth-child(3) {grid-column:1 / 3;}
-      .visitor-screen .visitor-lookup-card .visitor-lookup-field:nth-child(5) {grid-column:1 / -1;}
-      .visitor-screen .visitor-lookup-field-sub {white-space:normal;}
-      .visitor-screen .visitor-lookup-field {grid-column:auto;}
-      .visitor-screen .visitor-teacher-value {flex-direction:row;align-items:center;}
-      .visitor-screen .visitor-lookup-card-arrow {display:none;}
-      .visitor-screen .visitor-entry-notice {padding:10px 14px;font-size:.85rem;}
-      .visitor-screen .visitor-map-head {margin-bottom:10px;}
-      .visitor-screen .visitor-map-title {font-size:1.6rem;margin-top:10px;}
-      .visitor-screen .visitor-map-instruction {margin-bottom:12px;font-size:.9rem;}
-      .visitor-screen .visitor-floorplan {min-width:0;width:100%;height:auto;max-height:none;}
-      .visitor-banner {min-width:0;overflow:hidden;border-radius:16px;background:#fff;color:#17365d;}
-      .visitor-banner-heading {padding:16px 18px;font-size:15px;font-weight:800;border-bottom:1px solid #e4eaf3;}
-      .visitor-banner img {display:block;width:100%;height:auto;object-fit:contain;}
-      .visitor-screen .visitor-lookup-result-list {gap:8px;}
-      .visitor-screen .visitor-lookup-card {grid-template-columns:22px minmax(0,1fr) minmax(0,1fr);gap:6px 8px;padding:10px 12px;box-shadow:none;}
-      .visitor-screen .visitor-lookup-check {width:18px;height:18px;grid-row:1;}
-      .visitor-screen .visitor-lookup-namecell {display:flex;align-items:center;justify-content:space-between;gap:8px;}
-      .visitor-screen .visitor-lookup-card-name {font-size:.88rem;}
-      .visitor-screen .visitor-lookup-status {margin:0;padding:2px 6px;font-size:.7rem;}
-      .visitor-screen .visitor-lookup-card .visitor-lookup-field {border:0;padding:0;}
-      .visitor-screen .visitor-lookup-card .visitor-lookup-field:nth-child(3) {grid-column:3;grid-row:2 / 4;text-align:right;}
-      .visitor-screen .visitor-lookup-card .visitor-lookup-field:nth-child(4) {grid-column:1 / 3;grid-row:2;}
-      .visitor-screen .visitor-lookup-card .visitor-lookup-field:nth-child(5) {grid-column:1 / 3;grid-row:3;}
-      .visitor-screen .visitor-lookup-field-label {display:none;}
-      .visitor-screen .visitor-lookup-field-value {font-size:.88rem;}
-      .visitor-screen .visitor-lookup-field-sub {font-size:.76rem;font-variant-numeric:tabular-nums;margin-top:3px;}
-      .visitor-screen .visitor-portrait {width:24px;height:24px;min-width:24px;border-radius:6px;}
-      .visitor-screen .visitor-teacher-value {gap:6px;}
-      .visitor-banner-list {display:grid;gap:12px;padding:12px;background:#f0f4fa;}
-      .visitor-banner-list figure {margin:0;min-width:0;background:white;border-radius:10px;overflow:hidden;}
-      .visitor-banner-list img {width:100%;height:auto;aspect-ratio:9 / 5;object-fit:contain;background:#f8fafc;}
-      .visitor-banner-list figcaption {padding:8px 10px;font-size:12px;font-weight:700;overflow-wrap:anywhere;}
       .visitor-banner-dialog select {display:block;width:100%;padding:10px;margin-top:8px;border:1px solid #b9cce6;border-radius:8px;background:white;}
-      .visitor-banner-empty {padding:16px 18px;}
-      .visitor-banner-empty h2 {font-size:15px;margin:0 0 8px;}
-      .visitor-banner-empty p {font-size:13px;line-height:1.6;color:#526781;margin:0;}
       .visitor-banner-dialog {width:min(540px,calc(100vw - 40px));max-height:85vh;overflow:auto;padding:28px;border:0;border-radius:16px;color:#17365d;}
       .visitor-banner-dialog::backdrop {background:#10234580;}
       .visitor-banner-dialog header,.visitor-banner-dialog footer {display:flex;align-items:center;justify-content:space-between;gap:12px;}
@@ -2402,24 +2112,6 @@
       .visitor-banner-dialog button:disabled {opacity:.6;cursor:wait;}
       .visitor-banner-dialog img {width:100%;max-height:300px;object-fit:contain;background:#f1f5fa;}
       .visitor-banner-help {font-size:13px;color:#526781;}
-      @media(min-width:801px){
-        body.visitor-lookup-mode #mainPage .top-bar {min-height:88px;padding:12px 20px;}
-        .visitor-lookup-mode .top-bar > .search-wrapper .search-input {height:48px;border-radius:12px;}
-        .visitor-lookup-mode #roomOverviewBtn {top:12px;padding:9px 16px;}
-        .visitor-lookup-mode .toolbar-first-row > #digitalClock {top:68px;}
-      }
-      @media(max-width:1200px) and (min-width:801px){.visitor-screen .visitor-lookup-main{grid-template-columns:minmax(240px,.32fr) minmax(0,.68fr);}.visitor-screen .visitor-lookup-panel{padding:16px 12px;}.visitor-screen .visitor-lookup-card{padding:10px;}.visitor-screen .visitor-lookup-summary{flex-wrap:wrap;}}
-      @media(max-width:800px){.visitor-screen .visitor-lookup-main{grid-template-columns:1fr;}.visitor-screen .visitor-lookup-left{border-right:0;border-bottom:1px solid #dbe7ff;}.visitor-screen .visitor-lookup-panel{padding:16px;}.visitor-screen .visitor-floorplan{min-width:520px;}}
-      @media(max-width:800px){.visitor-screen{grid-template-columns:1fr;}body.visitor-lookup-mode #visitorLookupPane{width:calc(100vw - 28px);margin:18px 14px;}.visitor-banner{max-width:100%;}}
-
-      .visitor-screen .visitor-lookup-card-name {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
-      .visitor-screen .visitor-lookup-inline-lesson {font-size:.82rem;font-weight:800;color:#334155;}
-      .visitor-screen .visitor-lookup-card .visitor-lookup-field-sub {margin-top:0;}
-      @media(min-width:601px){
-        body.visitor-lookup-mode #mainPage .top-bar {min-height:112px;box-sizing:border-box;}
-        body.visitor-lookup-mode .toolbar-first-row > #roomOverviewBtn {top:12px;right:24px;transform:none;}
-        body.visitor-lookup-mode .toolbar-first-row > #digitalClock {top:auto;bottom:12px;right:24px;transform:none;margin:0;}
-      }
 
       #annexGuidePanel h3{font-size:16px;margin:18px 0 8px}#annexGuidePanel p{font-size:12px;color:#526781;line-height:1.6}#annexGuidePanel .annex-guide-item{padding:12px;margin:10px 0;background:white;border:1px solid #dce3eb;border-radius:8px}#annexGuidePanel span{display:block;font-size:12px;color:#2856a0;margin:5px 0}#annexGuidePanel img{width:100%;height:auto;border-radius:4px}#annexGuidePanel button{display:block;width:100%;padding:10px 6px;margin-top:8px;border:1px solid #bdcde5;border-radius:7px;background:#f0f5ff;color:#173c72;font-weight:700;cursor:pointer}
       .pc-card section.lesson{margin:14px -12px;padding:18px 12px;border:1px solid #dce4ec;border-radius:12px;}
@@ -4953,8 +4645,10 @@ root.TimetableNoticeContactsUI={mount};
     <script defer src="./teacher-changes.js?v=20261224-7"></script>
     <script defer src="./teacher-confirmation-detail.js?v=20261224-7"></script>
     <script defer src="./teacher-confirmations.js?v=20261224-7"></script>
-    <link rel="stylesheet" href="./winter.css?v=20261224-1">
+    <link rel="stylesheet" href="./winter.css?v=20261227-1">
     <script defer src="./winter.js?v=20261224-1"></script>
+    <link rel="stylesheet" href="./visitor-kiosk.css?v=20261227-1">
+    <script defer src="./visitor-kiosk.js?v=20261227-1"></script>
 </head>
   <body>
     <div id="loginGate">
@@ -5284,10 +4978,11 @@ root.TimetableNoticeContactsUI={mount};
         <div class="toolbar-first-row" role="group" aria-label="시간표 도구">
         <button type="button" class="toolbar-home" onclick="goHome()">
           <img src="assets/card-logo.png" alt="" class="header-logo-img">
-          <span class="lookup-label">HOME</span>
+          <span class="lookup-label">에스에듀 <span>반포관</span></span>
           <span class="app-name">라이브 시간표</span>
           <span class="home-label"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg><span>월간 달력</span></span>
         </button>
+        <div class="visitor-sync-wrap"><span id="visitorSync" role="status"></span><button type="button" id="visitorRetry" hidden>다시 확인</button></div>
         <div id="digitalClock" class="digital-clock"></div>
         <div class="loading-bar-container"><div class="loading-bar-fill" id="loadingBar"></div><div class="loading-text-overlay" id="loadingText">30:00</div></div>
         
@@ -5569,11 +5264,6 @@ root.TimetableNoticeContactsUI={mount};
       let visitorLookupTab = "today";
       let visitorLookupIndexVersion = "";
       let visitorLookupIndexRows = [];
-      let visitorLookupMatchCache = Object.create(null);
-      let visitorLookupShellKey = "";
-      let visitorLookupStudyRefreshing = false;
-      let visitorLookupDateRolloverLastCheckMs = 0;
-      const VISITOR_LOOKUP_DATE_ROLLOVER_INTERVAL_MS = 6 * 60 * 60 * 1000;
       const SCHEDULE_START_HOUR = 8;
       const SCHEDULE_END_HOUR = 23;
       let selectedStudentForImage = "";
@@ -8021,6 +7711,11 @@ root.TimetableNoticeContactsUI={mount};
       }
       function loadRoomOverview(force) {
         if (!authState.loggedIn || document.getElementById('roomOverviewPage').hidden) return;
+        if (authState.isLookup && window.VisitorKiosk?.running) {
+          VisitorKiosk.activity();
+          if (force) VisitorKiosk.check(true);
+          return VisitorKiosk.drawOverview();
+        }
         var request = ++roomOverviewRequest, loginId = authState.loginId;
         var status = document.getElementById('roomOverviewStatus');
         var button = document.getElementById('roomOverviewRefresh');
@@ -8128,11 +7823,15 @@ root.TimetableNoticeContactsUI={mount};
           host.appendChild(button);
         });
         var visibleColumns = columns.filter(function(column) { return roomOverviewBuilding === '전체' || column.building === roomOverviewBuilding; });
-        var active = data.rows.filter(function(row) { return row.cells.some(function(cell) { return cell.occupied; }); });
+        var visitor = data.visitor === true;
+        var active = data.rows.filter(function(row) {
+          return visitor && row.hour === data.currentHour || row.cells.some(function(cell) { return cell.occupied && !cell.unknown; });
+        });
         var min = active.length ? Math.max(8, active[0].hour - 1) : 8;
         var max = active.length ? Math.min(23, active[active.length - 1].hour + 1) : 23;
         var rows = data.rows.filter(function(row) { return row.hour >= min && row.hour <= max; });
-        var html = '<caption class="sr-only">강의실별 수업 유무. 블러는 실제 학생 수와 무관한 고정 예시입니다.</caption><thead><tr><th scope="col">시간</th>';
+        var caption = visitor ? '강의실별 수업 배정 현황. 빈 칸은 수업이 배정되지 않은 시간입니다.' : '강의실별 수업 유무. 블러는 실제 학생 수와 무관한 고정 예시입니다.';
+        var html = '<caption class="sr-only">' + caption + '</caption><thead><tr><th scope="col">시간</th>';
         const guideDate = attendanceDateKey(roomOverviewSheet);
         visibleColumns.forEach(function(column) {
           const target = column.guide && classroomGuideTarget(column.label, guideDate);
@@ -8140,17 +7839,20 @@ root.TimetableNoticeContactsUI={mount};
         });
         html += '</tr></thead><tbody>';
         rows.forEach(function(row) {
-          html += '<tr><th scope="row">' + row.hour + ':00<small>~' + (row.hour + 1) + ':00</small></th>';
+          var now = visitor && row.hour === data.currentHour;
+          html += '<tr' + (now ? ' aria-current="time"' : '') + '><th scope="row">' + row.hour + ':00<small>~' + (row.hour + 1) + ':00</small></th>';
           visibleColumns.forEach(function(column) {
             var cell = roomOverviewCell(row, column);
-            if (!cell.occupied) { html += '<td class="room-unused" aria-label="수업 없음"></td>'; return; }
+            if (cell.unknown) { html += '<td class="room-unverified">확인 필요</td>'; return; }
+            if (!cell.occupied) { html += '<td class="room-unused" aria-label="수업 없음">' + (now ? '비어 있음' : '') + '</td>'; return; }
             var lessons = cell.lessons && cell.lessons.length ? cell.lessons : [{teacher:'',subject:'',own:false}];
             html += '<td>';
             lessons.forEach(function(lesson) {
               html += '<div class="room-lesson' + (lesson.own ? ' is-own' : '') + '">';
               if (lesson.own) html += '<small>내 수업</small>';
               html += lesson.teacher ? '<strong class="room-teacher-name">' + escapeHtml(lesson.teacher) + 'T</strong><small>' + escapeHtml(lesson.subject || '수업') + '</small>' : '<strong>사용 중</strong>';
-              html += '<div class="room-anonymous" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>';
+              if (!visitor) html += '<div class="room-anonymous" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
+              html += '</div>';
             });
             html += '</td>';
           });
@@ -8589,6 +8291,15 @@ root.TimetableNoticeContactsUI={mount};
       }
       function startAppAfterAuth(forceCatalog) {
         var sequence=++timetableStartupSequence, session=getScheduleSessionKey(), liveApplied=false;
+        if (isLookupViewActive()) {
+          if (window.VisitorKiosk) return VisitorKiosk.start();
+          document.getElementById('introPage').style.display='none';
+          document.getElementById('mainPage').style.display='flex';
+          var pane = document.getElementById('visitorLookupPane');
+          pane.style.display='block';
+          pane.innerHTML='<p>안내 화면을 불러오지 못했습니다. <button type="button" onclick="location.reload()">다시 불러오기</button></p>';
+          return Promise.resolve();
+        }
         document.getElementById('introPage').style.display='flex';
         document.getElementById('mainPage').style.display='none';
         document.getElementById('introLoading').style.display='none';
@@ -8647,8 +8358,10 @@ window.SeduHubAdapter={
   authState.loggedIn=true;authState.isMaster=!!res.isMaster;authState.isLookup=!!res.isLookup;
   authState.teacherName=res.teacherName||'';authState.loginId=res.loginId||'';authState.dashboardAdminToken=res.dashboardAdminToken||'';
   authState.teacherRosterUnavailable=!!res.teacherRosterUnavailable;
+  authState.lookupRoomToken=res.lookupRoomToken||'';authState.snapshotLookupToken=res.snapshotLookupToken||'';
   availableTeacherNames=(res.teacherNames||[]).slice();startAttendanceRealtime();
   completeAccessSelection(res.isMaster?'all':'teacher');
+  if(authState.isLookup)return;
   const today=getTodaySheetNameFromMap(sheetMap);if(today)loadData(today,true,{preferServerCache:true});
  },async signOut(){await (await getLiveFirebaseAuth()).signOut();logoutTeacher();}
 };
@@ -8735,6 +8448,7 @@ window.SeduHubAdapter={
             lastSuccessfulSchedule = null;
             if (authState.isLookup) {
               accessMode = "lookup";
+              applyRoleUi();
               startAppAfterAuth();
             } else if (currentSheetName) {
               loadData(currentSheetName, true);
@@ -8750,6 +8464,7 @@ window.SeduHubAdapter={
         });
       }
       function logoutTeacher() {
+        window.VisitorKiosk?.stop();
         globalThis.teacherConfirmationStatus?.reset();
         globalThis.teacherScheduleChanges?.reset();
         if(activeHoursTransfer)closeHoursTransfer(true);
@@ -8782,7 +8497,6 @@ window.SeduHubAdapter={
         visitorLookupSelectedIndex = 0;
         visitorLookupLastKeyword = "";
         visitorLookupTab = "today";
-        visitorLookupDateRolloverLastCheckMs = 0;
         availableTeacherNames = [];
         accessMode = "";
         clientCache = {};
@@ -8963,30 +8677,6 @@ window.SeduHubAdapter={
         var d = now instanceof Date ? now : new Date();
         return (d.getMonth() + 1) + "-" + d.getDate();
       }
-      function getLookupTodaySheetName() {
-        var lookupSheetMap = buildSheetMapFromNames(getLookupSelectableSheetNames());
-        return getTodaySheetNameFromMap(lookupSheetMap) || getTodaySheetNameFromMap(sheetMap);
-      }
-      function checkVisitorLookupDateRollover(now) {
-        if (!isLookupViewActive()) return;
-        var currentMs = Date.now();
-        if (currentMs - visitorLookupDateRolloverLastCheckMs < VISITOR_LOOKUP_DATE_ROLLOVER_INTERVAL_MS) return;
-        visitorLookupDateRolloverLastCheckMs = currentMs;
-        var todayKey = getTodayDateKey(now);
-        if (!todayKey || getSheetDateKey(currentSheetName) === todayKey) return;
-        var targetSheet = getLookupTodaySheetName();
-        if (!targetSheet || targetSheet === currentSheetName || getSheetDateKey(targetSheet) !== todayKey) return;
-        clearVisitorLookupReturnTimer();
-        visitorLookupShowFullDay = false;
-        visitorLookupSelectedIndex = 0;
-        visitorLookupLastKeyword = "";
-        visitorLookupTab = "today";
-        visitorLookupShellKey = "";
-        var searchInput = document.getElementById('searchInput');
-        if (searchInput) searchInput.value = "";
-        document.body.classList.remove('visitor-lookup-show-full');
-        loadData(targetSheet, true);
-      }
       function getPreferredSheetNameForDate(list) {
         if (!list || !list.length) return "";
         var normal = list.filter(function(name) { return !isCopySheetName(name); });
@@ -9134,6 +8824,7 @@ window.SeduHubAdapter={
         staffToolbarRoot.querySelectorAll('details[open]').forEach(function(d){if(!d.contains(e.target))d.open=false;});
       });
       function applyRoleUi() {
+        if (!isLookupViewActive()) window.VisitorKiosk?.stop();
         syncStaffToolbar();
         var quickHours=document.getElementById('hoursTransferQuickBtn');
         if(quickHours)quickHours.hidden=!(authState.loggedIn&&authState.isMaster&&!authState.isLookup);
@@ -9224,7 +8915,7 @@ window.SeduHubAdapter={
           return;
         }
 
-        if (!currentSheetName) {
+        if (!currentSheetName && !authState.isLookup) {
           document.getElementById('mainPage').style.display = 'none';
           document.getElementById('introPage').style.display = 'flex';
         }
@@ -9263,7 +8954,7 @@ window.SeduHubAdapter={
           document.body.classList.remove('teacher-compact');
           document.body.classList.add('visitor-lookup-mode');
           document.body.classList.toggle('visitor-lookup-show-full', visitorLookupShowFullDay);
-          searchInput.placeholder = visitorLookupShowFullDay ? "조회용 전체 시간표 확인 중" : "🔍 학생명 검색";
+          searchInput.placeholder = visitorLookupShowFullDay ? "조회용 전체 시간표 확인 중" : "이름을 입력하세요";
           if (visitorLookupShowFullDay) {
             if (lastData && lastData.headers && lastData.headers.length) renderTable(lastData, true);
             else if (currentSheetName) loadData(currentSheetName, true);
@@ -9538,7 +9229,7 @@ window.SeduHubAdapter={
         label.parentElement.title = fullText;
         label.parentElement.setAttribute("aria-label", fullText);
       }
-      function startAutoRefresh() { if(autoRefreshTimer) clearInterval(autoRefreshTimer); if(countdownTimer) clearInterval(countdownTimer); timeLeft = 1800; updateLoadingBar(); countdownTimer = setInterval(function() { var now = new Date(); var hour = now.getHours(); if (hour >= SCHEDULE_START_HOUR && hour <= SCHEDULE_END_HOUR) { timeLeft--; updateLoadingBar(); if (timeLeft <= 0) { refreshData(false); timeLeft = 1800; } } else { setCountdownText("대기", "업데이트 대기중 (운영시간 외)"); document.getElementById('loadingBar').style.width = "0%"; } }, 1000); }
+      function startAutoRefresh() { if(autoRefreshTimer) clearInterval(autoRefreshTimer); if(countdownTimer) clearInterval(countdownTimer); timeLeft = 1800; updateLoadingBar(); countdownTimer = setInterval(function() { if (isLookupViewActive()) return; var now = new Date(); var hour = now.getHours(); if (hour >= SCHEDULE_START_HOUR && hour <= SCHEDULE_END_HOUR) { timeLeft--; updateLoadingBar(); if (timeLeft <= 0) { refreshData(false); timeLeft = 1800; } } else { setCountdownText("대기", "업데이트 대기중 (운영시간 외)"); document.getElementById('loadingBar').style.width = "0%"; } }, 1000); }
       function updateLoadingBar() { var percentage = (timeLeft / 1800) * 100; document.getElementById('loadingBar').style.width = percentage + "%"; var min = Math.floor(timeLeft / 60); var sec = timeLeft % 60; setCountdownText(String(min).padStart(2,"0") + ":" + String(sec).padStart(2,"0"), "다음 업데이트까지 " + min + "분 " + sec + "초"); }
       var lastClockMinute = -1;
       var timelinePositionFrame = null;
@@ -9559,17 +9250,22 @@ window.SeduHubAdapter={
           }
           var dateText = (now.getMonth()+1) + '/' + now.getDate() + '(' + ['일','월','화','수','목','금','토'][now.getDay()] + ')';
           var timeText = [now.getHours(), now.getMinutes(), now.getSeconds()].map(function(n) { return String(n).padStart(2, '0'); }).join(':');
+          if (isLookupViewActive() && window.VisitorKiosk) {
+            var kst = VisitorKiosk.korea(now);
+            dateText = kst.label;
+            timeText = kst.time + ':' + kst.second;
+          }
           var dateLabel = el.querySelector('.clock-date'), timeLabel = el.querySelector('.clock-time');
           if (dateLabel.textContent !== dateText) dateLabel.textContent = dateText;
           if (timeLabel.textContent !== timeText) timeLabel.textContent = timeText;
         }
+        if (isLookupViewActive()) window.VisitorKiosk?.tick();
         // The timetable marker only displays minutes; scrolling/resizing/data changes
         // reposition it separately. Do not force table layout on every clock second.
         var minute = Math.floor(now.getTime() / 60000);
         if (lastClockMinute === minute) return;
         lastClockMinute = minute;
         if (!teacherMobileSimpleView && window.innerWidth <= 768) updateTeacherMobileProgress(now);
-        checkVisitorLookupDateRollover(now);
         if (isLookupViewActive()) { renderVisitorLookupResults(); loadVisitorPortraits(); }
         updateTimelinePosition();
       }
@@ -9620,12 +9316,6 @@ window.SeduHubAdapter={
           populateMainSheetSelector(currentSheetName); 
           sheetMap = buildSheetMapFromNames(availableSheets);
           calendarSync();
-          if (authState.isLookup) {
-            var lookupSheetMap = buildSheetMapFromNames(getLookupSelectableSheetNames());
-            var lookupTodaySheet = getTodaySheetNameFromMap(lookupSheetMap) || getTodaySheetNameFromMap(sheetMap);
-            if (lookupTodaySheet) currentSheetName = lookupTodaySheet;
-          }
-          
           document.getElementById('introLoading').style.display='none'; 
           
           currentDate = new Date(targetYear, targetMonth, 1);
@@ -9945,6 +9635,7 @@ window.SeduHubAdapter={
         });
       }
       function loadData(n,r,requestOptions){
+        if (isLookupViewActive() && window.VisitorKiosk?.running && !requestOptions?.visitorRead) return VisitorKiosk.check(!!r);
         if(activeHoursTransfer && (activeHoursTransfer.sheet!==n || activeHoursTransfer.session!==getScheduleSessionKey()))closeHoursTransfer(true);
         var forceOrigin=!!r && !(requestOptions && requestOptions.preferServerCache);
         var sessionKey = getScheduleSessionKey();
@@ -9956,7 +9647,10 @@ window.SeduHubAdapter={
         operationMemoState.loading = false;
         if (operationMemoPollTimer) clearTimeout(operationMemoPollTimer);
         operationMemoPollTimer = null;
-        function isCurrentLoad() { return requestId === scheduleLoadSequence && currentSheetName === n && sessionKey === getScheduleSessionKey(); }
+        function isCurrentLoad() {
+          return requestId === scheduleLoadSequence && currentSheetName === n && sessionKey === getScheduleSessionKey() &&
+            (!requestOptions?.visitorRead || window.VisitorKiosk?.current);
+        }
         var attendanceManualRefreshId = requestOptions && typeof requestOptions === "object"
           ? Number(requestOptions.attendanceManualRefreshId || 0)
           : 0;
@@ -10066,7 +9760,8 @@ window.SeduHubAdapter={
           } else {
             processData({ error: true, headers: [], grid: {}, version: "ERROR" }, r, attendanceManualRefreshId);
           }
-          if (!retained) alert("시간표를 불러오지 못했습니다. 새로고침해 주세요.\n" + (err && err.message ? err.message : err));
+          if (requestOptions?.visitorRead) VisitorKiosk.failed(err);
+          else if (!retained) alert("시간표를 불러오지 못했습니다. 새로고침해 주세요.\n" + (err && err.message ? err.message : err));
         }).finally(function() {
           if (scheduleInFlight === flight) scheduleInFlight = null;
         });
@@ -10084,7 +9779,7 @@ window.SeduHubAdapter={
           window.updateTeacherRoomGuide?.(document.getElementById('classroomGuideDialog'),true);
           setSnapshotNotice(snapshotView && snapshotView.savedAt);
           resetVisitorLookupIndexCache();
-          visitorLookupStudyRefreshing = false;
+          if (isLookupViewActive() && window.VisitorKiosk?.running) VisitorKiosk.accepted(d);
           currentVersion=String(d.version || "").split("_T_")[0]; 
           renderTable(d, isRefresh || !!preserveDisplay);
           globalThis.teacherScheduleChanges?.sync();
@@ -10133,7 +9828,7 @@ window.SeduHubAdapter={
         document.getElementById('mobileLoading').style.display = 'none';
         document.getElementById('refreshBtn').classList.remove('spinning'); 
         if(pollingTimer)clearInterval(pollingTimer); 
-        pollingTimer=setInterval(checkUpdate,60000);
+        if (!window.VisitorKiosk?.running) pollingTimer=setInterval(checkUpdate,60000);
       }
       function setScheduleUpdateNotice(message) {
         var label = document.getElementById('updateText');
@@ -10170,6 +9865,7 @@ window.SeduHubAdapter={
         document.addEventListener(type,function() { if (deferredScheduleCheck) setTimeout(resumeDeferredScheduleCheck,0); },true);
       });
       function checkUpdate(forceGrid) {
+        if (isLookupViewActive() && window.VisitorKiosk?.running) return VisitorKiosk.check(forceGrid === true);
         var sheet = currentSheetName;
         if (!sheet || versionCheckPending || scheduleInFlight || document.hidden || document.getElementById('mainPage').style.display === 'none') return;
         var session = getScheduleSessionKey(), requestId = scheduleLoadSequence;
@@ -10335,6 +10031,7 @@ window.SeduHubAdapter={
 
       function changeSheet(){ var value = document.getElementById('mainSheetSelector').value; if(!value) return; loadData(value,false,true); }
       function refreshData(markReplySeen){
+        if (isLookupViewActive() && window.VisitorKiosk?.running) return VisitorKiosk.check(markReplySeen !== false);
         if (markReplySeen !== false) loadSharedSubjectIcons(true);
         if(!currentSheetName) return;
         if (markReplySeen === false && (document.hidden || document.getElementById('mainPage').style.display === 'none')) return;
@@ -14363,10 +14060,10 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             updateTimelinePosition();
             return;
           } else if (lookupPane) {
-            lookupPane.innerHTML = "";
             lookupPane.style.display = "none";
           }
         } else if (lookupPane) {
+          window.VisitorKiosk?.stop();
           lookupPane.innerHTML = "";
           lookupPane.style.display = "none";
         }
@@ -14778,7 +14475,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
       function resetVisitorLookupIndexCache() {
         visitorLookupIndexVersion = "";
         visitorLookupIndexRows = [];
-        visitorLookupMatchCache = Object.create(null);
       }
       function getVisitorLookupIndexVersion() {
         if (!lastData || !lastData.headers) return "";
@@ -14792,7 +14488,6 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         var version = getVisitorLookupIndexVersion();
         if (version && visitorLookupIndexVersion === version) return visitorLookupIndexRows;
         visitorLookupIndexVersion = version;
-        visitorLookupMatchCache = Object.create(null);
         visitorLookupIndexRows = [];
         if (!lastData || !lastData.headers || !lastData.grid) return visitorLookupIndexRows;
         for (var h = SCHEDULE_START_HOUR; h <= SCHEDULE_END_HOUR; h++) {
@@ -14802,24 +14497,25 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             if (!items.length) continue;
             var roomName = lastData.headers[i];
             if (String(roomName || "").includes("휴강")) continue;
-            var teacherItem = items.find(function(v) { return isTeacherHeader(v || ""); }) || "";
-            var teacherName = teacherItem ? extractTeacherName(teacherItem) : "";
-            var subjectName = teacherItem ? getSubjectName(teacherItem) : "";
+            var header = null;
             items.forEach(function(raw) {
-              var text = String(raw || "");
-              if (!text || isTeacherHeader(text)) return;
+              var text = TimetableAlimtalk.noticeStudentText(String(raw || "").trim());
+              if (!text) return;
+              var nextHeader = TimetableAlimtalk.parseLessonHeader(text);
+              if (nextHeader) { header = nextHeader; return; }
               var parsed = parseStudentRawText(text);
-              if (shouldHideStatus(parsed.status) || isAbsenceNoticeStatus(parsed.status)) return;
-              var nameKey = normalizeLookupKeyword(parsed.name);
+              if (VisitorKiosk.excluded(parsed.status)) return;
+              var nameKey = normalizeLookupKeyword(parsed.name).normalize("NFC");
               if (!nameKey) return;
               visitorLookupIndexRows.push({
                 key: nameKey,
                 hour: h,
                 endHour: h + 1,
                 room: roomName,
-                teacher: teacherName,
-                subject: subjectName || "수업",
-                classType: detectClassType(teacherItem || ""),
+                teacher: header?.teacher || "",
+                subject: header?.subject || "수업",
+                classType: header?.type || "",
+                status: parsed.status || "",
                 studentName: parsed.name || "",
                 raw: text,
                 school: parsed.school || "",
@@ -14831,49 +14527,8 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         return visitorLookupIndexRows;
       }
       function buildVisitorLookupMatches(keyword) {
-        var query = normalizeLookupKeyword(keyword);
-        if (!query) return [];
-        if (visitorLookupMatchCache[query]) return visitorLookupMatchCache[query];
-        var matches = ensureVisitorLookupIndex().filter(function(item) {
-          return item.key.indexOf(query) !== -1;
-        });
-        matches.sort(function(a, b) {
-          if (a.hour !== b.hour) return a.hour - b.hour;
-          return String(a.room).localeCompare(String(b.room), "ko");
-        });
-        var merged = [];
-        matches.forEach(function(item) {
-          var prev = merged.length ? merged[merged.length - 1] : null;
-          var canMerge = prev &&
-            prev.endHour === item.hour &&
-            prev.studentName === item.studentName &&
-            prev.school === item.school &&
-            prev.room === item.room &&
-            prev.teacher === item.teacher &&
-            prev.subject === item.subject &&
-            prev.classType === item.classType &&
-            prev.note === item.note;
-          if (canMerge) {
-            prev.endHour = item.endHour;
-            prev.durationHours = prev.endHour - prev.hour;
-          } else {
-            merged.push({
-              hour: item.hour,
-              endHour: item.endHour,
-              durationHours: item.endHour - item.hour,
-              room: item.room,
-              teacher: item.teacher,
-              subject: item.subject,
-              classType: item.classType,
-              studentName: item.studentName,
-              raw: item.raw,
-              school: item.school,
-              note: item.note
-            });
-          }
-        });
-        visitorLookupMatchCache[query] = merged;
-        return merged;
+        if (!keyword || !window.VisitorKiosk) return [];
+        return VisitorKiosk.mergeLessons(VisitorKiosk.matches(ensureVisitorLookupIndex(), keyword));
       }
       function ensureVisitorLookupReturnProgress() {
         var topBar = document.querySelector('.top-bar');
@@ -14932,23 +14587,19 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           }
         }, 100);
       }
-      function requestVisitorLookupFullDayPassword() {
-        var password = prompt("전체 시간표 비밀번호를 입력하세요.");
-        if (password === null) return false;
-        if (String(password).trim() !== "0306") {
-          alert("비밀번호가 올바르지 않습니다.");
-          return false;
-        }
-        return true;
+      function validVisitorLookupPassword(password) {
+        return String(password).trim() === "0306";
       }
       function setVisitorLookupFullDay(enabled) {
+        if (!isLookupViewActive()) return;
+        if (enabled) window.VisitorKiosk?.resetSearch(true);
         visitorLookupShowFullDay = !!enabled;
         document.body.classList.toggle('visitor-lookup-show-full', visitorLookupShowFullDay);
         var searchInput = document.getElementById('searchInput');
         var homeWrap = document.querySelector('.toolbar-home');
         var loading = document.getElementById('loading');
         var mainPage = document.getElementById('mainPage');
-        if (searchInput) searchInput.placeholder = visitorLookupShowFullDay ? "조회용 전체 시간표 확인 중" : "🔍 학생명 검색";
+        if (searchInput) searchInput.placeholder = visitorLookupShowFullDay ? "조회용 전체 시간표 확인 중" : "이름을 입력하세요";
         if (homeWrap && authState.isLookup) {
           homeWrap.setAttribute('title', visitorLookupShowFullDay ? '검색 모드로 돌아가기' : '선택 날짜 전체 시간표 보기');
         }
@@ -14964,7 +14615,10 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           startVisitorLookupReturnTimer();
         } else {
           clearVisitorLookupReturnTimer();
+          document.getElementById('scheduleTable').replaceChildren();
+          document.getElementById('teacherMobileList').replaceChildren();
           renderVisitorLookupResults();
+          window.VisitorKiosk?.focusSearch();
           if (loading) loading.style.display = 'none';
         }
         syncLookupDimmingState();
@@ -14975,27 +14629,13 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
           setVisitorLookupFullDay(false);
           return;
         }
-        if (!requestVisitorLookupFullDayPassword()) return;
-        setVisitorLookupFullDay(true);
+        if (isLookupViewActive()) window.VisitorKiosk?.requestFullDay();
       }
       function selectVisitorLookupMatch(index) {
-        var restoreFocus = document.activeElement && document.activeElement.classList.contains('visitor-lookup-card');
-        visitorLookupSelectedIndex = Math.max(0, parseInt(index, 10) || 0);
-        renderVisitorLookupResults();
-        if (restoreFocus) {
-          var selectedCard = document.querySelector('.visitor-lookup-card.active');
-          if (selectedCard) selectedCard.focus({ preventScroll:true });
-        }
+        VisitorKiosk.choose(Number(index));
       }
       function setVisitorLookupTab(tab) {
-        visitorLookupTab = tab === "study" ? "study" : "today";
-        if (visitorLookupTab === "study" && currentSheetName) {
-          visitorLookupStudyRefreshing = true;
-          renderVisitorLookupResults();
-          loadData(currentSheetName, true);
-          return;
-        }
-        renderVisitorLookupResults();
+        VisitorKiosk.changeTab(tab);
       }
       function escapeHtml(value) {
         return String(value == null ? "" : value).replace(/[&<>"']/g, function(ch) {
@@ -15082,8 +14722,12 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
       function renderVisitorBanner(){
         var host=document.getElementById('visitorBanner');if(!host)return;
         var banners=(Array.isArray(visitorBanner)?visitorBanner:[visitorBanner]).filter(function(b){return b&&b.enabled&&b.url;});
+        host.hidden=!banners.length;
+        host.closest('.visitor-screen').classList.toggle('has-news',!host.hidden);
         var key=JSON.stringify(banners);if(host.dataset.url===key)return;host.dataset.url=key;
-        host.innerHTML="<div class='visitor-banner-heading'>학원 소식</div>"+(banners.length?"<div class='visitor-banner-list'>"+banners.map(function(b){return "<figure><img alt='"+escapeHtml(b.title||'학원 소식')+"' src='"+escapeHtml(b.url)+"'><figcaption>"+escapeHtml(b.title||'학원 소식')+"</figcaption></figure>";}).join('')+"</div>":"<div class='visitor-banner-empty'><p>특강·시험 직보 소식을 안내합니다.</p></div>");
+        host.innerHTML=banners.length ? "<div class='visitor-banner-heading'>학원 소식</div><div class='visitor-banner-list'>"+banners.map(function(b){
+          return "<figure><img alt='"+escapeHtml(b.title||'학원 소식')+"' src='"+escapeHtml(b.url)+"'><figcaption>"+escapeHtml(b.title||'학원 소식')+"</figcaption></figure>";
+        }).join('')+"</div>" : "";
       }
       function selectVisitorBannerSlot(){var modal=document.getElementById('visitorBannerDialog'),slot=Number(modal.querySelector('#visitorBannerSlot').value),b=(modal.banners||[])[slot-1];modal.querySelector('#visitorBannerFile').value='';modal.querySelector('#visitorBannerTitle').value=b?b.title:'';var preview=modal.querySelector('#visitorBannerPreview');preview.hidden=!b;if(b)preview.src=b.url;modal.querySelector('#visitorBannerMessage').textContent=b&&b.enabled?'현재 방문 화면에 표시 중입니다.':'현재 표시 중인 배너가 없습니다.';}
 
@@ -15109,80 +14753,20 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
       }
       function visitorPersonIcon() { return "<svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='7' r='4'/><path d='M4 22v-3a8 8 0 0 1 16 0v3Z'/></svg>"; }
       function visitorPortrait(name) { var url=visitorPortraits[visitorTeacherKey(name)];return "<span class='visitor-portrait'>"+(url?"<img src='"+escapeHtml(url)+"' alt='' onerror='this.hidden=true'>":"")+visitorPersonIcon()+"</span>"; }
-      function visitorRoomState(room,hour) {
-        if(!lastData||!lastData.grid||!lastData.headers||!Object.prototype.hasOwnProperty.call(lastData.grid,hour))return null;
-        var index=lastData.headers.indexOf(room);if(index<0)return null;
-        var items=(lastData.grid[hour]||[])[index]||[],headers=items.filter(function(v){return isTeacherHeader(v||'');});
-        var students=new Set();items.forEach(function(raw){if(!raw||isTeacherHeader(raw))return;var p=parseStudentRawText(raw);if(!p.name||shouldHideStatus(p.status)||isAbsenceNoticeStatus(p.status))return;students.add(p.name+'|'+p.school);});
-        return {count:students.size,headers:headers};
-      }
-      function visitorOccupancy(room) {var state=visitorRoomState(room,new Date().getHours());return "<span class='visitor-occupancy'>"+visitorPersonIcon()+(state?state.count+'명':'확인 필요')+"<small>시간표 기준</small></span>";}
+      function visitorRoomState(room,hour) { return VisitorKiosk.roomState(room,hour); }
       function visitorRoomNotice(item) {
-        var now=new Date(),h=now.getHours(),state=visitorRoomState(item.room,h);
-        if(!state)return "<p class='visitor-entry-notice'>현재 강의실 상태는 데스크에서 확인해 주세요.</p>";
+        var h=VisitorKiosk.korea().hour,state=visitorRoomState(item.room,h);
+        if(!state || state.busy&&!state.headers.length)return "<p class='visitor-entry-notice'>현재 강의실 상태는 데스크에서 확인해 주세요.</p>";
         var conflicts=state.headers.filter(function(raw){return h<item.hour || visitorTeacherKey(extractTeacherName(raw))!==visitorTeacherKey(item.teacher);});
-        if(conflicts.length)return "<p class='visitor-entry-notice busy'><strong>입실 전 대기해 주세요</strong>현재 "+escapeHtml(conflicts.map(function(raw){return extractTeacherName(raw)+' · '+detectClassType(raw);}).join(', '))+" 수업 중입니다. 수업 종료 후 데스크 안내에 따라 입실하세요.</p>";
-        return "<p class='visitor-entry-notice'>"+(state.headers.length?'현재 담당 선생님 수업이 진행 중입니다. 입실 전 선생님께 확인해 주세요.':'현재 시간표에 진행 중인 수업이 없습니다. 입실 전 데스크에 확인해 주세요.')+"</p>";
+        if(conflicts.length)return "<p class='visitor-entry-notice busy'><strong>입실 전 대기해 주세요</strong>현재 "+escapeHtml(conflicts.map(function(raw){return extractTeacherName(raw)+' · '+detectClassType(raw);}).join(', '))+" 수업이 배정되어 있어요. 수업 종료 후 데스크 안내에 따라 입실하세요.</p>";
+        var now = VisitorKiosk.korea(), minute = now.hour * 60 + now.minute;
+        if (minute < item.start) return "<p class='visitor-entry-notice'>아직 수업 시작 전이에요. 입실 전 데스크에 확인해 주세요.</p>";
+        if (minute >= item.end) return "<p class='visitor-entry-notice'>이 수업은 끝났어요. 다음 수업의 강의실을 확인해 주세요.</p>";
+        return "<p class='visitor-entry-notice'>"+(state.headers.length?'이번 시간은 담당 선생님 수업이에요. 입실 전 선생님께 확인해 주세요.':'현재 시간표에 배정된 수업이 없어요. 입실 전 데스크에 확인해 주세요.')+"</p>";
       }
       function visitorStudyUntil(room,hour) {
-        for(var h=hour+1;h<=SCHEDULE_END_HOUR;h++){var state=visitorRoomState(room,h);if(!state)return {hour:h,known:false};if(state.headers.length)return {hour:h,known:true};}
+        for(var h=hour+1;h<=SCHEDULE_END_HOUR;h++){var state=visitorRoomState(room,h);if(!state)return {hour:h,known:false};if(state.busy)return {hour:h,known:true};}
         return {hour:SCHEDULE_END_HOUR+1,known:false};
-      }
-      function buildVisitorLookupEmptyRooms() {
-        if (!lastData || !lastData.headers || !lastData.grid) return { hour: new Date().getHours(), rooms: [], ready: false };
-        var hour = new Date().getHours();
-        if (hour < SCHEDULE_START_HOUR || hour > SCHEDULE_END_HOUR || !Object.prototype.hasOwnProperty.call(lastData.grid, hour)) {
-          return { hour: hour, rooms: [], ready: false };
-        }
-        var row = lastData.grid[hour] || [];
-        var rooms = [];
-        lastData.headers.forEach(function(header, idx) {
-          var roomName = String(header || "").trim();
-          if (!roomName || roomName.indexOf("휴강") !== -1) return;
-          if (!/[1-9]\s*강의실/.test(roomName)) return;
-          var items = row[idx] || [];
-          var hasClass = items.some(function(v) {
-            return isTeacherHeader(v || "");
-          });
-          if (!hasClass) {
-            var studentCount = items.filter(function(v) {
-              var text = String(v || "").trim();
-              if (!text || isTeacherHeader(text) || shouldHideStudentText(text)) return false;
-              return !!parseStudentRawText(text).name;
-            }).length;
-            rooms.push({
-              room: roomName,
-              building: getVisitorLookupBuilding(roomName),
-              number: getVisitorLookupRoomNumber(roomName),
-              count: visitorRoomState(roomName,hour).count,
-              until: visitorStudyUntil(roomName,hour)
-            });
-          }
-        });
-        rooms.sort(function(a, b) {
-          if (a.building !== b.building) return a.building.localeCompare(b.building, "ko");
-          return Number(a.number || 99) - Number(b.number || 99);
-        });
-        return { hour: hour, rooms: rooms, ready: true };
-      }
-      function renderVisitorStudyRooms() {
-        if (visitorLookupStudyRefreshing) {
-          return "<div class='visitor-lookup-empty'>자습실 현황을 새로고침하고 있습니다.</div>";
-        }
-        var info = buildVisitorLookupEmptyRooms();
-        if (!info.ready) {
-          return "<div class='visitor-lookup-empty'>현재 시간의 자습실 현황을 확인할 수 없습니다.</div>";
-        }
-        if (!info.rooms.length) {
-          return "<div class='visitor-lookup-empty'>현재 시간(" + info.hour + ":00)에는 표시할 빈 강의실이 없습니다.</div>";
-        }
-        return "<div class='visitor-study-meta'>현재 시간(" + info.hour + ":00) 기준 자습 가능 강의실입니다. 인원은 시간표 기준이며, 다음 수업 전에 자리를 비워 주세요.</div>" +
-          "<div class='visitor-study-grid'>" + info.rooms.map(function(item) {
-            return "<div class='visitor-study-room'>" +
-              "<div class='visitor-study-room-head'><span class='visitor-study-room-name'>" + escapeHtml(item.building + " " + item.number + "강의실") + "</span><span class='visitor-study-room-count'>" + visitorOccupancy(item.room) + "</span></div>" +
-              "<div class='visitor-study-until'>" + item.until.hour + ":00까지 사용 가능<br>" + (item.until.known ? "다음 수업 시작 전 퇴실" : "이후 일정은 데스크 확인") + "</div>" +
-            "</div>";
-          }).join("") + "</div>";
       }
       function firstHallRoomLayout() {
         // Coordinates follow the supplied plan. All routes stay in the corridor and end at a door.
@@ -15196,8 +14780,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
       }
       function renderVisitorLookupRoomMap(selectedMatch, emptyRooms) {
         var selectedBuilding = selectedMatch ? getVisitorLookupBuilding(selectedMatch.room) : "본관";
-        var activeRoom = selectedMatch ? getVisitorLookupRoomNumber(selectedMatch.room) : "";
-        var activeRoomLabel = activeRoom ? activeRoom + "강의실" : "강의실";
+        var activeRoom = selectedMatch && VisitorKiosk.roomLabel(selectedMatch.room) ? getVisitorLookupRoomNumber(selectedMatch.room) : "";
         const date = attendanceDateKey(currentSheetName);
         const target = selectedMatch && classroomGuideTarget(selectedMatch.room, date, selectedMatch.classType);
         if (selectedMatch && TimetableAlimtalk.isRemoteType(selectedMatch.classType)) {
@@ -15225,155 +14808,10 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
             "</div>" +
             "<div class='visitor-map-textonly'><div><div class='visitor-map-textonly-title'>" + escapeHtml(selectedMatch.room) + "</div><div class='visitor-map-textonly-sub'>이 강의실의 이동 경로는 데스크에 문의해주세요.</div></div></div>";
         }
-        var rooms = firstHallRoomLayout();
-        var emptySet = {};
-        (emptyRooms || []).forEach(function(item) {
-          if (item.building === "본관" && item.number) emptySet[item.number] = true;
-        });
-        var roomHtml = rooms.map(function(room) {
-          var num = room[0], x = room[1], y = room[2], w = room[3], h = room[4];
-          var active = activeRoom === num;
-          var isEmpty = !!emptySet[num];
-          return "<g data-room='" + num + "' class='visitor-map-room" + (active ? " active" : "") + (isEmpty ? " empty" : "") + "'>" +
-            "<rect x='" + x + "' y='" + y + "' width='" + w + "' height='" + h + "'/>" +
-            "<text x='" + (x+w/2) + "' y='" + (y+h/2) + "'>" + num + "강의실</text>" +
-            ((active || isEmpty) ? "<text class='visitor-map-room-state' x='" + (x+w/2) + "' y='" + (y+h/2+27) + "'>" + (active ? "도착" : "자습 가능") + "</text>" : "") + (function(){var roomName=((lastData&&lastData.headers)||[]).find(function(n){return getVisitorLookupBuilding(n)==='본관'&&getVisitorLookupRoomNumber(n)===num;});var state=visitorRoomState(roomName,new Date().getHours());return state?"<g class='visitor-map-count' fill='"+(active?'#fff':'#2563b4')+"' transform='translate("+(x+w/2-22)+","+(y+h/2+36)+")'><circle cx='5' cy='4' r='3'/><path d='M0 15v-3a5 5 0 0 1 10 0v3Z'/><text style='fill:inherit;font-size:14px;text-anchor:start' x='15' y='13'>"+state.count+"명</text></g>":'';})() + "</g>";
-        }).join("");
-        var destination = rooms.find(function(room) { return room[0] === activeRoom; });
-        var direction = destination ? (activeRoom === "9" ? "데스크 앞에서 왼쪽으로 이동한 뒤, 아래쪽 9강의실 문으로 들어가세요." :
-          "데스크 앞에서 오른쪽 복도로 이동한 뒤, " + (Number(activeRoom) <= 4 ? "위쪽 " : activeRoom === "5" ? "복도 끝 " : "아래쪽 ") + activeRoomLabel + " 문으로 들어가세요.") :
-          "현 위치는 데스크 앞입니다. 수업을 선택하면 이동 경로가 표시됩니다.";
-        var route = "";
-        if (destination) {
-          var d = activeRoom === "9" ? "M330 230 H240 V335 H185" : "M330 230 H" + destination[5] + " V" + destination[6];
-          route = "<path class='visitor-map-route-base' d='" + d + "'/><path class='visitor-map-route' pathLength='1' d='" + d + "' marker-end='url(#visitorMapArrow)'/>";
-        }
-        var doors = rooms.map(function(room) {
-          var vertical = room[0] === "5" || room[0] === "9";
-          return "<path class='visitor-map-door' d='M" + (room[5]-(vertical?0:12)) + " " + (room[6]-(vertical?12:0)) + " l" + (vertical?0:24) + " " + (vertical?24:0) + "'/>";
-        }).join("");
-        return "<div class='visitor-map-head'><div class='visitor-map-title'>" + (target ? "데스크에서 강의실까지" : activeRoom ? "본관 " + activeRoomLabel : "본관 강의실 안내도") + "</div>" + (target ? classroomGuideButton(target) : "") + "</div>" +
-          "<p class='visitor-map-instruction' role='status'>" + direction + "</p>" +
-          "<div class='visitor-room-map-scroll' role='region' aria-label='본관 강의실 안내도, 좁은 화면에서는 좌우로 스크롤' tabindex='0'>" +
-          "<svg class='visitor-floorplan' viewBox='0 0 1000 470' role='img' aria-labelledby='visitorMapTitle visitorMapDesc'>" +
-          "<title id='visitorMapTitle'>본관 강의실 안내도" + (activeRoom ? ", " + activeRoomLabel + " 선택됨" : "") + "</title><desc id='visitorMapDesc'>" + direction + " 원장실과 9강의실은 왼쪽, 1~4강의실은 위쪽, 8·7·6강의실은 아래쪽, 5강의실은 오른쪽입니다.</desc>" +
-          "<defs><marker id='visitorMapArrow' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='5' markerHeight='5' orient='auto-start-reverse'><path d='M0 0 L10 5 L0 10 Z'/></marker></defs>" +
-          "<path class='visitor-map-outline' d='M45 40 H960 V430 H185 V370 H45 Z'/>" +
-          "<rect class='visitor-map-office' x='45' y='40' width='140' height='160'/><text class='visitor-map-label' x='115' y='120'>원장실</text>" +
-          "<text class='visitor-map-label' x='300' y='115'>데스크</text><rect class='visitor-map-desk' x='260' y='140' width='140' height='55'/>" + roomHtml + doors +
-          "<path class='visitor-map-door' d='M185 125 V150 M275 430 H320'/>" +
-          route + "<circle class='visitor-map-origin' cx='330' cy='230' r='8'/><text class='visitor-map-origin-label' x='330' y='266'>현 위치</text>" +
-          "<text class='visitor-map-caption' x='298' y='457'>출입문</text></svg></div>";
-      }
-      function ensureVisitorLookupShell(pane) {
-        var shellKey = [
-          getScheduleSessionKey(),
-          currentSheetName || "시간표",
-          visitorLookupTab
-        ].join("::");
-        if (visitorLookupShellKey === shellKey && document.getElementById('visitorLookupResultsHost') && document.getElementById('visitorLookupMapHost')) {
-          return;
-        }
-        visitorLookupShellKey = shellKey;
-        pane.innerHTML =
-          "<div class='visitor-screen'><div class='visitor-lookup-shell'>" +
-            "<div class='visitor-lookup-head'>" +
-              "<div class='visitor-lookup-head-main'>" +
-                "<div class='visitor-lookup-logo-wrap'><img class='visitor-lookup-logo' src='https://raw.githubusercontent.com/whdtjd5294/whdtjd5294.github.io/main/sedu_logo.png' alt='SEDU'></div>" +
-                "<div><div class='visitor-lookup-title'>학생 이동 안내</div><div class='visitor-lookup-sub'>이름을 검색하면 시간표, 강의실, 담당 선생님을 바로 확인할 수 있습니다.</div></div>" +
-              "</div>" +
-              "<div class='visitor-lookup-head-side'>" +
-                "<div class='visitor-lookup-sheet'>" + escapeHtml(currentSheetName || "시간표") + "</div>" +
-              "</div>" +
-            "</div>" +
-            "<div class='visitor-lookup-main'>" +
-              "<div class='visitor-lookup-panel visitor-lookup-left'>" +
-                "<div class='visitor-lookup-tabs'><div class='visitor-lookup-tab" + (visitorLookupTab === "today" ? " active" : "") + "' onclick='setVisitorLookupTab(\"today\")'>오늘 수업</div><div class='visitor-lookup-tab" + (visitorLookupTab === "study" ? " active" : "") + "' onclick='setVisitorLookupTab(\"study\")'>자습실</div></div>" +
-                "<div id='visitorLookupResultsHost'></div>" +
-              "</div>" +
-              "<div class='visitor-lookup-panel visitor-lookup-right' id='visitorLookupMapHost'></div>" +
-            "</div>" +
-          "</div><aside id='visitorBanner' class='visitor-banner' aria-label='학원 소식'></aside></div>";
-        renderVisitorBanner();
+        return VisitorKiosk.mainMap(selectedMatch, emptyRooms || [], target, activeRoom);
       }
       function renderVisitorLookupResults() {
-        var pane = document.getElementById('visitorLookupPane');
-        var searchInput = document.getElementById('searchInput');
-        if (!pane) return;
-        if (!isLookupViewActive()) {
-          pane.innerHTML = "";
-          pane.style.display = "none";
-          return;
-        }
-        pane.style.display = "block";
-        var rawKeyword = String((searchInput && searchInput.value) || "").trim();
-        if (rawKeyword !== visitorLookupLastKeyword) {
-          visitorLookupLastKeyword = rawKeyword;
-          visitorLookupSelectedIndex = 0;
-        }
-        var matches = buildVisitorLookupMatches(rawKeyword);
-        if (visitorLookupSelectedIndex >= matches.length) visitorLookupSelectedIndex = 0;
-        var resultHtml = "";
-        if (visitorLookupTab === "study") {
-          resultHtml = renderVisitorStudyRooms();
-        } else if (!rawKeyword) {
-          resultHtml = "<div class='visitor-lookup-empty'>학생 이름을 입력하면 시간표, 강의실, 담당 선생님을 바로 확인할 수 있습니다.</div>";
-        } else if (!matches.length) {
-          resultHtml = "<div class='visitor-lookup-empty'>검색 결과가 없습니다. 학생 이름을 다시 확인해주세요.</div>";
-        } else {
-          var summary = matches[0];
-          var schoolLabel = scheduleSchoolLabel(summary.studentName, summary.school, summary.raw);
-          resultHtml =
-            "<div class='visitor-lookup-summary'>" +
-              "<div>" +
-                "<div class='visitor-lookup-student'>" + escapeHtml(summary.studentName) + "</div>" +
-                (schoolLabel ? "<div class='visitor-lookup-school'>" + escapeHtml(schoolLabel) + "</div>" : "") +
-              "</div>" +
-              "<div class='visitor-lookup-count'>총 " + matches.length + "개 수업</div>" +
-            "</div>" +
-            "<div class='visitor-lookup-result-label'>검색 결과 (" + matches.length + ")</div>" +
-            "<div class='visitor-lookup-result-list'>" + matches.map(function(item, idx) {
-              var lessonLabel = item.subject + (item.classType ? " · " + item.classType : "");
-              var timeLabel = item.hour + ":00 - " + item.endHour + ":00";
-              var isSelected = idx === visitorLookupSelectedIndex;
-              return "<div class='visitor-lookup-card" + (isSelected ? " active" : "") + "' role='button' tabindex='0' aria-pressed='" + isSelected + "' onkeydown='if(event.key===\"Enter\" || event.key===\" \"){event.preventDefault();selectVisitorLookupMatch(" + idx + ");}' onclick='selectVisitorLookupMatch(" + idx + ")'>" +
-                "<div class='visitor-lookup-check'>" + (isSelected ? "✓" : "") + "</div>" +
-                "<div class='visitor-lookup-namecell'>" +
-                  "<div class='visitor-lookup-card-name'>" + escapeHtml(item.studentName) + "<span class='visitor-lookup-inline-lesson'>" + escapeHtml(lessonLabel) + "</span></div>" +
-                  "<div class='visitor-lookup-status'>" + (isSelected ? "선택됨" : "수업") + "</div>" +
-                "</div>" +
-                "<div class='visitor-lookup-field'>" +
-                  "<div class='visitor-lookup-field-label'>배정 강의실</div>" +
-                  (TimetableAlimtalk.isRemoteType(item.classType) ? "<div class='visitor-lookup-field-value visitor-lookup-room'>비대면 수업</div>" : "<div class='visitor-lookup-field-value visitor-lookup-room'>" + escapeHtml(item.room) + "</div>" + visitorOccupancy(item.room)) +
-                "</div>" +
-                "<div class='visitor-lookup-field'>" +
-                  "<div class='visitor-lookup-field-label'>강의명</div>" +
-                  "<div class='visitor-lookup-field-sub'>" + escapeHtml(timeLabel) + " · " + item.durationHours + "시간</div>" +
-                "</div>" +
-                "<div class='visitor-lookup-field'>" +
-                  "<div class='visitor-lookup-field-label'>담당 선생님</div>" +
-                  "<div class='visitor-lookup-field-value visitor-teacher-value'>" + visitorPortrait(item.teacher) + escapeHtml(item.teacher || "-") + "</div>" +
-                "</div>" +
-                "<div class='visitor-lookup-card-arrow'>›</div>" +
-              "</div>";
-            }).join("") + "</div>";
-        }
-        var selectedMatch = visitorLookupTab === "today" && matches.length ? matches[visitorLookupSelectedIndex] : null;
-        var emptyInfo = visitorLookupTab === "study" ? buildVisitorLookupEmptyRooms() : null;
-        ensureVisitorLookupShell(pane);
-        var resultsHost = document.getElementById('visitorLookupResultsHost');
-        var mapHost = document.getElementById('visitorLookupMapHost');
-        if (resultsHost && resultsHost._visitorResultsHtml !== resultHtml) {
-          resultsHost.innerHTML = resultHtml;
-          resultsHost._visitorResultsHtml = resultHtml;
-        }
-        if (mapHost) {
-          var mapHtml = (selectedMatch && !TimetableAlimtalk.isRemoteType(selectedMatch.classType) ? visitorRoomNotice(selectedMatch) : "") + renderVisitorLookupRoomMap(selectedMatch, emptyInfo ? emptyInfo.rooms : []);
-          if (mapHost._visitorMapHtml !== mapHtml) {
-            mapHost.innerHTML = mapHtml;
-            mapHost._visitorMapHtml = mapHtml;
-          }
-        }
+        window.VisitorKiosk?.render();
       }
       function escapeRegExp(str) {
         return String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -15419,16 +14857,15 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
       function searchTable() {
         var empty = document.getElementById('scheduleSearchEmpty');
         empty.hidden = true;
+        if (isLookupViewActive()) {
+          window.VisitorKiosk?.input();
+          return;
+        }
         syncTeacherCopyButton();
         var rawInput = document.getElementById('searchInput').value.trim();
         var input = rawInput.toUpperCase(); 
         var table = document.getElementById('scheduleTable'); 
         var mobileWrap = document.getElementById('teacherMobileList');
-
-        if (isLookupViewActive()) {
-          renderVisitorLookupResults();
-          return;
-        }
 
         scheduleFirstLessonNotice();
         if (authState.loggedIn && !isLookupViewActive() && window.innerWidth <= 768) {
