@@ -81,11 +81,14 @@ async function check(file) {
   assert.equal(run("scheduleSchoolLabel('검증학생',parseStudentRawText(gridRow).school)"), '가상 School7학년');
   assert.equal(run("getEnrollmentIdentityForStudent('검증학생','가상schoolG7').studentId"), 'active');
   assert.equal(run("parseStudentRawText(gridRow).school"), parsed.school);
-  for (const patch of [{grade:8},{grade:''},{school:'다른학교'},{isAlias:true},{status:'INACTIVE'},{campusId:'other'}]) {
+  for (const [patch,display] of [
+    [{grade:8},'가상 School8학년'], [{school:'다른학교'},'다른학교7학년'],
+    ...[{grade:''},{isAlias:true},{status:'INACTIVE'},{campusId:'other'}].map(p=>[p,'가상school7학년'])
+  ]) {
     scope.patch = patch;
     run("studentEnrollmentStatusState=buildEnrollmentStatusIndex([{...enrolled,...patch}])");
     assert.equal(run("getEnrollmentIdentityForStudent('검증학생','가상schoolG7')"), null);
-    assert.equal(run("scheduleSchoolLabel('검증학생','가상schoolG7')"), '가상school7학년');
+    assert.equal(run("scheduleSchoolLabel('검증학생','가상schoolG7')"), display);
   }
   run("studentEnrollmentStatusState=buildEnrollmentStatusIndex([enrolled,{...enrolled,id:'duplicate'}])");
   assert.equal(run("getEnrollmentIdentityForStudent('검증학생','가상schoolG7')"), null);
@@ -103,8 +106,8 @@ async function check(file) {
   }
   assert.equal(run("parseStudentRawText('검증학생 정규 브랭섬G7').note"), '브랭섬G7');
   assert.equal(run("parseStudentRawText('검증학생 가상중3 정규 브랭섬G7').school"), '가상중3');
-  assert.equal(run("scheduleSchoolLabel('검증학생','KIS제주2012')"), 'KIS제주2012');
-  assert.equal(run("scheduleSchoolLabel('검증학생','가상중3')"), '가상중3');
+  assert.equal(run("scheduleSchoolLabel('미등록학생','KIS제주2012')"), 'KIS제주2012');
+  assert.equal(run("scheduleSchoolLabel('미등록학생','가상중3')"), '가상중3');
   scope.grid = {headers:['3관 1강의실'], grid:{17:[['개별 영어 검증T',scope.gridRow]],18:[['개별 영어 검증T',scope.gridRow]]}};
   for (const [mode,school] of [[true,'가상schoolG7'],[false,'가상school']]) {
     const hours = run("buildScheduleHoursRows(grid,'12/28(월)',"+mode+")");
@@ -112,6 +115,42 @@ async function check(file) {
     assert.equal(hours[0]['학교'],school);
     assert.equal(hours[0]['시간'],2);
     assert.equal(hours[0]['참고'],'');
+  }
+  for (const [school,grade,expectedSchool,expectedGrade] of [
+    ['KIS제주2012','','KIS제주','2012'], ['교육청','2007','교육청','2007'],
+    ['교육청2011','2011','교육청','2011'], ['검증고2','','검증고','2학년'],
+    ['검증학교10학년','','검증학교','10학년']
+  ]) {
+    const result = scope.attendanceSchoolGrade({school,grade});
+    assert.deepEqual([result.school,result.grade],[expectedSchool,expectedGrade]);
+  }
+  // Fix missing and incorrect display labels without relaxing the attendance match.
+  scope.pupil = {id:'active', name:'합성학생b', school:'가상여고', grade:'2', status:'ACTIVE'};
+  run("studentEnrollmentStatusState=buildEnrollmentStatusIndex([pupil,{...pupil,id:'merged',status:'MERGED',grade:'1'}])");
+  for (const raw of ['합성학생B 가상여고1 결석예고','합성학생b 교육청1 정규','합성학생b 정규','합성학생b N수3 보강','합성학생b 이전중3 오늘만']) {
+    scope.raw = raw;
+    const row = run('parseStudentRawText(raw)');
+    assert.equal(scope.scheduleSchoolLabel(row.name,row.school,raw),'가상여고2');
+    assert.equal(scope.getEnrollmentIdentityForStudent(row.name,row.school),null);
+    assert.deepEqual(run('parseStudentRawText(raw)'),row);
+  }
+  assert.equal(scope.scheduleSchoolLabel('합성학생','가상여고','합성학생 B 가상여고 보충'),'가상여고2');
+  assert.equal(scope.scheduleSchoolLabel('합성학생','가상여고','합성학생 가상여고 정규 b 가상여고'),'가상여고');
+  assert.equal(scope.scheduleSchoolLabel('합성학생',''),'');
+  assert.equal(scope.scheduleSchoolLabel('합성학생c',''),'');
+  run("studentEnrollmentStatusState=buildEnrollmentStatusIndex([pupil,{...pupil,id:'other',school:'다른고',status:'INACTIVE'}])");
+  assert.equal(scope.scheduleSchoolLabel('합성학생b','가상여고1'),'가상여고1');
+  assert.equal(scope.scheduleSchoolLabel('합성학생b',''),'');
+  for (const [patch,display] of [
+    [{school:'가상초등학교',grade:'초6'},'가상초6'], [{school:'가상중학교',grade:'3학년'},'가상중3'],
+    [{school:'교육청',grade:'2012'},'교육청2012'], [{school:'KIS제주',grade:'2012'},'KIS제주2012'],
+    [{school:'가상학교',grade:'G10'},'가상학교10학년'], [{status:'PAUSED',active:false},'가상여고2'],
+    ...[{school:''},{grade:''},{grade:'미정'},{isAlias:true},{disabled:true},{deletedAt:'2026-01-01'},
+      {canonicalStudentId:'another'},{status:'MERGED'},{status:'INACTIVE'},{campusId:'another-campus'}].map(p=>[p,'기존고1'])
+  ]) {
+    scope.patch = patch;
+    run('studentEnrollmentStatusState=buildEnrollmentStatusIndex([{...pupil,...patch}])');
+    assert.equal(scope.scheduleSchoolLabel('합성학생b','기존고1'),display);
   }
   run('studentEnrollmentStatusState=previousEnrollment');
   const failed = run('loadStudentEnrollmentStatusWarnings(true)');

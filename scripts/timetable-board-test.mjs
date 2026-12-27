@@ -59,10 +59,14 @@ try {
         if(i%2===0) rows.push(pupil+'도영 가상여중3 '+(i%4?'정규':'당일취소'));
         if(i%5===4) rows.push(pupil+'아름 가상고2 정규');
         if(i===10) rows.push('남궁하늘 검증국제고등학교3 결석예고');
+        if(i===0 && h===16) rows.push('가하진 정규','가우빈 교육청1 정규','가수아 검증고1 결석예고');
         if(i===0 && (h===17 || h===18)) rows.push('가유진 브랭섬G7 정규 12/24(목)확정');
         return rows;
       });
       studentEnrollmentStatusState=buildEnrollmentStatusIndex([
+        {id:'missing',name:'가하진',school:'KIS제주',grade:'2012',status:'ACTIVE'},
+        {id:'wrong',name:'가우빈',school:'검증여고',grade:'1',status:'ACTIVE'},
+        {id:'stale',name:'가수아',school:'검증고',grade:'2',status:'ACTIVE'},
         {id:'old',name:'가유진',school:'브랭섬',grade:'G7',status:'MERGED',isAlias:true},
         {id:'active',name:'가유진',school:'브랭섬',grade:'7',status:'ACTIVE'}
       ]);
@@ -105,6 +109,10 @@ try {
     assert(await p.locator('.staff-status').isHidden());
     assert(await p.locator('#firstLessonList').isHidden());
     const schoolLabels=width>768?'#scheduleTable .school-text':'.teacher-simple-school';
+    async function checkSchools(selector){
+      for(const label of ['KIS제주2012','검증여고1','검증고2'])assert.equal(await p.locator(selector).filter({hasText:label}).count(),1,label);
+    }
+    await checkSchools(schoolLabels);
     assert.equal(await p.locator(schoolLabels).filter({hasText:'브랭섬7학년'}).count(),2);
     if(width>768){
       const rows=p.locator('#scheduleTable .is-student').filter({hasText:'가유진'});
@@ -209,6 +217,7 @@ try {
       await p.waitForTimeout(160);
       assert.deepEqual(await names(),[true,true,false,true]);
       assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.teacher-student-name .teacher-lesson-time')).filter),'none');
+      await checkSchools('.teacher-student-school');
       assert.equal(await p.locator('.teacher-student-school').filter({hasText:'브랭섬7학년'}).count(),2);
       await p.evaluate(()=>{teacherMobileSimpleView=true;renderTable(lastData,true);});
     }
@@ -352,6 +361,8 @@ try {
       });
       assert.equal(await p.locator('.visitor-lookup-school').innerText(),'브랭섬7학년');
       assert.equal(await p.locator('.visitor-lookup-card').count(),1);
+      await p.evaluate(()=>{document.getElementById('searchInput').value='가하진';renderVisitorLookupResults();});
+      assert.equal(await p.locator('.visitor-lookup-school').innerText(),'KIS제주2012');
     }
     assert.deepEqual(errors,[]);
     await ctx.close();

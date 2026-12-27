@@ -3,12 +3,15 @@ for(const file of ['Index.html','docs/index.html']){
  const source=fs.readFileSync(file,'utf8');
  const extract=name=>{const start=source.indexOf('      function '+name+'('),end=source.indexOf('\n      function ',start+1);assert(start>=0,name);return source.slice(start,end);};
  const rows=[12,13].map(hour=>({hour,subject:'수학',teacher:'검증',room:'1강의실',classType:'개별',note:'12:30-14:30 내부 메모'}));
- const scope={TimetableAlimtalk:require("../assets/alimtalk-contract"),console,Set,Map,Date,Promise,previewNoteDrafts:Object.create(null),currentSheetName:'9/21',getScheduleSessionKey:()=> 'test',studentCardHideNote:false,studentImageScheduleMap:{검증학생:rows}};
+ const scope={studentEnrollmentStatusState:{identitiesByName:{}}, TimetableAlimtalk:require("../assets/alimtalk-contract"),console,Set,Map,Date,Promise,previewNoteDrafts:Object.create(null),currentSheetName:'9/21',getScheduleSessionKey:()=> 'test',studentCardHideNote:false,studentImageScheduleMap:{검증학생:rows}};
  vm.createContext(scope);
- ['internationalSchoolGrade','scheduleSchoolLabel','attendanceDateKey','previewNoteKey','previewNoteValue','previewNoteHidden','getExportTimeRange','getCardNoteTimeRange','formatCardHour','buildStudentCardViewModel'].forEach(n=>vm.runInContext(extract(n),scope));
+ ['normalizeEnrollmentStudentName','internationalSchoolGrade','directorySchoolLabel','scheduleSchoolLabel','attendanceDateKey','previewNoteKey','previewNoteValue','previewNoteHidden','getExportTimeRange','getCardNoteTimeRange','formatCardHour','buildStudentCardViewModel'].forEach(n=>vm.runInContext(extract(n),scope));
  let model=scope.buildStudentCardViewModel('검증학생');
  assert.equal(model.timelineRows[0].start,12.5);assert.equal(model.timelineRows[0].end,14.5);assert.equal(scope.formatCardHour(12.5),'12:30');
  scope.studentCardHideNote=true;model=scope.buildStudentCardViewModel('검증학생');assert.equal(model.timelineRows[0].note,'');assert.equal(model.timelineRows[0].end,14.5);
+ scope.studentEnrollmentStatusState.identitiesByName['검증학생']=[{studentId:'active',active:true,canonical:true,school:'가상중',grade:'3'}];
+ assert.equal(scope.buildStudentCardViewModel('검증학생').metaLine,'9/21 · 가상중3');
+ scope.studentEnrollmentStatusState.identitiesByName={};
  const key=scope.previewNoteKey('card','검증학생',rows[0]);
  scope.previewNoteDrafts[key]={text:'12:30-14:00 안내',hidden:true};
  model=scope.buildStudentCardViewModel('검증학생');assert.equal(model.timelineRows[0].end,14.5,'unchanged second interval still ends at 14:30');assert.equal(model.timelineRows[0].note,'');assert.match(rows[0].note,/내부 메모/);

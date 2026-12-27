@@ -5,7 +5,7 @@ for (const file of ['Index.html','docs/index.html']) {
   // must consume the status cell so later words such as 지각 stay in the note.
   const a=fs.readFileSync(file,'utf8');
   const scope = vm.createContext({
-    TimetableAlimtalk: require('../assets/alimtalk-contract'),
+    studentEnrollmentStatusState:{identitiesByName:{}}, TimetableAlimtalk: require('../assets/alimtalk-contract'),
     currentSheetName: '11/14(토)', SCHEDULE_START_HOUR: 10, SCHEDULE_END_HOUR: 10,
     attendanceReportHourOffset: 0, attendanceReportHiddenStatuses: new Set(), getScheduleSessionKey: () => "test"
   });
@@ -13,7 +13,7 @@ for (const file of ['Index.html','docs/index.html']) {
   const raw = '검증학생b 가상고3 당취보충 ' + note;
   scope.lastData = {headers:['3관 1강의실'],grid:{10:[['개별 사회 검증T', raw, '다른학생 가상고3 정규']]}};
   for (const name of ['isTeacherHeader','getSubjectName','extractTeacherName','detectClassType',
-    'detectStudentStatusFromTokens','detectStudentStatus','normalizeNoticeText','normalizeStatusLabel','internationalSchoolGrade','scheduleSchoolLabel','parseStudentRawText']) {
+    'detectStudentStatusFromTokens','detectStudentStatus','normalizeNoticeText','normalizeStatusLabel','normalizeEnrollmentStudentName','internationalSchoolGrade','directorySchoolLabel','scheduleSchoolLabel','parseStudentRawText']) {
     const start = a.indexOf('      function ' + name + '(');
     assert(start >= 0);
     vm.runInContext(a.slice(start,a.indexOf('\n      function ', start+1)),scope);
