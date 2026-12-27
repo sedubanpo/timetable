@@ -15,6 +15,14 @@
     const key=studentNameKey(value);
     return /[가-힣][a-z]$/.test(key)?[key,key.slice(0,-1)+key.slice(-1).toUpperCase()]:[key];
   }
+  // Some older rosters separate the homonym suffix from the name. Only
+  // join it immediately before a school field, never inside a status or note.
+  function noticeStudentText(raw){
+    return raw.replace(/^([가-힣]{2,5})\s+([a-z])(\s+)(\S+)/i,(prefix,name,suffix,space,school)=>{
+      if(!/^[가-힣A-Za-z·]+[초중고]\d*$/.test(school)&&!internationalSchoolGrade(school)&&!isKisJejuGrade(school))return prefix;
+      return name+suffix+space+school;
+    });
+  }
   function parseRoomLabel(value){
     const match=String(value||'').trim().match(/^(?:(본관|[123]관)\s*(?:-\s*)?)?(\d+강의실|스터디카페)$/);
     return match?{building:match[1]||'본관',room:match[2]}:null;
@@ -368,5 +376,5 @@
     return label;
   }
   function mask(phone){return /^010\d{8}$/.test(phone)?phone.slice(0,3)+'-****-'+phone.slice(-4):'번호 확인 필요';}
-  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,internationalSchoolGrade,isRemoteType,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,isBackupSheet,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
+  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,noticeStudentText,parseRoomLabel,isKisJejuGrade,internationalSchoolGrade,isRemoteType,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,isBackupSheet,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
 });

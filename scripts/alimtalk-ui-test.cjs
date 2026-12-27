@@ -285,3 +285,28 @@ test('a sole verified number is ready in a single preview request and both chann
  assert.equal(sms.querySelector('.notice-strip').textContent,'문자 메시지');assert.equal(sms.querySelector('.notice-inquiry'),null);
  dom.window.close();
 });
+
+test('a student added after the snapshot is searchable only as a read-only live check for the current grid',()=>{
+ const dom=new JSDOM('<main id="studentImageModal"><div id="batchRosterStatus"></div><div id="list"></div><div id="rosterDetail"></div></main>',{runScripts:'outside-only'}),w=dom.window;
+ const data={version:'v2'},sheet='11/12',calls=[];
+ Object.assign(w,{studentCardMode:'message',cardAudience:'guardian',currentSheetName:sheet,attendanceDateKey:()=> '2026-11-12',getScheduleSessionKey:()=> 'operator',timetableLoginSequence:1,
+  lastSuccessfulSchedule:{sheet,session:'operator',data},lastData:data,snapshotView:null,studentImageScheduleMap:{기존학생:[{status:'정규'}],추가학생:[{school:'가상중2',status:'보강'}],특이사항:[{}],'ㅈ':[{status:'정규'}]},
+  selectedStudentForImage:'추가학생',refreshStudentImageListSelectionState:()=>{},resetCardAlimtalk:()=>{},renderCardMessageReference:()=>{}});
+ w.eval(fs.readFileSync('assets/alimtalk-roster.js','utf8'));
+ const list=w.document.getElementById('list'),detail=w.document.getElementById('rosterDetail');
+ w.setCardNoticeSource=mode=>calls.push(mode);
+ w.cardRosterRows=[{name:'기존학생',state:'sent',studentId:'s1'}];w.cardRosterScope=w.rosterKey();
+ const entry={snapshotDiffers:true,rows:w.cardRosterRows};w.cardRosterCache.set(w.rosterKey(),entry);
+ w.drawAlimtalkRoster(list,'추가');
+ assert.equal(list.querySelector('.roster-held button strong').textContent,'추가학생');
+ assert.match(detail.textContent,/스냅샷에 없는 학생/);
+ assert.equal(w.rosterStudentId(),null);
+ assert.equal(detail.querySelectorAll('.roster-student-action,.roster-contact-action').length,0);
+ detail.querySelector('.roster-live-action').click();assert.deepEqual(calls,['live']);
+ assert.equal(w.cardRosterRows.length,1);
+ w.drawAlimtalkRoster(list,'');assert.equal(list.querySelectorAll('[data-student-name]').length,2);
+ for(const change of [()=>{w.snapshotView={sheet};},()=>{w.snapshotView=null;w.lastData={version:'old'};},()=>{w.lastData=data;entry.snapshotDiffers=false;}]){
+  change();w.drawAlimtalkRoster(list,'추가');assert.equal(list.querySelectorAll('[data-student-name]').length,0);
+ }
+ dom.window.close();
+});

@@ -230,3 +230,27 @@ test('two international school lessons appear once in both rosters and previews,
  }
  assert.equal(f.sent.length,0);
 });
+
+test('malformed lessons are searchable in both audiences but never generate partial or guessed sends',async()=>{
+ const f=fixture(),{snapshot,db,name,date}=f;
+ const student=db.data.get('students/s1');student.status='ACTIVE';
+ db.data.set('students/s2',{...student,name:name+'b'});
+ db.data.set('students/s3',{...student,name:'다른학생'});
+ snapshot.data.grid[17]=[['수학 개별 검증T',name+' 저 정규',name+' b 가상고 보충','다른학생 가상고3 정규','취소학생 잘못 결석예고']];
+ snapshot.data.grid[18]=[['자기주도학습','나학생',name+' B 가상고 보충']];
+ await require('../snapshot-functions/core').save(db,snapshot,snapshot.capturedAt);
+ for(const sourceMode of ['snapshot','live'])for(const audience of ['guardian','student']){
+  const ctx={date,sourceMode,audience,sheetHint:snapshot.sheet};
+  const roster=await f.api('batchRoster',ctx);
+  assert.equal(roster.code,200);
+  assert.deepEqual(roster.rows.map(r=>r.name).sort(),[name,name+'b','다른학생','나학생'].sort());
+  for(const r of roster.rows.filter(r=>r.name!=='다른학생')){
+   assert.match(r.issue,/원본 시간표/);
+   assert(!r.policyPreview&&!r.schoolChoices&&!r.studentId);
+  }
+  assert.match(roster.rows.find(r=>r.name===name+'b').issue,/17:00, 18:00/);
+  const plan=await f.api('batchPreview',{...ctx,mode:'unsent'});
+  assert.deepEqual(plan.items.map(i=>i.studentId),['s3']);
+ }
+ assert.deepEqual(f.sent,[]);
+});

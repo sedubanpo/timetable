@@ -19,6 +19,12 @@ function createLinkResolver({findCandidates,resolveStudent,store,now=Date.now}){
   const names=[...groups.keys()],plans=[],directPlans=[],rowRepairs={},schoolChoices={},issues={},directoryMatches=new Map(),confirmedEntries=new Set();let next=0;
   await Promise.all(Array.from({length:Math.min(6,names.length)},async()=>{while(next<names.length){
    const name=names[next++],entries=groups.get(name);
+   const unresolved=entries.filter(e=>e.reviewOnly&&!exclusion(e.lesson));
+   if(unresolved.length){
+    const slots=[...new Set(unresolved.map(e=>e.lesson.start))];
+    issues[name]='원본 시간표에서 이름·학교·학년 확인 필요 · '+slots.join(', ');
+    continue;
+   }
    const excludedOnly=entries.every(e=>exclusion(e.lesson));
    try{
     const candidates=await findCandidates(name,source,audience);

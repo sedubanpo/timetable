@@ -1,9 +1,18 @@
 'use strict';
 const {hash}=require('./alimtalk-service'),core=require('./core');
-const {studentNameKey,studentNameSpellings,parseRoomLabel,isKisJejuGrade,internationalSchoolGrade,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,readTimeNote,isSaturdayChoiceNote}=require('./alimtalk-contract');
+const {studentNameKey,studentNameSpellings,noticeStudentText,parseRoomLabel,isKisJejuGrade,internationalSchoolGrade,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,readTimeNote,isSaturdayChoiceNote}=require('./alimtalk-contract');
 const fail=code=>{throw Object.assign(Error(code),{code});};
 // Conservative grammar: unsupported cells are held, never guessed or silently omitted.
 const statuses=new Set(['정규','보강','결석보강','보충','일반보충','당취보충','자습','오늘만','신규생','첫수업','결석','결석예고','당일취소','당취','휴강','지각','병결','직보','특강']);
+// An unrecognized school or a name alone under a lesson header is evidence
+// for review only. Never treat a heading, free-form memo or status as a pupil.
+function reviewableRow(parts,header){
+ const [name,field,status]=parts;
+ if(!/^[가-힣]{2,5}[a-z]?$/i.test(name)||statuses.has(name)||
+    /^(공지사항|공지|특이사항|원본|사본|개인사용|교재연구|자기주도|자기주도학습|확인필요|테스트|메모|수학|국어|영어|과학|사회|사탐)$/.test(name))return false;
+ if(parts.length===1)return !!header;
+ return statuses.has(status)&&!statuses.has(field)&&!/T$/.test(field);
+}
 // Keep the verified row reference when only the order of names in a grid cell changes.
 // Old day mappings contain positional hashes, including rows beyond today's shortened list.
 function retainCellReferences(entries,positionId,cellLength,assignments,knownFingerprints,assignmentCount){
@@ -45,13 +54,21 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={},readAttendance=nul
   for(let index=0;index<items.length;index++){
    const raw=items[index].trim();if(!raw||headers.includes(items[index]))continue;
    if(/^(자습|자기주도(?:\s*학습)?)$/.test(raw))continue; // Explicit label, not a named student's lesson.
-   const chunks=raw.match(/\S+\s*/g),parts=chunks.map(s=>s.trimEnd()),name=studentNameKey(parts[0]);
+   const text=noticeStudentText(raw);
+   const chunks=text.match(/\S+\s*/g),parts=chunks.map(s=>s.trimEnd()),name=studentNameKey(parts[0]);
    const schoolNeedsReview=/^(신규생|첫수업)$/.test(parts[2]) && /^[가-힣A-Za-z][가-힣A-Za-z0-9·-]*$/.test(parts[1]) && !statuses.has(parts[1]);
    const international=internationalSchoolGrade(parts[1]);
-   const schoolToken=(international||isKisJejuGrade(parts[1])||isRetakerLabel(parts[1])||isHomeschoolLabel(parts[1])||isEducationOfficeYear(parts[1]))?parts[1]:(schoolNeedsReview?parts.slice(1,2):parts.slice(1)).find(s=>/[초중고]\d+$/.test(s));
+   // A school mentioned after an attendance field belongs to the memo.
+   const statusAt=parts.findIndex((token,i)=>i>0&&statuses.has(token));
+   const schoolFields=parts.slice(1,statusAt<0?undefined:statusAt);
+   const schoolToken=(international||isKisJejuGrade(parts[1])||isRetakerLabel(parts[1])||isHomeschoolLabel(parts[1])||isEducationOfficeYear(parts[1]))?parts[1]:schoolFields.find(s=>/[초중고]\d+$/.test(s));
    // Keep schoolToken verbatim for locating the status and fingerprinting the row.
    const school=international?international.school+'G'+international.grade:isRetakerLabel(schoolToken)?'재수생':schoolToken;
-   if(!/^[가-힣A-Za-z]+$/.test(name)||(!school&&!statuses.has(parts[1])&&!schoolNeedsReview)){
+   // A damaged heading can have a school pasted over its lesson type.
+   const brokenHeader=index===0&&!header&&school&&/^[가-힣A-Za-z]+T$/.test(parts[2])&&
+    parseLessonHeader(parts[0]+' '+parts[2])?.subject===parts[0];
+   let reviewOnly=false;
+   if(brokenHeader||!/^[가-힣A-Za-z]+$/.test(name)||(!school&&!statuses.has(parts[1])&&!schoolNeedsReview)){
     const candidate=studentNameKey(parts[0].replace(/[^가-힣A-Za-z]+$/u,''));
     if(candidate)uncertainNames.add(candidate);
     issues.push('STUDENT_TEXT_UNRECOGNIZED');
@@ -61,11 +78,12 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={},readAttendance=nul
      const first=/^[가-힣A-Za-z]{1,16}$/.test(name)?name:'';
      locations.push({hour,room:room?room.building+' '+room.room:(col+1)+'번째 강의실 열',position:index+1,kind,first});
     }
-    continue;
+    if(!reviewableRow(parts,header))continue;
+    reviewOnly=true;
    }
    // A cancellation mentioned in the memo can describe an earlier lesson.
    // Only the status field and a dedicated closure room set this lesson's status.
-   const statusIndex=schoolToken?parts.indexOf(schoolToken)+1:schoolNeedsReview?2:1;
+   const statusIndex=schoolToken?parts.indexOf(schoolToken,1)+1:schoolNeedsReview||reviewOnly?2:1;
    const fieldStatus=statuses.has(parts[statusIndex])?parts[statusIndex]:'';
    const status=/휴강/.test(roomText)?'휴강':fieldStatus;
    // Preserve every identifiable occurrence, including held/cancelled lessons.
@@ -84,7 +102,9 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={},readAttendance=nul
    }
    const id=positionId(index);
    // Reuse a verified legacy fingerprint even if this spelling or its row position changed.
-   const fingerprints=studentNameSpellings(name).map(spelling=>hash(['source-parser-v2',spelling+raw.slice(parts[0].length),headers,roomText]));
+   // Do not reuse an old unsuffixed student's mapping when the parsed name changes.
+   const fingerprints=text!==raw?[hash(['source-separated-suffix',raw,headers,roomText])]:
+    studentNameSpellings(name).map(spelling=>hash(['source-parser-v2',spelling+raw.slice(parts[0].length),headers,roomText]));
    const prior=assignments[hash(id)]?.fingerprint;
    const fingerprint=fingerprints.includes(prior)?prior:fingerprints.find(fp=>knownFingerprints.has(fp))||fingerprints[0];
    const lesson={sourceId:id,date:snapshot.date,start:String(hour).padStart(2,'0')+':00',end:String(hour+1).padStart(2,'0')+':00',subject:header?.subject||'',type:header?.type||'',teacher:header?.teacher||'',...(header?.note?{headerNote:header.note}:{}),building:room?room.building:'',room:room?room.room:'',status,...(timeNote.held||timeNote.ranges.length?{timeNoteText:note}:{}),...(timeNote.advisory?{timeMemoAdvisory:true}:{}),...(timeNote.arrivals?{arrivals:timeNote.arrivals}:{}),todayOnly:timeNote.todayOnly,timeRanges:timeNote.ranges,...(timeNote.held&&isSaturdayChoiceNote(note,snapshot.date)?{saturdayChoiceNote:true}:{}),reviewReasons};
@@ -94,7 +114,7 @@ function parseSnapshot(snapshot,now=Date.now(),assignments={},readAttendance=nul
     lesson.owners=snapshot.owners[hour][col];
    }
    // Missing teacher/subject/type remains a student's hold reason in compose.
-   cellEntries.push({id,fingerprint,sourceName:name,...(schoolToken&&schoolToken!==school?{originalSchool:schoolToken}:{}),sourceSchool:school||'',...(schoolNeedsReview&&!school?{schoolText:parts[1]}:{}),label:name+' · '+(school||'학교·학년 미기재'),summary:lesson.subject+' '+lesson.start+'–'+lesson.end+' · '+lesson.building+' '+lesson.room+' · '+lesson.teacher+(reviewReasons.length?' · [발송 보류: '+reviewReasons.join(' / ')+']':'' )+(exclusion({status})?' · [제외: '+status+']':''),lesson});
+   cellEntries.push({id,fingerprint,sourceName:name,...(reviewOnly?{reviewOnly:true}:{}),...(schoolToken&&schoolToken!==school?{originalSchool:schoolToken}:{}),sourceSchool:school||'',...(schoolNeedsReview&&!school?{schoolText:parts[1]}:{}),label:name+' · '+(school||'학교·학년 미기재'),summary:lesson.subject+' '+lesson.start+'–'+lesson.end+' · '+lesson.building+' '+lesson.room+' · '+lesson.teacher+(reviewReasons.length?' · [발송 보류: '+reviewReasons.join(' / ')+']':'' )+(exclusion({status})?' · [제외: '+status+']':''),lesson});
   }
   retainCellReferences(cellEntries,positionId,items.length,assignments,knownFingerprints,saved.length);
   entries.push(...cellEntries);

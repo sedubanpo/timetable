@@ -439,3 +439,34 @@ test('G1–G12 only count in the school field and keep the original status and m
  assert.equal(R.directorySchoolKey('','G7'),'');
  assert.notEqual(R.directorySchoolKey('가상국제G','1'),R.directorySchoolKey('가상국제','G1'));
 });
+
+test('recover named lessons for review without guessing schools from a memo or selecting unlabelled notes',()=>{
+ const s=fixture(),R=require('../assets/alimtalk-contract');
+ s.data.grid[15]=[['자기주도학습','가학생','공지사항','결석예고','원본','교재연구','정체 불명','ㅈ 정규','1']];
+ s.data.grid[16][0].push('나학생 저 정규 참고 다른중1','다학생 다학생 오늘만','라학생 가상중 결석예고','마학생 정규 비고 다른고1');
+ s.data.grid[17]=[['영어 가상중2 검증T','바학생 가상중2 정규']];
+ const parsed=parseSnapshot(s,now);
+ assert.deepEqual(parsed.entries.map(e=>e.sourceName),['가학생','가학생','나학생','다학생','라학생','마학생','바학생']);
+ const review=parsed.entries.filter(e=>e.reviewOnly);
+ assert.deepEqual(review.map(e=>e.lesson.status),['','정규','오늘만','결석예고']);
+ assert.equal(R.exclusion(review.at(-1).lesson),'결석예고');
+ assert(review.every(e=>!e.sourceSchool&&e.lesson.reviewReasons.includes('원본 학생 행 확인 필요')));
+ assert.equal(parsed.entries.find(e=>e.sourceName==='마학생').sourceSchool,'');
+ assert(parsed.sourceProblem.locations.some(loc=>loc.hour===17&&loc.kind==='header'));
+ assert(!JSON.stringify(parsed.sourceProblem).includes('참고'));
+});
+
+test('separated name suffix is scoped to the school field and cannot inherit an unsuffixed assignment',()=>{
+ const s=fixture(),R=require('../assets/alimtalk-contract'),header=s.data.grid[16][0][0];
+ const raw='가학생 B 가상여고2 보충';
+ s.data.grid[16]=[[header,raw,'가학생 b 가상여고 보충','가학생 정규 b 가상여고2','가학생 가상중2 정규']];
+ const entries=parseSnapshot(s,now).entries;
+ assert.deepEqual(entries.map(e=>e.sourceName),['가학생b','가학생b','가학생','가학생']);
+ assert.equal(entries[0].sourceSchool,'가상여고2');
+ assert.equal(entries[1].reviewOnly,true);
+ assert.equal(entries[2].sourceSchool,'');
+ assert.equal(R.noticeStudentText('가학생 정규 b 가상여고2'),'가학생 정규 b 가상여고2');
+ assert.equal(R.noticeStudentText('가학생 B 가상국제G7 정규'),'가학생B 가상국제G7 정규');
+ const old=hash(['source-parser-v2',raw,[header],s.data.headers[0]]);
+ assert.notEqual(parseSnapshot(s,now,{[hash(entries[0].id)]:{fingerprint:old}}).entries[0].fingerprint,old);
+});

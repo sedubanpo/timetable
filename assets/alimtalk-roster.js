@@ -245,6 +245,7 @@ function openCardRosterAction(name,state){
 var rosterFilter='all';
 const rosterFilters={all:'전체',changed:'변경 대상',unsent:'미발송',sent:'수신 완료',other:'기타'};
 function rosterCategory(row){
+ if(row?.liveOnly)return 'other';
  if(row?.state==='changed')return 'changed';
  const state=cardRosterGroup(row);
  if(state==='sent')return 'sent';
@@ -448,12 +449,21 @@ async function refreshNoticeSnapshotFromHeader(){
 function drawAlimtalkRoster(list,keyword,options={}){
  const ready=cardRosterScope===rosterKey()&&Array.isArray(cardRosterRows),byName=new Map();
  for(const row of ready?cardRosterRows:[]){if(!byName.has(row.name))byName.set(row.name,row);else byName.set(row.name,{name:row.name,state:'held',issue:'동명이인 · 개별 확인'});}
+ const stale=ready&&cardNoticeSource==='snapshot'&&cardRosterCache.get(rosterKey())?.snapshotDiffers;
+ // A saved roster can predate an addition to the displayed timetable.
+ // Keep these hints out of the server rows, contact selection and send plans.
+ if(stale&&displayedNoticeVersion()&&displayedNoticeVersion()===noticeGridVersion()&&
+    !snapshotView&&lastSuccessfulSchedule.data===lastData){
+  for(const [name,lessons] of Object.entries(studentImageScheduleMap)){
+   if(byName.has(name)||!/^[가-힣A-Za-z]+$/.test(name)||!lessons.some(l=>l.status||l.school))continue;
+   byName.set(name,{name,state:'held',liveOnly:true,issue:'스냅샷에 없는 학생 · 실시간 확인 필요'});
+  }
+ }
  const names=[...new Set([...(ready||cardRosterError?[]:Object.keys(studentImageScheduleMap)),...byName.keys()].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
  const groups={changed:['시간표 변경','이전에 받은 안내와 현재 시간표가 다릅니다. 변경 발송을 누르면 최신 시간표를 바로 보냅니다.'],unsent:['발송 대기','발송 버튼을 누르면 확인된 번호로 바로 전송됩니다.'],failed:['발송 실패','실패 사유와 번호를 확인한 뒤 재시도하세요.'],unconfirmed:['접수 확인 필요','최초 발송의 접수 기록을 찾지 못했습니다. 결과 조회가 필요합니다.'],pending:['결과 확인 중','최종 수신 결과를 확인하고 있습니다.'],guardianOnly:['학부모만 안내','학생 본인 번호가 없어 학생 발송 대상에서 제외됩니다.'],held:['확인 필요','학생별 사유를 확인하고 정보를 보완해 주세요.'],sent:['수신 완료','현재 안내를 알림톡 또는 문자로 받았습니다.']};
  if(!ready&&cardRosterSourceBlocked)groups.held=['원본 수정 대기','원본 수정 후 명단을 다시 조회하세요.'];
  else if(!ready)groups.held=[cardRosterError?'조회 실패':'기록 확인 중',cardRosterError?'다시 확인을 눌러 조회해 주세요.':'서버 기록을 확인한 뒤 발송 상태를 표시합니다.'];
  const counts={all:names.length,changed:0,unsent:0,sent:0,other:0};
- const stale=ready&&cardNoticeSource==='snapshot'&&cardRosterCache.get(rosterKey())?.snapshotDiffers;
  if(ready)for(const name of names){const category=rosterCategory(byName.get(name));if(category)counts[category]++;}
  for(const b of document.querySelectorAll('[data-roster-filter]')){
   const key=b.dataset.rosterFilter;
@@ -483,7 +493,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
    const row=entry.row;
    const changed=row?.state==='changed'&&(!row.issue||/^(안내 대상 수업 없음|현재 시간표에 수업 없음)/.test(row.issue));
    const status=changed?rosterChangeLabels[rosterChangeType(row)]:row?.repair?'학생 확인 필요':
-    (row?.localStatus||row?.trackingMissing||(row?.issue&&row.policyPreview))?entry.summary:groups[cardRosterGroup(row)]?.[0]||entry.summary;
+    (row?.liveOnly||row?.localStatus||row?.trackingMissing||(row?.issue&&row.policyPreview))?entry.summary:groups[cardRosterGroup(row)]?.[0]||entry.summary;
    const caption=make('span',status);
    caption.className='notice-status';caption.dataset.tone=changed?'changed':row?.issue?'hold':row?.state||'';
    caption.title=entry.summary;
@@ -574,11 +584,11 @@ function drawAlimtalkRoster(list,keyword,options={}){
    const review=make('button','비고 확인 후 개별 발송 준비');review.type='button';review.className='roster-student-action';
    review.onclick=()=>openCardAlimtalk(false);controls.push(review);
   }
-  if(ready&&row?.studentId&&actionLabel){
+  if(row?.liveOnly||ready&&row?.studentId&&actionLabel){
    const check=['pending','unconfirmed'].includes(state);
    const label=check?actionLabel:(cardAudience==='student'?'학생 본인':'학부모')+' '+actionLabel;
    const action=make('button',label);action.type='button';action.className='roster-student-action';
-   if(stale&&!check){
+   if(row?.liveOnly||stale&&!check){
     // Explicitly switch to a fresh read. This control never invokes quickSend.
     action.textContent='실시간으로 확인';action.className='roster-live-action';
     action.title='저장 후 바뀐 원본 시간표를 불러옵니다.';
@@ -595,7 +605,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
    }
    controls.push(action);
   }
-  if(studentImageScheduleMap[name]||row?.studentId){const contactButton=make('button',/학교·학년 미기재|학교 표기 확인 필요|신규·미등록 학생/.test(row?.issue||'')?'수업·수신번호 확인':'등록·임시 연락처');contactButton.type='button';contactButton.className='roster-contact-action';contactButton.onclick=()=>openCardNoticeContacts();controls.push(contactButton);}
+  if(!row?.liveOnly&&(studentImageScheduleMap[name]||row?.studentId)){const contactButton=make('button',/학교·학년 미기재|학교 표기 확인 필요|신규·미등록 학생/.test(row?.issue||'')?'수업·수신번호 확인':'등록·임시 연락처');contactButton.type='button';contactButton.className='roster-contact-action';contactButton.onclick=()=>openCardNoticeContacts();controls.push(contactButton);}
   sections.get(group).push(tile);
  }
  for(const [state,[title,description]] of Object.entries(groups)){
