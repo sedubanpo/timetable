@@ -128,7 +128,9 @@ try {
   assert.equal(await page.locator('.clock-time').innerText(),'17:16:06');
   assert.equal(await page.locator('.visitor-banner').isVisible(),false);
   assert.equal(await page.locator('.visitor-screen .visitor-lookup-card').count(),0);
-  await page.locator('.visitor-mascot img').evaluate(img=>img.decode());
+  assert.equal(await page.locator('.visitor-welcome img').count(),0);
+  assert.deepEqual(await page.locator('.visitor-key').allTextContents(),['이','름']);
+  assert(await page.locator('.visitor-return').isVisible());
   assert.equal(await page.locator('.visitor-map-room[data-room="1"] .visitor-map-state').textContent(),'2명');
   assert.equal(await page.locator('.visitor-map-room[data-room="4"].empty').count(),0);
   for (const [width,height] of [[1784,947],[1920,1080],[1366,768],[1280,720],[1024,768],[390,844]]) {
@@ -149,6 +151,11 @@ try {
   await page.keyboard.insertText('김');
   assert.equal(await page.locator('.visitor-lookup-card').count(),0);
   assert.equal(await page.locator('.visitor-key.typed').count(),1);
+  assert.equal(await page.locator('.visitor-key.newest').textContent(),'김');
+  await page.keyboard.insertText('하');
+  assert.deepEqual(await page.locator('.visitor-key.typed').allTextContents(),['김','하']);
+  assert.equal(await page.locator('.visitor-key.newest').textContent(),'하');
+  await shot('typing');
   await page.keyboard.press('Escape');
   await page.keyboard.type('rlagksmf');
   assert.equal(await page.locator('.visitor-lookup-student').innerText(),'김하늘');
@@ -289,6 +296,7 @@ try {
   await expectStatus('waiting');
   assert.equal(await page.evaluate(()=>currentSheetName),'');
   assert.equal(await page.evaluate(()=>lastData),null);
+  assert.equal(await page.locator('.visitor-message img').count(),0);
   await shot('waiting');
   await page.evaluate(()=>{testDay.names=['12/28(월)','12/28(월)_직보'];});
   await page.clock.fastForward(61000);
