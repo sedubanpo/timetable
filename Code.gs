@@ -1389,11 +1389,18 @@ function getSheetNames() {
 }
 
 function scheduleRevisionCacheKey_(sheetName) {
-  return "SCHEDULE_REVISION_V1_" + sheetName;
+  return "SCHEDULE_REVISION_V2_" + sheetName;
 }
 
 function scheduleContentRevision_(values) {
-  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, "grid-v66\n" + JSON.stringify(values), Utilities.Charset.UTF_8);
+  // The day memo can widen getDataRange(). Neither that padding nor the memo
+  // should invalidate a checked Alimtalk recipient or a saved schedule.
+  var rows = scheduleTableRows_(values).map(function(row) {
+    var end = row.length;
+    while (end && row[end - 1] === "") end--;
+    return end === row.length ? row : row.slice(0, end);
+  });
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, "grid-v69\n" + JSON.stringify(rows), Utilities.Charset.UTF_8);
   return "content-v1-" + bytes.map(function(value) {
     return ("0" + ((value + 256) % 256).toString(16)).slice(-2);
   }).join("");
@@ -1418,7 +1425,7 @@ function scheduleRevisionSnapshot_(sheetName) {
 }
 
 function scheduleGridCacheKey_(sheetName) {
-  return "SHEET_DATA_V68_" + sheetName;
+  return "SHEET_DATA_V69_" + sheetName;
 }
 
 function checkDataVersion(sheetName, knownVersion) {
@@ -1435,21 +1442,39 @@ function checkDataVersion(sheetName, knownVersion) {
 
 function parseScheduleStartHour_(timeText) {
   var text = String(timeText || "").trim();
-  var match = text.match(/(\d{1,2})\s*:/);
+  // Only the time axis can open an hour. Ignore end times and prose such
+  // as "등원 10:00" even when it contains a clock.
+  var match = text.match(/^(?:(오전|오후)\s*)?(\d{1,2})\s*:\s*[0-5]\d(?:\s*:\s*[0-5]\d)?(?:\s*[~～〜–—-]\s*(?:오전|오후)?\s*\d{1,2}\s*:\s*[0-5]\d)?$/);
   if (!match) return null;
-
-  // 시간 범위의 종료 표시는 별도 행에 "~ 9:00"처럼 들어온다.
-  // 이를 새 시작 시각으로 해석하면 오후 학생이 오전 슬롯으로 이동한다.
-  var rangeMarkerIndex = text.indexOf("~");
-  if (rangeMarkerIndex !== -1 && rangeMarkerIndex < match.index) return null;
-
-  var rawHour = parseInt(match[1], 10);
-  var startContext = text.slice(0, match.index + match[0].length);
-  var amIndex = startContext.lastIndexOf("오전");
-  var pmIndex = startContext.lastIndexOf("오후");
-  if (pmIndex > amIndex && rawHour < 12) rawHour += 12;
-  if (amIndex > pmIndex && rawHour === 12) rawHour = 0;
+  var rawHour = Number(match[2]);
+  if (rawHour > 23 || (match[1] && (rawHour < 1 || rawHour > 12))) return null;
+  if (match[1] === "오후" && rawHour < 12) rawHour += 12;
+  if (match[1] === "오전" && rawHour === 12) rawHour = 0;
   return rawHour;
+}
+
+// Identify a complete room axis immediately above the time axis, never a
+// substring in an arrival, absence or special-note cell. Older sheets may
+// have a single room, compact columns, or a different number of title rows.
+function scheduleTableRows_(values) {
+  var room = /^(?:(?:본관|[1-9]관)\s*-?\s*)?(?:\d+\s*강의실(?:\s*자습실)?|원장실|교무실|스터디카페|자습실|온라인|줌|휴강(?:\s*명단)?)$/;
+  // Work up from the bottom: even a copied room/time example above the
+  // actual timetable must not be joined to the day's lessons.
+  for (var i = values.length - 2; i >= 0; i--) {
+    var row = values[i];
+    if (!/^(?:시간|시간대|일자)?$/.test(String(row[0] || "").trim())) continue;
+    var first = String(row[1] || "").trim();
+    if (!room.test(first) || /^휴강/.test(first)) continue;
+    if (!row.slice(2).every(function(field) {
+      var label = String(field || "").trim();
+      return !label || room.test(label);
+    })) continue;
+    var next = i + 1;
+    while (next < values.length && !values[next].join("").trim()) next++;
+    if (next === values.length || parseScheduleStartHour_(values[next][0]) === null) continue;
+    return [row].concat(values.slice(next));
+  }
+  return [];
 }
 
 function getFixedGridData(sheetName, forceRefresh) {
@@ -1500,16 +1525,9 @@ function getFixedGridData(sheetName, forceRefresh) {
 }
 
 function parseScheduleGrid_(values, capturedAt, version, visitSourceRow) {
-    var headerRowIndex = -1;
-    for (var i = 0; i < Math.min(20, values.length); i++) {
-      var rowStr = values[i].join("");
-      if (rowStr.includes("강의실") || rowStr.includes("1관") || rowStr.includes("2관")) {
-        headerRowIndex = i; break;
-      }
-    }
-    if (headerRowIndex === -1) headerRowIndex = values.length > 1 ? 1 : 0;
-
-    var headerRow = values[headerRowIndex];
+    values = scheduleTableRows_(values);
+    if (!values.length) throw new Error("INCOMPLETE_GRID");
+    var headerRow = values[0];
     var classrooms = []; 
     for (var col = 1; col < headerRow.length; col++) {
       var cellText = headerRow[col].trim();
@@ -1533,7 +1551,7 @@ function parseScheduleGrid_(values, capturedAt, version, visitSourceRow) {
     var attendanceCell = /^(?:정규|보강|결석보강|보충|일반보충|당취보충|자습|오늘만|신규생|첫수업|결석|결석예고|당일취소|당취|휴강|지각|병결|직보|특강)$/;
     var lessonClock = /\d{1,2}\s*:\s*\d{2}|\d{1,2}\s*시(?!간)/;
 
-    for (var i = headerRowIndex + 1; i < values.length; i++) {
+    for (var i = 1; i < values.length; i++) {
       var row = values[i];
       var timeText = row[0] ? row[0].trim() : "";
       if (timeText.includes(":")) {
