@@ -85,7 +85,7 @@ assert(teacher.grid[8][0].includes('학생E'));
 const revisionKey = scope.scheduleRevisionCacheKey_('9/17');
 const knownVersion = scope.checkDataVersion('9/17');
 assert.match(knownVersion, /^content-v1-[0-9a-f]{64}$/);
-const gridKey = 'SHEET_DATA_V68_9/17';
+const gridKey = scope.scheduleGridCacheKey_('9/17');
 let revisionWrites = 0, gridWrites = 0;
 const originalPut = cache.put;
 cache.put = function(key, value, seconds) {
