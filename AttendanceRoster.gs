@@ -18,7 +18,8 @@ function attendanceRosterResponse_(request) {
     var result = {ok:true,date:request.date,uid:identity.firebaseUid,teacher:identity.teacherName,
       sheetAvailable:!!sheetName,sourceVersion:"",capturedAt:capturedAt,lessons:[]};
     if (!sheetName) return result;
-    var values = spreadsheet.getSheetByName(sheetName).getDataRange().getDisplayValues();
+    var daySheet = spreadsheet.getSheetByName(sheetName);
+    var values = typeof tqRead_ === "function" ? tqRead_(daySheet) : daySheet.getDataRange().getDisplayValues();
     result.sourceVersion = scheduleContentRevision_(values);
     result.lessons = attendanceLessons_(values, result);
     return result;
