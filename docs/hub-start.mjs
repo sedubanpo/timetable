@@ -5,3 +5,6 @@ const start=()=>{
   return installSso({appId:"timetable",...{"brokerUrl":"https://asia-northeast3-fir-lms-prod.cloudfunctions.net/hubSsoApi","hubOrigins":["https://sedubanpo.github.io"]},...window.SeduHubAdapter});
 };
 if(document.readyState!=='loading')start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+
+// Review must never delay SSO or visitor startup.
+void import('./timetable-quality.js?v=20261229-1').catch(()=>console.warn('Timetable review unavailable'));
