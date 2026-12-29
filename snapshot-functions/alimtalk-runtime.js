@@ -123,6 +123,7 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
  if(typeof request!=='function')fail('TRANSPORT_REQUIRED');
  const authorize=createAuthorizer({verifyIdToken:(t,r)=>auth.verifyIdToken(t,r),readAccount:firestoreAccountReader(db)});
  const rs=firestoreReviewStore(db),store=firestoreStore(db);
+ const quality=require('./timetable-quality').qualityService({db,authorize,store,request,sourceUrl,sourceSecret,now});
  const directoryStudent=createStudentAdapter({...firestoreStudentReader(db),allowInactiveNotices:true});
  const resolveStudent=async(id,signal)=>{
   if(/^notice_[a-f0-9]{64}$/.test(id)){const guest=await rs.noticeGuest(id);if(!guest||guest.id!==id||!guest.noticeDate)fail('STUDENT_NOT_FOUND');return guest;}
@@ -166,6 +167,8 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   const [snapshot,assignments]=await Promise.all([options.roster
    ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version,options.preparation?.source,!!options.preparation?.forDelivery]),read)
    :read(),rs.dayAssignments(actor.academyId,date)]);
+  // Historical snapshots predate the workbook review fields and retain their original contract.
+  if(date>='2026-12-29' && (options.expectedSnapshot || options.preparation?.forDelivery))await quality.gate(snapshot,date);
   const parsed=parseSnapshot(snapshot,now(),assignments);
   if(snapshot.noticeSnapshotAt){
    parsed.snapshotAt=snapshot.noticeSnapshotAt;
@@ -203,10 +206,13 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
  Object.assign(review,require('./alimtalk-notice-contacts').createNoticeContactsService({authorize,loadSource,searchStudents,resolveStudent,store:rs,now}));
  const batch=require('./alimtalk-batch').createBatch({authorize,loadSource,resolveStudent,reviewStore:rs,store,
   provider:templateProvider({apiKey,apiSecret,request}),services:{student:studentDelivery,guardian:delivery},now});
+ batch.timetableQuality=quality.review;
  // Every review action is rate limited too; permission is checked before rate-store writes.
  for(const action of Object.keys(review)){const original=review[action];review[action]=async(session,input)=>{const a=await authorize(session);await store.rate(a.uid,'review:'+action,now(),20);return original(session,input);};}
  const testDelivery=require('./alimtalk-admin-test').createAdminTest({authorize,store,provider:templateProvider({apiKey,apiSecret,request,testPhone,enableTestSend}),testPhone,now});
  const realTestDelivery=require('./alimtalk-real-admin-test').createRealAdminTest({authorize,store,provider:templateProvider({apiKey,apiSecret,request,testPhone,enableTestSend}),testPhone,loadSource,resolveStudent,reviewStore:rs,now});
- return createHandler({review,delivery,lessonRequestDeadline:90000,studentDelivery,batch,testDelivery,realTestDelivery,allowTestSend:enableTestSend&&require('./alimtalk-test-recipients').testRecipients(testPhone).length>0,allowedOrigins:['https://sedubanpo.github.io'],allowSend:true});
+ const handle=createHandler({review,delivery,lessonRequestDeadline:90000,studentDelivery,batch,testDelivery,realTestDelivery,allowTestSend:enableTestSend&&require('./alimtalk-test-recipients').testRecipients(testPhone).length>0,allowedOrigins:['https://sedubanpo.github.io'],allowSend:true});
+ const lookup=require('./timetable-quality').sheetSchool({db,sourceSecret,now});
+ return (req,res)=>req.body?.action==='sheetSchool'?lookup(req,res):handle(req,res);
 }
 module.exports={createRuntime,templateProvider,selectSourceSheet,createNoticeReader,rosterGrid};
