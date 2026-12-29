@@ -27,12 +27,13 @@ function doGet(e) {
       .setFaviconUrl("https://raw.githubusercontent.com/whdtjd5294/whdtjd5294.github.io/main/sedu_logo.png");
 }
 
-// POST-only server reads. Neither action accepts a client-supplied grid.
+// POST-only operations. Never accept a client-supplied timetable grid.
 function doPost(e) {
   try {
     var envelope = JSON.parse(e.postData.contents || "{}");
     if (envelope && envelope.action === "attendance_roster") return jsonOutput_(attendanceRosterResponse_(envelope));
     var secret = PropertiesService.getScriptProperties().getProperty("TIMETABLE_SNAPSHOT_SECRET") || "";
+    if (envelope.action === "quality_v1") return jsonOutput_(tqRequest_(envelope,secret));
     if (secret.length < 32 || typeof envelope.body !== "string" || envelope.body.length > 2000) throw new Error("UNAUTHORIZED");
     var expected = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(envelope.body, secret, Utilities.Charset.UTF_8)).replace(/=+$/, "");
     if (typeof envelope.signature !== "string" || expected.length !== envelope.signature.length) throw new Error("UNAUTHORIZED");
@@ -1416,7 +1417,7 @@ function scheduleRevisionSnapshot_(sheetName) {
     var sheet = sheetName ? ss.getSheetByName(sheetName) : null;
     if (!sheet) return { version: "ERROR" };
     var capturedAt = Date.now();
-    var values = sheet.getDataRange().getDisplayValues();
+    var values = typeof tqRead_ === "function" ? tqRead_(sheet) : sheet.getDataRange().getDisplayValues();
     var revision = scheduleContentRevision_(values);
     // Share one short-lived scan across viewers while detecting ordinary cell edits.
     scheduleCachePut_(cache, key, revision, 15);
@@ -1513,7 +1514,7 @@ function getFixedGridData(sheetName, forceRefresh) {
       var sheet = sheetName ? ss.getSheetByName(sheetName) : null;
       if (!sheet) return { error: "시트를 찾을 수 없습니다." };
       capturedAt = Date.now();
-      values = sheet.getDataRange().getDisplayValues();
+      values = typeof tqRead_ === "function" ? tqRead_(sheet) : sheet.getDataRange().getDisplayValues();
     }
     if (!values || values.length === 0) return { headers: [], grid: {}, version: 0 };
     var version = snapshot && snapshot.values ? snapshot.version : scheduleContentRevision_(values);
