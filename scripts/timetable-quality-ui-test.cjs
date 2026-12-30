@@ -38,3 +38,53 @@ test('staff can follow original and peer cells; no issue HTML or dispatch action
 test('visitor kiosk never fetches or displays admin data',async()=>{
  const {dom,doc,calls}=await page(true);try{assert.equal(calls.length,0);assert(!doc.querySelector('.tq-open'));}finally{dom.window.close();}
 });
+test('staff review replaces old date options in both calendars without switching lessons or sending',async()=>{
+ const {dom,w,doc,calls}=await page();
+ try {
+  const current=w.currentSheetName,changes=[],calendar=doc.createElement('dialog');
+  calendar.id='noticeCalendar';calendar.open=true;doc.body.append(calendar);
+  Object.assign(w,{availableSheets:[current,'1/2(토)','1/2(토) 지난주복사','기타'],timetableStartup:null,timetableStartupSequence:1,
+   timetableTabKey:name=>/^\d+\/\d+/.test(name),sheetMap:{},buildSheetMapFromNames:n=>n,
+   saveSheetNamesCache:n=>changes.push(['saved',...n]),populateMainSheetSelector:(s,stay)=>changes.push(['selected',s,stay]),
+   renderCalendar:()=>changes.push('home'),calendarSync:()=>changes.push('calendar'),syncCardSheet:()=>changes.push('nav'),
+   renderNoticeMonth:()=>changes.push('notice'),inspectNoticeDay:()=>changes.push('counts')});
+  let names=[current,'1/2(토)','1/3(일)'];
+  const fetch=w.fetch;w.fetch=async(...args)=>{
+   const res=await fetch(...args),out=await res.json();
+   return {ok:true,json:async()=>({...out,calendarSheets:names})};
+  };
+  doc.querySelector('.tq-open').click();
+  const again=async()=>{doc.querySelector('#ttReview header button').click();await wait();};
+  await again();
+  assert.equal(w.currentSheetName,current);
+  assert.deepEqual([...w.availableSheets],[...names,'기타']);
+  assert.deepEqual([...w.timetableStartup.sheets],[...names,'기타']);
+  assert.deepEqual(changes,[['saved',...names,'기타'],['selected',current,true],'home','calendar','nav','notice','counts']);
+  changes.length=0;await again();
+  names=['1/1(금)'];await again();
+  names=[current,'관리 메모'];await again();
+  assert.equal(changes.length,0);
+  assert.equal(w.currentSheetName,current);
+  assert(calls.every(c=>c.action==='timetableQuality'&&c.input.op==='review'));
+ } finally {dom.window.close();}
+});
+test('actual staff page drops a renamed copy from the timetable, message calendar and next startup',async t=>{
+ const {openTimetablePage}=require('./timetable-page-fixture.cjs');
+ const {window:w,document:doc,evaluate}=openTimetablePage('docs/index.html',t);
+ const active='12/31(목)',next='1/2(토)',old='1/2(토) 지난주복사',calls=[];
+ Object.assign(w,{TimetableAlimtalk:require('../assets/alimtalk-contract'),AbortSignal,AbortController,setInterval:()=>1,
+  getLiveFirebaseAuth:async()=>({currentUser:{getIdToken:async()=>'test'}}),isTeacherViewActive:()=>false,
+  fetch:async(_,data)=>{const req=JSON.parse(data.body);calls.push(req.action);
+   return {ok:true,json:async()=>({sheet:active,date:req.input.date,calendarSheets:[next,active],
+    schoolLookup:{intranet:0,legacy:0,manual:0,missing:0,matched:0},issues:[],slots:[]})};}});
+ evaluate(`authState={loggedIn:true,isMaster:true,isLookup:false,loginId:'qa'};accessMode='all';currentSheetName='${active}';
+  availableSheets=['${active}','${next}','${old}'];populateMainSheetSelector(currentSheetName);`);
+ assert.equal(w.getCalendarSheetMap()['1-2'].length,2);
+ evaluate(code);await wait();
+ assert.deepEqual([...w.getCalendarSheetMap()['1-2']],[next]);
+ assert.deepEqual([...w.noticeSheetDays().get(w.attendanceDateKey(next))],[next]);
+ assert.equal(doc.getElementById('mainSheetSelector').value,active);
+ assert.deepEqual([...evaluate('timetableStartup.sheets')],[next,active]);
+ assert.match(doc.querySelector('.tq-banner').textContent,/입력된 학생이 없습니다/);
+ assert.deepEqual(calls,['timetableQuality']);
+});

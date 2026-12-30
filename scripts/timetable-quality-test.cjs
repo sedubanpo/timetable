@@ -19,6 +19,12 @@ function setup(){
  rows[0][21]='발송 상태';rows[0][22]='미확정';
  return {gas,rows};
 }
+test('staff calendar collects date tabs only, omitting renamed references and administration',()=>{
+ const {gas}=setup();
+ const days=['12/31(목)','1/2(토)','01/03(일)_직보','1/5(화) 특강','1/5(화)의 원본'];
+ const names=[...days,'참고용 1/2(토) 지난주복사','1/2(토) 학교 일정','1/2 상담 명단','1/3(일)@업무','1/3-엑세스','학생별 검수 115명','업무'];
+ assert.deepEqual([...gas.tqCalendarSheets_(names)],days);
+});
 test('active Banpo lookup excludes ambiguous, inactive, merged, out-of-scope and incomplete identities',()=>{
  const docs=['가상생','모호생','모호생','제외생','휴원생','다른생','미정생','국제생B'].map((name,i)=>({id:'id'+i,data:()=>({name,school:i===7?'브랭섬':'서울고',grade:i===7?'G7':i===6?'':'2',status:i===4?'PAUSED':'ACTIVE',isAlias:i===3,campusId:i===5?'elsewhere':'banpo',phone:'private'})}));
  const out=projectStudents(docs);

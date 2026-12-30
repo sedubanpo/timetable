@@ -39,6 +39,15 @@
       }
       function startAppAfterAuth(forceCatalog) {
         var sequence=++timetableStartupSequence, session=getScheduleSessionKey(), liveApplied=false;
+        if (isLookupViewActive()) {
+          if (window.VisitorKiosk) return VisitorKiosk.start();
+          document.getElementById('introPage').style.display='none';
+          document.getElementById('mainPage').style.display='flex';
+          var pane = document.getElementById('visitorLookupPane');
+          pane.style.display='block';
+          pane.innerHTML='<p>안내 화면을 불러오지 못했습니다. <button type="button" onclick="location.reload()">다시 불러오기</button></p>';
+          return Promise.resolve();
+        }
         document.getElementById('introPage').style.display='flex';
         document.getElementById('mainPage').style.display='none';
         document.getElementById('introLoading').style.display='none';

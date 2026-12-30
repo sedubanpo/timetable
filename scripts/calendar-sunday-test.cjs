@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const {JSDOM}=require('/tmp/timetable-alimtalk-test-tools/node_modules/jsdom');
+const {JSDOM}=require(process.env.ALIMTALK_JSDOM_PATH||'jsdom');
 for(const file of ['Index.html','docs/index.html'])test(file+' Sunday-first calendars preserve date selection',()=>{
 const html=fs.readFileSync(file,'utf8'),dom=new JSDOM(html),document=dom.window.document;
 const c={document,Date,currentDate:new Date(2026,10,1),calendarViewMonth:new Date(2026,10,1),currentSheetName:'11/2(월)',getCalendarSheetMap:()=>({'11-1':'11/1(일)','11-2':'11/2(월)'}),getSheetSelectorNames:()=>['11/1(일)','11/2(월)'],buildSheetMapFromNames:()=>({'11-1':['11/1(일)'],'11-2':['11/2(월)']}),parseTeacherLogTargetDate:()=>new Date(2026,10,1),calendarPosition:()=>{},calendarChoose:n=>c.chosen=n,handleDateClick:k=>c.clicked=k};vm.createContext(c);
