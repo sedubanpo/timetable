@@ -38,7 +38,7 @@ async function savedPreparationGrid(db,date,sheetHint,version,at,sourceUrl){
  return {...saved,noticeSnapshotAt:saved.capturedAt,snapshotDiffers:!!version && saved.data.version!==version};
 }
 function createNoticeReader(sourceUrl,request,now,readGrid,db){
- return async(date,signal,sheetHint,preparation,expectedSnapshot)=>{
+ return async(date,signal,sheetHint,preparation,expectedSnapshot,origin=readGrid)=>{
   let names=noticeCatalog.url===sourceUrl?noticeCatalog.names:[];
   async function metadata(query){
    const timeout=AbortSignal.timeout(15000);
@@ -83,7 +83,7 @@ function createNoticeReader(sourceUrl,request,now,readGrid,db){
   }
   for(let attempt=0;attempt<2;attempt++){
    let snapshot;
-   try{snapshot=await readGrid({sheet,date,signal});}
+   try{snapshot=await origin({sheet,date,signal});}
    catch(error){
     if(error.code!=='SOURCE_SHEET_REMOVED'||attempt)throw error;
     sheet=selectSourceSheet(await liveNames(),date,now());
@@ -109,6 +109,28 @@ function createNoticeReader(sourceUrl,request,now,readGrid,db){
   }
   fail('SOURCE_SHEET_UNCONFIRMED');
  };
+}
+// Keep review data local to this read, out of persisted snapshots and visitor responses.
+async function readReviewedNotice(readNotice,quality,date,signal,options){
+ let check;
+ const {sheetHint,preparation,expectedSnapshot}=options;
+ const verify=date>='2026-12-29' && !!(expectedSnapshot||preparation?.forDelivery||preparation?.source==='live');
+ const origin=verify?async input=>{
+  check=await quality.noticeSource(input,true);
+  return check.grid;
+ }:undefined;
+ const snapshot=await readNotice(date,signal,sheetHint,preparation,expectedSnapshot,origin);
+ if(verify){
+  if(!check)check=await quality.noticeSource({sheet:snapshot.sheet,date,signal},false);
+  if(check.sheet!==snapshot.sheet||check.version!==snapshot.data.version)fail('SNAPSHOT_OUTDATED');
+ }
+ return {snapshot,held:check?.held};
+}
+function applyLessonReview(parsed,held){
+ if(held?.size)for(const entry of parsed.entries){
+  if(held.has(entry.sourceName)&&!rules.exclusion(entry.lesson))entry.lesson.reviewReasons.push('원본 수업 확인 필요');
+ }
+ return parsed;
 }
 // Share only simultaneous display reads. A send or a later refresh always reads again.
 const pendingRosterGrids=new Map();
@@ -163,13 +185,11 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
  };
  const loadSource=async(actor,date,signal,audience,options={})=>{
   if(actor.academyId!=='banpo'||!rules.validDate(date))fail('FORBIDDEN');
-  const read=()=>readNotice(date,signal,options.sheetHint,options.preparation,options.expectedSnapshot);
-  const [snapshot,assignments]=await Promise.all([options.roster
+  const read=()=>readReviewedNotice(readNotice,quality,date,signal,options);
+  const [{snapshot,held},assignments]=await Promise.all([options.roster
    ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version,options.preparation?.source,!!options.preparation?.forDelivery]),read)
    :read(),rs.dayAssignments(actor.academyId,date)]);
-  // Historical snapshots predate the workbook review fields and retain their original contract.
-  if(date>='2026-12-29' && (options.expectedSnapshot || options.preparation?.forDelivery))await quality.gate(snapshot,date);
-  const parsed=parseSnapshot(snapshot,now(),assignments);
+  const parsed=applyLessonReview(parseSnapshot(snapshot,now(),assignments),held);
   if(snapshot.noticeSnapshotAt){
    parsed.snapshotAt=snapshot.noticeSnapshotAt;
    parsed.snapshotRef={sheet:snapshot.sheet,version:snapshot.data.version};
@@ -218,4 +238,4 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
  const lookup=require('./timetable-quality').sheetSchool({db,sourceSecret,now});
  return (req,res)=>req.body?.action==='sheetSchool'?lookup(req,res):handle(req,res);
 }
-module.exports={createRuntime,templateProvider,selectSourceSheet,createNoticeReader,rosterGrid};
+module.exports={createRuntime,templateProvider,selectSourceSheet,createNoticeReader,rosterGrid,readReviewedNotice,applyLessonReview};

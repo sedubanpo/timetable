@@ -44,15 +44,13 @@ function createHandler({review,delivery,allowedOrigins,allowSend=false,batch,stu
     ['batchConfirmDayStudent','batchCorrectRowLinks','saveMemoReview','studentSaveMemoReview','saveNoticeChannel','saveNoticeContacts','saveMapping','saveClearance','send','studentSend','testSend','realTestSend','batchSend','batchReleaseUnreceived'].includes(action);
    const beforeDispatch=action==='batchSend'&&e.beforeDispatch===true;
    const code=typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'REQUEST_FAILED';
-   const held=code==='DAY_NOT_CONFIRMED';
-   const state=held&&['미확정','확인 필요','확정','기존 양식'].includes(e.dayState)?{dayState:e.dayState}:{};
-   // Record only the day and the allowed status, never the original sheet or any recipients.
-   const context=held&&typeof input.date==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(input.date)?{date:input.date,...state}:{};
-   const event=beforeDispatch?'notice_dispatch_precheck_failed':['batchRoster','batchPreview','preview','studentPreview'].includes(action)?'notice_read_failed':held?'notice_day_held':null;
+   // Log timing and day only. Never include sheet contents or recipients.
+   const context=typeof input.date==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(input.date)?{date:input.date}:{};
+   const event=beforeDispatch?'notice_dispatch_precheck_failed':['batchRoster','batchPreview','preview','studentPreview'].includes(action)?'notice_read_failed':null;
    if(event)console.warn(JSON.stringify({event,action,code,...context,elapsedMs:Date.now()-started}));
    if(code==='TIMEOUT'&&mutation&&!beforeDispatch)return res.status(504).json({code:'RESULT_UNCERTAIN',retry:false});
    return res.status(code==='FORBIDDEN'?403:code==='TIMEOUT'?504:409).json({
-    code,...state,...(beforeDispatch?{beforeDispatch:true}:{}),
+    code,...(beforeDispatch?{beforeDispatch:true}:{}),
     ...(code==='SOURCE_INCOMPLETE'&&e.sourceProblem?{sourceProblem:e.sourceProblem}:{})
    });
   }

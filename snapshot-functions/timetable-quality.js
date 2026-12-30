@@ -2,7 +2,7 @@
 const crypto = require('node:crypto');
 const rules = require('./alimtalk-contract');
 const core = require('./core');
-const {selectSourceSheet} = require('./alimtalk-source');
+const {selectSourceSheet,validateSourceExport} = require('./alimtalk-source');
 const fail = code => {throw Object.assign(new Error(code), {code});};
 const fields = ['name','studentName','school','schoolName','grade','status','isDeleted','deletedAt','disabled',
   'isAlias','mergedInto','canonicalStudentId','identityStatus','campusId','active','isActive','graduation.hidden'];
@@ -63,14 +63,20 @@ function sheetSchool({db,sourceSecret,now=Date.now}) {
   };
 }
 function qualityService({db,authorize,store,request,sourceUrl,sourceSecret,now=Date.now}) {
-  async function signed(args) {
+  async function signed(args,signal) {
     if (typeof sourceSecret!=='string' || sourceSecret.length<32) fail('SOURCE_NOT_CONFIGURED');
     const body = JSON.stringify({...args,nonce:crypto.randomUUID(),at:now()});
     const signature = crypto.createHmac('sha256',sourceSecret).update('quality-v1\n'+body).digest('base64url');
-    const response = await request(sourceUrl,{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action:'quality_v1',body,signature}),signal:AbortSignal.timeout(45000)});
-    if (!response.ok) fail('REVIEW_UNAVAILABLE');
-    const out = await response.json();
+    const timeout=AbortSignal.timeout(45000);
+    let out;
+    try {
+      const response = await request(sourceUrl,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'quality_v1',body,signature}),signal:signal?AbortSignal.any([signal,timeout]):timeout});
+      if (!response.ok) fail('REVIEW_UNAVAILABLE');
+      out = await response.json();
+    } catch {
+      fail(signal?.aborted?'ABORTED':timeout.aborted?'SOURCE_TIMEOUT':'REVIEW_UNAVAILABLE');
+    }
     if (!out?.ok) fail(/^[A-Z_]{1,42}$/.test(out?.error)?out.error:'REVIEW_UNAVAILABLE');
     return out;
   }
@@ -103,14 +109,18 @@ function qualityService({db,authorize,store,request,sourceUrl,sourceSecret,now=D
       const slots=result.slots||[];
       try {
         const grades=await matchingGrades(db,slots.map(row=>row.name));
+        const lookup={intranet:0,legacy:0,manual:0,missing:0,matched:0};
         for (const row of slots) {
+          const type=['intranet','legacy','manual'].includes(row.schoolSource)?row.schoolSource:'missing';
+          lookup[type]++;
           const found=grades.get(row.name);
           const title=!found?'재원생 명부에서 이름·학교 확인 필요':found==='?'?'인트라넷 동명이인 · 자동 선택 안 함':
             found!==row.school?'인트라넷과 학교·학년이 다릅니다.':'';
+          if(!title&&type==='intranet')lookup.matched++;
           if(title)result.issues.push({cell:row.schoolCell,level:'check',title,context:row.context,peer:row.cell});
           delete row.school;
         }
-        result.students=grades.size;result.synced=now();
+        result.students=grades.size;result.synced=now();result.schoolLookup=lookup;
       } catch {
         for (const row of slots) delete row.school;
         result.issues.unshift({cell:'A1',level:'check',title:'인트라넷 조회 지연 · 다시 확인해 주세요.'});
@@ -120,17 +130,29 @@ function qualityService({db,authorize,store,request,sourceUrl,sourceSecret,now=D
     if (op!=='review') console.info('timetableQuality',{actor:actor.uid,date,op,cell:args.cell||'',gid:result.gid});
     return {...result,canCreate:actor.role==='ADMIN'};
   }
-  // Re-read the day for both live and saved previews, and again immediately before dispatch.
-  async function gate(snapshot,date) {
-    const sheet=snapshot?.sheet;
-    if (!sheet || selectSourceSheet([sheet],date,now())!==sheet) fail('SOURCE_SHEET_UNCONFIRMED');
-    const check=await signed({op:'gate',date,sheet});
-    if (check.blocked!==false || !['확정','기존 양식'].includes(check.state)) {
-      const code='DAY_NOT_CONFIRMED';
-      throw Object.assign(new Error(code),{code,dayState:check.state});
+  // A saved preview must still match the current source. Live reads obtain
+  // the grid and the pupil-specific checks from a single signed sheet read.
+  async function noticeSource({sheet,date,signal},withGrid) {
+    const started=now();
+    if(!sheet||selectSourceSheet([sheet],date,started)!==sheet)fail('SOURCE_SHEET_UNCONFIRMED');
+    for(let attempt=0;attempt<2;attempt++){
+      if(signal?.aborted)fail('ABORTED');
+      try {
+        const check=await signed({op:'gate',scope:'lessons',date,sheet,withGrid},signal);
+        if(signal?.aborted)fail('ABORTED');
+        if(!check.version||!Array.isArray(check.heldNames)||check.heldNames.some(n=>typeof n!=='string'||!n))fail('SOURCE_INCOMPLETE');
+        const held=new Set(check.heldNames.map(rules.studentNameKey));
+        const grid=withGrid?validateSourceExport(check,sheet,date,started,now()):undefined;
+        if(grid&&grid.data.version!==check.version)fail('LIVE_CHANGED');
+        return {sheet,version:check.version,held,grid};
+      } catch(error) {
+        if(error.code==='AMBIGUOUS_SHEET')fail('SOURCE_SHEET_UNCONFIRMED');
+        if(error.code==='INVALID_SHEET')fail(withGrid?'SOURCE_SHEET_REMOVED':'SNAPSHOT_OUTDATED');
+        // Retry only a short, unsuccessful source read. Never replay a send or a write.
+        if(attempt||now()-started>10000||!['REVIEW_UNAVAILABLE','REVIEW_FAILED'].includes(error.code))throw error;
+      }
     }
-    if (!check.version || check.version!==snapshot.data?.version) fail('SNAPSHOT_OUTDATED');
   }
-  return {review,gate};
+  return {review,noticeSource};
 }
 module.exports={qualityService,projectStudents,matchingGrades,sheetSchool};

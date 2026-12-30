@@ -20,13 +20,16 @@ function createSourceReader({request,sourceUrl,secret,now=Date.now,deadline=8000
         new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Object.assign(Error('SOURCE_TIMEOUT'),{code:'SOURCE_TIMEOUT'}));},deadline);})
       ]);
       if(signal?.aborted)fail('ABORTED');
-      if(payload?.ok===false&&payload.error==='INVALID_SHEET')fail('SOURCE_SHEET_REMOVED');
-      if(!payload?.ok||!Array.isArray(payload.snapshots)||payload.snapshots.length!==1)fail('SOURCE_INCOMPLETE');
-      const snapshot=payload.snapshots[0];core.validate(snapshot,now());
-      if(snapshot.date!==date||snapshot.sheet!==sheet||snapshot.capturedAt<started||snapshot.capturedAt>now())fail('SOURCE_NOT_FRESH');
-      return {...snapshot,sourceSheets:core.sheetNames(payload.sheets)};
+      return validateSourceExport(payload,sheet,date,started,now());
     }finally{clearTimeout(timer);signal?.removeEventListener('abort',rejectAbort);}
   };
+}
+function validateSourceExport(payload,sheet,date,started,at){
+  if(payload?.ok===false&&payload.error==='INVALID_SHEET')fail('SOURCE_SHEET_REMOVED');
+  if(!payload?.ok||!Array.isArray(payload.snapshots)||payload.snapshots.length!==1)fail('SOURCE_INCOMPLETE');
+  const snapshot=payload.snapshots[0];core.validate(snapshot,at);
+  if(snapshot.date!==date||snapshot.sheet!==sheet||snapshot.capturedAt<started||snapshot.capturedAt>at)fail('SOURCE_NOT_FRESH');
+  return {...snapshot,sourceSheets:core.sheetNames(payload.sheets)};
 }
 const confirmedNoticeSheets=new Map([
  ['2026-11-19','11/19(목) 수능']
@@ -50,4 +53,4 @@ function selectSourceSheet(names,date,now){
  fail('SOURCE_SHEET_UNCONFIRMED');
 }
 
-module.exports={createSourceReader,selectSourceSheet};
+module.exports={createSourceReader,selectSourceSheet,validateSourceExport};
