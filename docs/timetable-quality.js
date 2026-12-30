@@ -78,12 +78,14 @@
   }
   function showStatus(){
     if(!scope)return;
-    const held=day?.blocked??current.date>='2026-12-31';
+    const held=day?.blocked===true;
     const issues=(day?.issues||[]).filter(i=>i.level!=='info').length+roster.length;
     for(const el of [launch,notice]){
       el.dataset.hold=String(held);el.textContent=day?'원본 검수 '+issues+(held?' · 발송 보류':''):(busy?'원본 검사 중…':'원본 재검사');
       el.hidden=false;
     }
+    if(held)notice.textContent='원본 검수 · '+(['미확정','확인 필요'].includes(day.state)?day.state:'발송 보류');
+    notice.title=current.sheet+' · '+(held?'발송 보류 사유와 원본 위치 보기':'원본 검수 열기');
     launch.title=current.sheet+' · '+(day?day.state:'원본 상태 확인 중');
     pill.dataset.held=banner.dataset.held=String(held);
     pill.textContent=day?.state||'확인 중';
@@ -225,7 +227,10 @@
       if(result.sheet!==current.sheet||result.date!==current.date||!Array.isArray(result.issues)||!Array.isArray(result.slots))throw Error('INVALID');
       day=result;roster=[];if(mode==='notice')mode='all';
       tabs();list();footer();say(op==='set'?'검수 설정을 저장했습니다. 원본 수업과 비고는 유지됩니다.':op==='sync'?'학교·학년을 다시 조회했습니다. 계산 중인 칸은 잠시 후 다시 검사하세요.':'');
-      if(op==='set'||op==='sync')refreshData(false);
+      if(op==='set'||op==='sync'){
+        window.invalidateNoticeReads?.();
+        refreshData(false);
+      }
       next=Date.now()+300000;
     }catch(e){
       if(id!==seq||session!==active())return;
@@ -242,6 +247,34 @@
     if(!dlg.open)dlg.showModal();
     if(!busy&&(!day||Date.now()>=next))read();
   }
+  // A dispatch refusal can be newer than the five-minute review on screen.
+  // Open only the signed-in operator's current sheet and read it again.
+  function canInspect(date){
+    const key=active();
+    return !!key&&JSON.parse(key)[2]===date;
+  }
+  window.TimetableQuality={
+    canInspect,
+    sourceLink(date){
+      if(!canInspect(date)||scope!==active()||day?.date!==date||day.sheet!==current.sheet||day.state==='기존 양식')return;
+      const source=link('W1',day,'원본 W1 열기');
+      if(source.tagName==='A')return source;
+    },
+    observeGate(date,held){
+      // Display only. A previous review cannot authorize or veto a new preview.
+      if(!canInspect(date)||scope!==active()||busy||dlg.open||!day||day.blocked===held)return;
+      next=0;
+      if(held){notice.dataset.hold='true';notice.textContent='발송 보류 · 원본 검수';}
+      else tick();
+    },
+    inspect(date){
+      if(!canInspect(date))return;
+      next=0;
+      tick();
+      if(!scope||scope!==active())return;
+      mode='all';search.value='';open();
+    }
+  };
   function tick(){
     const key=active();
     if(key!==scope){
