@@ -39,7 +39,23 @@ function createHandler({review,delivery,allowedOrigins,allowSend=false,batch,stu
   // Deployment remains gated on durable recovery UI and hosting deadline validation.
   const started=Date.now();let timer;
   try{const result=await Promise.race([routes[action](session,input),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(Error('TIMEOUT'),{code:'TIMEOUT'})),action==='batchSend'?105000:['timetableQuality','batchConfirmDayStudent','preview','studentPreview','send','studentSend','batchRoster','batchPreview','batchCheck'].includes(action)?lessonRequestDeadline:(action.startsWith('batch')||['noticeContactOptions','saveNoticeChannel','saveNoticeContacts','saveMemoReview','studentSaveMemoReview'].includes(action))?25000:deadline);})]);return res.json(['preview','studentPreview','testPreview','realTestPreview'].includes(action)?{...result,sendEnabled:['preview','studentPreview'].includes(action)?allowSend:allowTestSend}:result);}
-  catch(e){const mutation=(action==='timetableQuality'&&['set','new','sync'].includes(input.op))||['batchConfirmDayStudent','batchCorrectRowLinks','saveMemoReview','studentSaveMemoReview','saveNoticeChannel','saveNoticeContacts','saveMapping','saveClearance','send','studentSend','testSend','realTestSend','batchSend','batchReleaseUnreceived'].includes(action);const beforeDispatch=action==='batchSend'&&e.beforeDispatch===true;if(beforeDispatch)console.warn(JSON.stringify({event:'notice_dispatch_precheck_failed',code:typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'REQUEST_FAILED',elapsedMs:Date.now()-started}));if(e.code==='TIMEOUT'&&mutation&&!beforeDispatch)return res.status(504).json({code:'RESULT_UNCERTAIN',retry:false});const code=typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'REQUEST_FAILED';if(['batchRoster','batchPreview','preview','studentPreview'].includes(action))console.warn(JSON.stringify({event:'notice_read_failed',action,code,elapsedMs:Date.now()-started}));return res.status(code==='FORBIDDEN'?403:code==='TIMEOUT'?504:409).json({code,...(beforeDispatch?{beforeDispatch:true}:{}),...(code==='SOURCE_INCOMPLETE'&&e.sourceProblem?{sourceProblem:e.sourceProblem}:{})});}
+  catch(e){
+   const mutation=(action==='timetableQuality'&&['set','new','sync'].includes(input.op))||
+    ['batchConfirmDayStudent','batchCorrectRowLinks','saveMemoReview','studentSaveMemoReview','saveNoticeChannel','saveNoticeContacts','saveMapping','saveClearance','send','studentSend','testSend','realTestSend','batchSend','batchReleaseUnreceived'].includes(action);
+   const beforeDispatch=action==='batchSend'&&e.beforeDispatch===true;
+   const code=typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'REQUEST_FAILED';
+   const held=code==='DAY_NOT_CONFIRMED';
+   const state=held&&['미확정','확인 필요','확정','기존 양식'].includes(e.dayState)?{dayState:e.dayState}:{};
+   // Record only the day and the allowed status, never the original sheet or any recipients.
+   const context=held&&typeof input.date==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(input.date)?{date:input.date,...state}:{};
+   const event=beforeDispatch?'notice_dispatch_precheck_failed':['batchRoster','batchPreview','preview','studentPreview'].includes(action)?'notice_read_failed':held?'notice_day_held':null;
+   if(event)console.warn(JSON.stringify({event,action,code,...context,elapsedMs:Date.now()-started}));
+   if(code==='TIMEOUT'&&mutation&&!beforeDispatch)return res.status(504).json({code:'RESULT_UNCERTAIN',retry:false});
+   return res.status(code==='FORBIDDEN'?403:code==='TIMEOUT'?504:409).json({
+    code,...state,...(beforeDispatch?{beforeDispatch:true}:{}),
+    ...(code==='SOURCE_INCOMPLETE'&&e.sourceProblem?{sourceProblem:e.sourceProblem}:{})
+   });
+  }
   finally{clearTimeout(timer);}
  };
 }

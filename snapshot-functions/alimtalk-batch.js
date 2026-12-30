@@ -38,7 +38,15 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
  }
  async function scan(a,{date,audience,sheetHint,gridVersion,sourceMode},only,prepare=false,forDelivery=false,expectedSnapshot){
   const kind=kinds[audience];
-  const [src,hist]=await Promise.all([loadSource(a,date,undefined,audience,{roster:prepare,expectedSnapshot,preparation:prepare?{forDelivery,source:sourceMode,version:typeof gridVersion==='string'?gridVersion:undefined}:undefined,sheetHint:typeof sheetHint==='string'&&sheetHint.length<=100?sheetHint:undefined}),
+  // Linking and presenting one roster both resolve the same IDs. Share those
+  // reads only inside this display request, never with a preview or dispatch.
+  const displayOnly=prepare&&!forDelivery&&!expectedSnapshot;
+  const directory=new Map();
+  const lookup=displayOnly?id=>{
+   if(!directory.has(id))directory.set(id,Promise.resolve().then(()=>resolveStudent(id)));
+   return directory.get(id);
+  }:resolveStudent;
+  const [src,hist]=await Promise.all([loadSource(a,date,undefined,audience,{roster:prepare,...(displayOnly?{resolveForRoster:lookup}:{}),expectedSnapshot,preparation:prepare?{forDelivery,source:sourceMode,version:typeof gridVersion==='string'?gridVersion:undefined}:undefined,sheetHint:typeof sheetHint==='string'&&sheetHint.length<=100?sheetHint:undefined}),
    only?selectedHistory(a,date,only):store.dayHistory(a.academyId,date,kind)]);
   if(!src.revision||src.date!==date||src.academyId!==a.academyId||src.entries.length>5000)fail('SOURCE_INCOMPLETE');
   if(!src.complete)throw Object.assign(Error('SOURCE_INCOMPLETE'),{code:'SOURCE_INCOMPLETE',sourceProblem:src.sourceProblem});
@@ -49,7 +57,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   const rows=await pooled(ids,async id=>{
    const past=history.filter(r=>r.studentId===id),received=past.filter(r=>r.state==='DELIVERED');
    let student,displayName=past[0]?.variables?.['#{학생명}']||'',issue='';
-   try{student=await resolveStudent(id);displayName=student.name;if(student.id!==id)fail('CANONICAL_RECONFIRM_REQUIRED');}
+   try{student=await lookup(id);displayName=student.name;if(student.id!==id)fail('CANONICAL_RECONFIRM_REQUIRED');}
    catch(e){issue=reason(e.code);}
    const name=rules.studentNameKey(displayName);
    const entries=src.entries.filter(e=>e.sourceName===name);
@@ -122,7 +130,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
    return {id,name,state,issue,...(c.memoWarnings?{memoWarnings:c.memoWarnings}:{}),...(issue.includes('시간 메모 확인 필요')&&c.timeReviewDetails?{timeReviewDetails:c.timeReviewDetails}:{}),...(repair?.studentId===id?{repair:{token:repair.token,rows:repair.rows.map(({slot,previous,current})=>({slot,previous,current}))}}:{}),excludedOnly,absentSubjects,stoppedWithoutLessons:student?.registrationInactive===true&&!entries.length,text:c.text,policyPreview:entries.length>0&&!src.linkIssues?.[name]&&c.lessons.length>0,
     smsPreview:verified?.recipients.some(r=>r.channel==='LMS')&&c.lessons.length?require('./alimtalk-fallback').fallbackText(c.variables):null,
     smsOnly:!!verified?.recipients.length&&verified.recipients.every(r=>r.channel==='LMS'),comparisons,items,failed:items.some(t=>t.lastState==='FAILED'),past};
-  });
+  },displayOnly?10:6);
   // A newer receipt with a different body supersedes this saved comparison.
   if(prepare && src.snapshotAt && rows.some(row=>row.comparisons?.some(receipt=>receipt.receivedAt>src.snapshotAt))){
    if((forDelivery||sourceMode==='snapshot') && src.snapshotRef)fail('SNAPSHOT_OUTDATED');
@@ -177,7 +185,7 @@ function createBatch({authorize,loadSource,resolveStudent,reviewStore,store,prov
   const a=await reviewer(session);validate(input);await store.rate(a.uid,'batchRoster',now(),30);
   const {rows,sourceProblem,snapshotAt,snapshotDiffers,snapshotRef}=await scan(a,input,input.studentIds,true);const access=await reviewer(session);
   if(!access.canSendTimetable)for(const row of rows)delete row.schoolChoices;
-  return {rows:rows.map(summary),...liveVersion(snapshotRef),...(snapshotAt?{snapshotAt,snapshotDiffers:!!snapshotDiffers}:{}),...(sourceProblem?{sourceProblem}:{})};
+  return {rows:rows.map(summary),...liveVersion(snapshotRef),...(snapshotAt?{snapshotAt,snapshotGridVersion:snapshotRef.version,snapshotDiffers:!!snapshotDiffers}:{}),...(sourceProblem?{sourceProblem}:{})};
  }
  async function prepare(session,input){
   const {date,audience,mode}=input;

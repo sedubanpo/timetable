@@ -146,7 +146,7 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   if(!response.ok)fail('SOURCE_UNAVAILABLE');return response.json();
  }});
  const readNotice=createNoticeReader(sourceUrl,request,now,readGrid,db);
- const linkSource=require('./alimtalk-links').createLinkResolver({store:rs,resolveStudent,now,findCandidates:async(name,source,audience)=>{
+ const findCandidates=async(name,source,audience)=>{
   const candidates=await searchStudents({academyId:'banpo'},name);
   const usable=candidates.filter(s=>['ACTIVE','RETURNED','INACTIVE','STOPPED','PAUSED','SUSPENDED','중지','휴원','퇴원'].includes(s.status));
   const schools=[...new Set(source.entries.filter(e=>e.sourceName===name).map(e=>e.sourceSchool))];
@@ -160,7 +160,7 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   if(schools.length===1)return (await require('./alimtalk-notice-contacts').existingGuests(rs,source.date,name,schools[0])).map(s=>s.id);
   return [];
 
- }});
+ };
  const loadSource=async(actor,date,signal,audience,options={})=>{
   if(actor.academyId!=='banpo'||!rules.validDate(date))fail('FORBIDDEN');
   const read=()=>readNotice(date,signal,options.sheetHint,options.preparation,options.expectedSnapshot);
@@ -176,6 +176,9 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   }
   if(snapshot.noticeLive)parsed.snapshotRef={sheet:snapshot.sheet,version:snapshot.data.version,source:'live'};
   if(snapshot.snapshotDiffers)parsed.snapshotDiffers=true;
+  const display=options.roster&&!options.expectedSnapshot&&options.preparation?.forDelivery===false;
+  const linkSource=require('./alimtalk-links').createLinkResolver({store:rs,findCandidates,now,
+   resolveStudent:display&&options.resolveForRoster||resolveStudent});
   if(options.dayChoiceStudent){
    const candidate=await resolveStudent(options.dayChoiceStudent,signal);
    parsed.entries=parsed.entries.filter(e=>e.sourceName===rules.studentNameKey(candidate.name));

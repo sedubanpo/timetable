@@ -125,7 +125,10 @@ function qualityService({db,authorize,store,request,sourceUrl,sourceSecret,now=D
     const sheet=snapshot?.sheet;
     if (!sheet || selectSourceSheet([sheet],date,now())!==sheet) fail('SOURCE_SHEET_UNCONFIRMED');
     const check=await signed({op:'gate',date,sheet});
-    if (check.blocked!==false || !['확정','기존 양식'].includes(check.state)) fail('DAY_NOT_CONFIRMED');
+    if (check.blocked!==false || !['확정','기존 양식'].includes(check.state)) {
+      const code='DAY_NOT_CONFIRMED';
+      throw Object.assign(new Error(code),{code,dayState:check.state});
+    }
     if (!check.version || check.version!==snapshot.data?.version) fail('SNAPSHOT_OUTDATED');
   }
   return {review,gate};
