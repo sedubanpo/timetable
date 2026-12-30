@@ -7,4 +7,4 @@ const start=()=>{
 if(document.readyState!=='loading')start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 
 // Review must never delay SSO or visitor startup.
-void import('./timetable-quality.js?v=20261230-2').catch(()=>console.warn('Timetable review unavailable'));
+void import('./timetable-quality.js?v=20261230-3').catch(()=>console.warn('Timetable review unavailable'));

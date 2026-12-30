@@ -93,7 +93,7 @@
     if(!day)return;
     const info=day.schoolLookup;
     const summary=info?[
-      '인트라넷 일치 '+info.matched+'/'+info.intranet+'칸',
+      info.intranet?'인트라넷 일치 '+info.matched+'/'+info.intranet+'칸':day.slots.length?'인트라넷 수식 적용 0칸':'입력된 학생이 없습니다.',
       info.legacy?'기존 VLOOKUP '+info.legacy+'칸':'',
       info.manual?'직접 입력 '+info.manual+'칸':'',
       info.missing?'수식 확인 '+info.missing+'칸':''
@@ -214,6 +214,32 @@
       if(!issues.length)pane.replaceChildren(create('div','tq-empty','현재 대조에서 누락·보류 후보를 찾지 못했습니다. 실제 발송 전에는 발송 화면의 수신자를 확인하세요.'));
     }finally{finish(id);}
   }
+  // The signed review sees the current book even when startup used a saved
+  // catalog. Update date options only; never switch days or issue a send.
+  function syncReviewedDates(names){
+    if(!Array.isArray(names)||names.length>1500||!names.includes(current.sheet)||
+       typeof availableSheets==='undefined'||!Array.isArray(availableSheets)||typeof timetableTabKey!=='function'||
+       !names.every(n=>typeof n==='string'&&n.length<=100&&timetableTabKey(n)))return;
+    const dates=[...new Set(names)],before=availableSheets.filter(timetableTabKey);
+    const updated=dates.concat(availableSheets.filter(n=>!timetableTabKey(n)));
+    if(typeof timetableStartup!=='undefined'){
+      if(typeof timetableStartupSequence==='number')timetableStartupSequence++;
+      timetableStartup={loginId:authState.loginId,sheets:updated.slice(),catalogSavedAt:Date.now()};
+      if(typeof setCalendarLoadStatus==='function')setCalendarLoadStatus('원본에서 날짜 목록을 확인했습니다.',true);
+    }
+    if(typeof sheetNamesLoaded!=='undefined')sheetNamesLoaded=true;
+    if(before.length===dates.length&&before.every((n,i)=>n===dates[i]))return;
+    const focus=$('#calendarDateGrid button:focus')?.getAttribute('aria-label');
+    availableSheets=updated;
+    sheetMap=buildSheetMapFromNames(updated);
+    saveSheetNamesCache(updated);
+    populateMainSheetSelector(current.sheet,true);
+    renderCalendar();
+    calendarSync();
+    if(focus)[...document.querySelectorAll('#calendarDateGrid button')].find(b=>b.getAttribute('aria-label')===focus)?.focus();
+    if(typeof syncCardSheet==='function')syncCardSheet();
+    if($('#noticeCalendar')?.open){renderNoticeMonth();inspectNoticeDay();}
+  }
   async function read(op='review',extra={}){
     const id=begin(),session=scope;
     if(!id)return;
@@ -231,6 +257,7 @@
       }
       if(result.sheet!==current.sheet||result.date!==current.date||!Array.isArray(result.issues)||!Array.isArray(result.slots))throw Error('INVALID');
       day=result;roster=[];if(mode==='notice')mode='all';
+      try{syncReviewedDates(result.calendarSheets);}catch{ /* A calendar error must not discard a completed review. */ }
       tabs();list();footer();say(op==='set'?'검수 설정을 저장했습니다. 원본 수업과 비고는 유지됩니다.':op==='sync'?'학교·학년을 다시 조회했습니다. 계산 중인 칸은 잠시 후 다시 검사하세요.':'');
       if(op==='set'||op==='sync'){
         window.invalidateNoticeReads?.();
