@@ -280,6 +280,14 @@ function tqNoticeSource_(date,title,names,v,rules,applied,version,withGrid){
   }
   return out;
 }
+// A staff review already has the current tab list. Share only timetable titles
+// so the two date pickers can discard a renamed copy without another sheet read.
+function tqCalendarSheets_(names){
+  return names.filter(function(n){
+    return /^\d{1,2}\/\d{1,2}(?=$|\([일월화수목금토]\)|[ _-]|의 원본)/.test(n) &&
+      !/-엑세스|업무|데이터|@|정리|상담|조사|학교\s*일정|현황|집계|명단|통계/.test(n);
+  });
+}
 function tqRequest_(e,secret){
   if(secret.length<32||typeof e.body!=="string"||e.body.length>150000||typeof e.signature!=="string")throw Error("UNAUTHORIZED");
   var sig=Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature("quality-v1\n"+e.body,secret,Utilities.Charset.UTF_8)).replace(/=+$/,"");
@@ -351,6 +359,7 @@ function tqRequest_(e,secret){
     var last=book.getSheetByName(previousTitle);
     var result=tqAudit_(a.date,v,range.getFormulas(),range.getDataValidations(),rules,null,old,last&&last.getDataRange().getDisplayValues());
     result.ok=true;result.date=a.date;result.sheet=a.sheet;result.book=book.getId();result.gid=sheet.getSheetId();
+    result.calendarSheets=tqCalendarSheets_(names);
     result.stale=tqApply_(v,rules).stale;result.revision=rev;result.etag=tqDigest_(rules);result.synced=0;
     return result;
   }catch(err){
