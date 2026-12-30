@@ -78,7 +78,7 @@ test('definitive authentication, permission and input failures preserve form and
 test('deployment mirror and inline script syntax; no legacy request function remains',()=>{
   const deployed=fs.readFileSync('docs/index.html','utf8');
   for(const [a,b] of [['var operationMemoPendingWrite','function resolveOperationMemoSourceItems'],['function openOperationMemoModal()','function hasGasRunner()']]) assert.equal(span(a,b),deployed.slice(deployed.indexOf(a),deployed.indexOf(b,deployed.indexOf(a))));
-  assert(deployed.includes('window.SeduHubAdapter='));assert(deployed.includes('src="hub-start.mjs"'));
+  assert(deployed.includes('window.SeduHubAdapter='));assert.match(deployed,/src="hub-start\.mjs(?:\?v=[\d-]+)?"/);
   for(const source of [html,deployed]) {
     assert(!source.includes('function operationMemoSupabaseRequest'));
     for(const [,script] of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) if(script.trim()) new vm.Script(script);

@@ -31,11 +31,13 @@ test('audit links correct source columns, pre-header notes excluded, works with 
  f[3][6]='=IF(F4="","",IFERROR(TT_SCHOOL(F4,$X$1),""))';
  dv[3][11]=null;
  const before=JSON.stringify(rows),out=gas.tqAudit_(day,rows,f,dv,{}, {},{},rows);
- assert.equal(out.slots.length,3);assert.equal(out.blocked,true);
- for(const cell of ['F2','F4','L4','E4','M4','W1','L3'])assert.ok(out.issues.some(v=>v.cell===cell),cell);
+ assert.equal(out.slots.length,3);assert.equal(out.invalidTable,false);assert.equal(out.heldStudents,0);
+ for(const cell of ['F2','F4','L4','E4','M4','L3'])assert.ok(out.issues.some(v=>v.cell===cell),cell);
  assert(!out.issues.some(v=>/수식/.test(v.title)&&['C4','G4'].includes(v.cell)));
  assert(!JSON.stringify(out).includes('메모생'));assert.equal(JSON.stringify(rows),before);
- assert.equal(gas.tqStatus_([[]],day),'미확정');assert.equal(gas.tqStatus_([[]],'2026-12-30'),'기존 양식');
+ assert(!out.issues.some(i=>i.cell==='W1'||i.cell==='V1'));
+ assert.deepEqual([...out.slots.map(i=>i.schoolSource)],['legacy','intranet','manual']);
+ assert.equal(out.state,undefined);
 });
 test('explicit time is a read projection only. Header, name, grade, status, move and note changes invalidate it',()=>{
  const {gas,rows}=setup(),o={B4:{r:3,c:1,h:2,key:gas.tqPosition_(rows,2,3,1),state:'확정',start:'10:30',end:'11:00'}};
@@ -49,20 +51,67 @@ test('explicit time is a read projection only. Header, name, grade, status, move
  assert(!gas.tqTime_('10:15','11:00',10));assert(!gas.tqTime_('12:00','13:00',10));
  assert(gas.tqTime_('23:00','24:00',23));assert(!gas.tqTime_('10:30','10:30',10));
 });
-test('signed gate fails closed on stale snapshot, pending lesson, unconfirmed day and invalid signatures',async()=>{
- const {gas}=setup(),key='synthetic-test-credential-only-not-a-production-key';
- let out={ok:true,state:'미확정',blocked:true,version:'new'};
- const api=qualityService({now:()=>now,sourceSecret:key,request:async(_,o)=>{
+test('signed saved and live reads ignore all banner variants, check freshness and never persist review data',async()=>{
+ const {gas,rows}=setup(),key='synthetic-test-credential-only-not-a-production-key';
+ const {createNoticeReader,readReviewedNotice,applyLessonReview}=require('../snapshot-functions/alimtalk-runtime');
+ const {parseSnapshot}=require('../snapshot-functions/alimtalk-grid');
+ const {compose}=require('../snapshot-functions/alimtalk-contract');
+ gas.Date=class extends Date {static now(){return now;}};
+ const revision=gas.scheduleContentRevision_(rows);
+ const rules={B4:{r:3,c:1,h:2,key:gas.tqPosition_(rows,2,3,1),state:'확인 필요'}};
+ gas.LockService={getScriptLock:()=>({})};
+ gas.PropertiesService={getScriptProperties:()=>({getProperty:()=>JSON.stringify(rules)})};
+ gas.attendanceSheetForDate_=(date,names)=>names[0];
+ let calls=0,reads=0;
+ const sheet={getName:()=>title,getSheetId:()=>42,getDataRange:()=>({getDisplayValues:()=>{reads++;return rows;}})};
+ gas.SpreadsheetApp={getActiveSpreadsheet:()=>({getSheets:()=>[sheet],getSheetByName:()=>sheet})};
+ const quality=qualityService({now:()=>now,sourceSecret:key,request:async(_,o)=>{
+  calls++;
   const env=JSON.parse(o.body);
   assert.equal(env.signature,crypto.createHmac('sha256',key).update('quality-v1\n'+env.body).digest('base64url'));
   assert.throws(()=>gas.tqRequest_({...env,signature:'invalid'},key),/UNAUTHORIZED/);
-  return {ok:true,json:async()=>out};
+  const out=gas.tqRequest_(env,key);
+  assert.equal(out.ok,true,out.error);
+  assert(!('state' in out));assert(!('blocked' in out));
+  return {ok:true,json:async()=>JSON.parse(JSON.stringify(out))};
  }});
- const snap={sheet:title,data:{version:'saved'}};
- await assert.rejects(api.gate(snap,day),/DAY_NOT_CONFIRMED/);
- out.state='확정';await assert.rejects(api.gate(snap,day),/DAY_NOT_CONFIRMED/);
- out.blocked=false;await assert.rejects(api.gate(snap,day),/SNAPSHOT_OUTDATED/);
- snap.data.version='new';await api.gate(snap,day);
+ const read=createNoticeReader('fixture',()=>assert.fail(),()=>now,()=>assert.fail());
+ const options={sheetHint:title,preparation:{source:'live',forDelivery:true}};
+ for(const state of ['미확정','확인 필요','확정','무관한 메모','']){
+  rows[0][22]=state;if(!state)rows[0][21]='';
+  const before=calls;
+  const {snapshot,held}=await readReviewedNotice(read,quality,day,undefined,options);
+  assert.equal(calls-before,1);assert.equal(calls,reads);
+  assert.equal(snapshot.data.version,revision);assert.equal(snapshot.noticeLive,true);
+  assert(!JSON.stringify(snapshot).includes('heldNames'));assert.deepEqual([...held],['예시생']);
+  const parsed=applyLessonReview(parseSnapshot(snapshot,now,{}),held);
+  const plan=name=>compose({id:'s1',name,mappingVerified:true},day,parsed.entries.filter(e=>e.sourceName===name).map(e=>({...e.lesson,studentId:'s1'})));
+  assert(plan('예시생').reasons.includes('원본 수업 확인 필요'));
+  assert(!plan('테스트생').reasons.includes('원본 수업 확인 필요'));
+  const saved=await readReviewedNotice(async()=>snapshot,quality,day,null,{expectedSnapshot:{sheet:title,version:revision}});
+  assert.deepEqual([...saved.held],['예시생']);
+ }
+ rows[1][1]='3관 2강의실';
+ await assert.rejects(readReviewedNotice(read,quality,day,null,{expectedSnapshot:{sheet:title,source:'live',version:revision}}),/LIVE_CHANGED/);
+ await assert.rejects(readReviewedNotice(async()=>({sheet:title,data:{version:revision}}),quality,day,null,{expectedSnapshot:{sheet:title,version:revision}}),/SNAPSHOT_OUTDATED/);
+});
+test('vacated, reassigned or cancelled cells never put an unrelated pupil on hold',()=>{
+ const {gas,rows}=setup(),rules={B4:{r:3,c:1,h:2,key:'changed',pupil:gas.tqDigest_('예시생'),state:'미확정'}};
+ const held=()=>[...gas.tqHeldStudents_(rows,rules,gas.tqApply_(rows,rules))];
+ assert.deepEqual(held(),['예시생']);
+ rows[3][1]='딴학생';assert.deepEqual(held(),[]);
+ rows[3][1]='';assert.deepEqual(held(),[]);
+ rows[3][1]='예시생';rows[3][3]='결석예고';assert.deepEqual(held(),[]);
+ rows[3][3]='정규';rows[1][1]='휴강 명단';assert.deepEqual(held(),[]);
+});
+test('a transient source read may retry once, never a changed sheet or an aborted request',async()=>{
+ let calls=0,failures=1;
+ const api=qualityService({now:()=>now,sourceSecret:'mock-credential-for-local-fixture-only',request:async()=>{
+  calls++;if(failures-->0)throw Error('transient');return {ok:true,json:async()=>({ok:true,version:'v1',heldNames:[]})};
+ }});
+ const ok=await api.noticeSource({sheet:title,date:day},false);assert.equal(calls,2);assert.equal(ok.version,'v1');
+ failures=3;await assert.rejects(api.noticeSource({sheet:title,date:day},false),/REVIEW_UNAVAILABLE/);assert.equal(calls,4);
+ await assert.rejects(api.noticeSource({sheet:title,date:day,signal:AbortSignal.abort()},false),/ABORTED/);assert.equal(calls,4);
 });
 test('no anonymous, teacher, or arbitrary projection writes',async()=>{
  const no=qualityService({authorize:async()=>({active:true,academyId:'banpo',role:'INSTRUCTOR'})});
@@ -113,8 +162,8 @@ test('reused legacy slots switch only the adjacent legacy lookup after a staff e
  let formula='=IFERROR(VLOOKUP(B92, \'업무\'!$F$3:$G$704, 2, FALSE), " ")', name='새학생', writes=[];
  const grade={getFormula:()=>formula,setFormula:v=>writes.push(v),isPartOfMerge:()=>false};
  let room='3관  1강의실',time='',tab=title;
- const sheet={getName:()=>tab,getRange:(r,c)=>r===2?{getDisplayValue:()=>room}:c===1?{getDisplayValue:()=>time}:grade};
- const range={getNumRows:()=>1,getNumColumns:()=>1,getRow:()=>92,getColumn:()=>2,getDisplayValue:()=>name,getSheet:()=>sheet};
+ const sheet={getName:()=>tab,getMaxRows:()=>110,getMaxColumns:()=>77,getRange:(r,c)=>r===2?{getDisplayValue:()=>room}:c===1?{getDisplayValue:()=>time}:grade};
+ const range={isPartOfMerge:()=>false,getNumRows:()=>1,getNumColumns:()=>1,getRow:()=>92,getColumn:()=>2,getDisplayValue:()=>name,getSheet:()=>sheet};
  const edit=()=>gas.onEdit({range,oldValue:'기존생',value:name});
  edit();assert.deepEqual(writes,['=IF(TRIM(B92)="","",IFERROR(TT_SCHOOL(B92,$X$1),""))']);
  name='';formula='=IF(B92="","",IFERROR(VLOOKUP(B92,\'업무\'!$F$3:$G$704,2,FALSE),""))';edit();assert.equal(writes.length,2);
@@ -127,4 +176,27 @@ test('two cancellation lists are not duplicate classrooms and do not create rost
  const audit=gas.tqAudit_(day,rows,rows.map(r=>r.map(()=>'')),rows.map(r=>r.map(()=>true)),{}, {},{},null);
  assert(!audit.issues.some(i=>i.title.includes('같은 강의실')));
  assert.equal(audit.slots.filter(s=>!s.excluded).length,1);
+});
+
+test('a new name restores only a blank grade with a matching attendance dropdown on a standard tab',()=>{
+ const {gas}=setup();let written=[],blank=true,dropdown={},time='',tab='1/4(월)';
+ const grade={getFormula:()=>'',isBlank:()=>blank,isPartOfMerge:()=>false,setFormula:f=>written.push(f)};
+ const sheet={getName:()=>tab,getMaxRows:()=>146,getMaxColumns:()=>73,getRange:(r,c)=>r===2?{getDisplayValue:()=>'1관-2강의실'}:c===1?{getDisplayValue:()=>time}:c===8?{getDataValidation:()=>dropdown}:grade};
+ const range={getNumRows:()=>1,getNumColumns:()=>1,getRow:()=>76,getColumn:()=>6,isPartOfMerge:()=>false,getDisplayValue:()=>'가상학생',getSheet:()=>sheet};
+ const edit=()=>gas.onEdit({range,value:'가상학생'});
+ edit();assert.deepEqual(written,['=IF(TRIM(F76)="","",IFERROR(TT_SCHOOL(F76,$X$1),""))']);
+ blank=false;edit();blank=true;dropdown=null;edit();dropdown={};time='오후 4:00';edit();time='';tab='업무';edit();
+ assert.equal(written.length,1);
+});
+test('school lookup retries a temporary outage once and does not cache failed responses',()=>{
+ const {gas}=setup();let calls=0,writes=[],status=503;
+ const range={getNumRows:()=>1,getNumColumns:()=>1,getRow:()=>4,getColumn:()=>3,getFormula:()=>'=IFERROR(TT_SCHOOL(B4,$X$1),"")',
+  getSheet:()=>({getSheetId:()=>1,getName:()=>title,getRange:(r,c)=>({getDisplayValue:()=>r===2?'1관-1강의실':c===1?'~11:00':'예시생'})})};
+ gas.SpreadsheetApp={getActiveRange:()=>range};gas.CacheService={getScriptCache:()=>({get:()=>null,put:(k,v)=>writes.push(v)})};
+ gas.PropertiesService={getScriptProperties:()=>({getProperty:()=>'local-synthetic-credential-0000000000'})};
+ gas.Utilities.getUuid=crypto.randomUUID;gas.Utilities.sleep=()=>{};
+ gas.UrlFetchApp={fetch:()=>{calls++;return {getResponseCode:()=>calls===2?200:status,getContentText:()=>'{"grade":"가상고2"}'};}};
+ assert.equal(gas.TT_SCHOOL('예시생'),'가상고2');assert.equal(calls,2);assert.deepEqual(writes,['가상고2']);
+ assert.throws(()=>gas.TT_SCHOOL('예시생'),/SCHOOL_UNAVAILABLE/);assert.equal(calls,4);
+ status=403;assert.throws(()=>gas.TT_SCHOOL('예시생'),/SCHOOL_UNAVAILABLE/);assert.equal(calls,5);assert.equal(writes.length,1);
 });

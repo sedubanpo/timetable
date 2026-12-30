@@ -10,7 +10,7 @@ const wait=()=>new Promise(done=>setImmediate(done));
 const day='2026-12-31',sheet='12/31(목)',previous='12/30(수)';
 const row={name:'가상학생',studentId:'test-student',state:'unsent',building:'1관',policyPreview:'검증용 본문'};
 const saved=(version='v1')=>({rows:[{...row}],snapshotAt:Date.now()-2000,snapshotGridVersion:version,snapshotDiffers:false});
-const held={code:'DAY_NOT_CONFIRMED',dayState:'미확정'};
+const held={code:'LIVE_CHANGED'};
 function page(t,file='docs/index.html'){
  const {window:w,document:d,evaluate}=openTimetablePage(file,t);
  w.TimetableAlimtalk=require('../assets/alimtalk-contract');
@@ -55,19 +55,18 @@ test('server reads each linked student once per list and never shares that resul
  await batch.batchPreview('',input);assert.equal(calls,104);
  assert.deepEqual(flags,[true,true,false]);assert.equal(f.sent.length,0);
 });
-test('a signed day hold reports only an allowed state. Neither saved time nor a matching version overrides it',async()=>{
- let state='미확정',blocked=true;
- const gate=qualityService({now:()=>Date.parse('2026-12-30T08:00:00Z'),sourceSecret:'mock-review-signing-key-for-tests-only',request:async()=>({ok:true,json:async()=>({ok:true,state,blocked,version:'v1'})})});
+test('HTTP preview ignores obsolete status fields and never echoes them on a source error',async()=>{
+ let state='미확정',version='v1';
+ const service=qualityService({now:()=>Date.parse('2026-12-30T08:00:00Z'),sourceSecret:'mock-review-signing-key-for-tests-only',request:async()=>({ok:true,json:async()=>({ok:true,state,blocked:true,version,heldNames:[]})})});
  const api=createHandler({review:{},delivery:{},allowedOrigins:['https://example.invalid'],batch:{
-  batchPreview:async()=>{await gate.gate({sheet,data:{version:'v1'}},day);return {checked:true};}
+  batchPreview:async()=>{const source=await service.noticeSource({sheet,date:day},false);if(source.version!=='v1')throw {...held,dayState:state};return {checked:true};}
  }});
  const read=async()=>{
   const res={statusCode:200,set(){},status(code){this.statusCode=code;return this;},json(data){return {...data,status:this.statusCode};}};
   return api({headers:{'content-type':'application/json'},method:'POST',body:{action:'batchPreview',input:{date:day}}},res);
  };
- for(state of ['미확정','확인 필요','확정','기존 양식'])assert.deepEqual(await read(),{code:held.code,dayState:state,status:409});
- state='unknown field';assert.deepEqual(await read(),{code:held.code,status:409});
- blocked=false;state='확정';assert.deepEqual(await read(),{checked:true,status:200});
+ for(state of ['미확정','확인 필요','확정','기존 양식','',undefined])assert.deepEqual(await read(),{checked:true,status:200});
+ version='v2';state='미확정';assert.deepEqual(await read(),{code:'LIVE_CHANGED',status:409});
 });
 for(const file of ['docs/index.html','Index.html']){
  test(file+' same snapshot reopens without HTTP. Age, version, audience, session and refresh remain isolated',async t=>{
@@ -119,15 +118,14 @@ test('calendar totals distinguish pending, held, sent and changed. Live fallback
  w.noticeCalendarRoster={key:w.noticeStatsKey(sheet),at:Date.now(),read:Promise.resolve(saved())};
  w.cardAudience='student';assert.equal(w.takeNoticeCalendarRoster(sheet),undefined);
 });
-test('operator can inspect a fresh copy of W1 from a hold and retry only the preview',async t=>{
+test('operator can inspect the changed source and retry only the preview',async t=>{
  const {w,d,host,evaluate}=page(t);const calls=[];
  Object.assign(w,{AbortController,AbortSignal,isTeacherViewActive:()=>false,setInterval:()=>1});
  evaluate("authState.loggedIn=true;authState.isMaster=true;authState.isLookup=false");
  w.fetch=async(_,init)=>{
   const {action,input}=JSON.parse(init.body);calls.push(action);
   if(action==='timetableQuality'){
-   const blocked=calls.length>1;
-   return {ok:true,json:async()=>({sheet,date:day,book:'testspreadsheetidentityabc',gid:42,revision:'v1',state:blocked?'미확정':'확정',blocked,issues:[],slots:[]})};
+   return {ok:true,json:async()=>({sheet,date:day,book:'testspreadsheetidentityabc',gid:42,revision:'v1',heldStudents:0,issues:[],slots:[]})};
   }
   assert.equal(action,'batchPreview');assert.equal(input.sourceMode,'snapshot');
   return {ok:false,json:async()=>held};
@@ -135,30 +133,30 @@ test('operator can inspect a fresh copy of W1 from a hold and retry only the pre
  evaluate(fs.readFileSync('docs/timetable-quality.js','utf8'));await wait();
  assert.equal(w.TimetableQuality.canInspect('2026-12-30'),false);
  await w.openCardBulk('unsent');
- assert.match(host.textContent,/12월 31일 시간표 발송 보류/);assert.match(host.textContent,/미확정/);
- assert.doesNotMatch(host.textContent,/DAY_NOT_CONFIRMED/);
- assert(host.querySelector('a[href$="gid=42&range=W1"]'));
+ assert.match(host.textContent,/12월 31일 시간표가 변경/);assert.doesNotMatch(host.textContent,/발송 상태|미확정|W1/);
+ assert.doesNotMatch(host.textContent,/LIVE_CHANGED|W1/);
+ assert(host.querySelector('a[href$="gid=42&range=B2"]'));
  button(host,'원본 검수 열기').click();await wait();
- assert(d.querySelector('#ttReview').open);assert(d.querySelector('#ttReview a[href$="gid=42&range=W1"]'));
- assert.match(d.querySelector('.tq-open').textContent,/발송 보류/);d.querySelector('#ttReview').close();
+ assert(d.querySelector('#ttReview').open);assert(d.querySelector('#ttReview a[href$="gid=42&range=A1"]'));
+ assert.doesNotMatch(d.querySelector('.tq-open').textContent,/발송 보류/);d.querySelector('#ttReview').close();
  button(host,'미리보기 다시 확인').click();await wait();
  assert.deepEqual(calls,['timetableQuality','batchPreview','timetableQuality','batchPreview']);
  evaluate('authState.isLookup=true');assert.equal(w.TimetableQuality.canInspect(day),false);
  assert.equal(w.TimetableQuality.sourceLink(day),undefined);
 });
-test('individual hold and quick action never retry a send or expose the server code',async t=>{
+test('individual change and quick action never retry a send or expose the server code',async t=>{
  const {w,host}=page(t),calls=[];
  const ctx={date:day,audience:'guardian',studentId:row.studentId,name:row.name};
  const api=async action=>{calls.push(action);throw held;};
  const single=w.TimetableAlimtalkUI.mount({host,api,context:()=>ctx});
- await single.load();assert.match(host.textContent,/발송 보류/);assert.doesNotMatch(host.textContent,/DAY_NOT_CONFIRMED/);
+ await single.load();assert.match(host.textContent,/시간표가 변경/);assert.doesNotMatch(host.textContent,/LIVE_CHANGED|W1/);
  button(host,'미리보기 다시 확인').click();await wait();assert.deepEqual(calls,['preview','preview']);
  const group=w.TimetableBatchUI.mount({host,api,context:()=>ctx,refresh:()=>{}});
  await group.quickSend('unsent',row);button(host,'미리보기 다시 확인').click();await wait();
  assert.deepEqual(calls,['preview','preview','batchPreview','batchPreview']);
  assert(!host.querySelector('.send-action'));assert(!group.isSending());
 });
-test('a hold during check removes prior confirmations, disables concurrent send and never dispatches',async t=>{
+test('a source change during check removes prior confirmations, disables concurrent send and never dispatches',async t=>{
  const {w,d,host}=page(t);const calls=[];let reject;
  const group=w.TimetableBatchUI.mount({host,context:()=>({date:day,audience:'guardian'}),refresh:()=>{},api:async action=>{
   calls.push(action);
@@ -171,7 +169,7 @@ test('a hold during check removes prior confirmations, disables concurrent send 
  d.querySelector('#noticeSendBar input').click();
  const send=d.querySelector('#noticeSendBar .send-action');assert(!send.disabled);
  button(host,'발송 없이 명단 점검').click();assert(send.disabled);send.click();
- reject(held);await wait();assert(!d.querySelector('#noticeSendBar .send-action'));assert.match(host.textContent,/발송 보류/);
+ reject(held);await wait();assert(!d.querySelector('#noticeSendBar .send-action'));assert.match(host.textContent,/시간표가 변경/);
  button(host,'미리보기 다시 확인').click();await wait();assert(d.querySelector('#noticeSendBar .send-action').disabled);
  assert.deepEqual(calls,['batchPreview','batchCheck','batchPreview']);
 });
@@ -186,7 +184,7 @@ test('a missing snapshot offers a deliberate live list read and does not switch 
  assert.deepEqual(actions,[['batchRoster','snapshot'],['batchRoster','live']]);
  assert.equal(w.cardRosterRows.length,1);
 });
-test('a day hold on the next chunk explains the unsent remainder without retrying the first chunk',async t=>{
+test('a source change on the next chunk explains the unsent remainder without retrying the first chunk',async t=>{
  const {w,d,host}=page(t);const calls=[];
  const items=Array.from({length:5},(_,i)=>({...row,studentId:'id'+i,name:'수업'+i,ticket:'fake'+i,relation:'보호자',masked:'가상',text:'검증용'}));
  const group=w.TimetableBatchUI.mount({host,context:()=>({date:day,audience:'guardian'}),refresh:()=>{},api:async (action,input)=>{
@@ -198,9 +196,22 @@ test('a day hold on the next chunk explains the unsent remainder without retryin
  await group.review('unsent');button(d.querySelector('#cardBatchPicker'),'전체 선택').click();
  d.querySelector('#noticeSendBar input').click();await d.querySelector('#noticeSendBar .send-action').onclick();
  assert.match(host.textContent,/남은 1건은 발송하지 않았습니다/);
- assert.match(host.textContent,/확인된 처리 4건/);assert.match(host.textContent,/시간표 발송 보류/);
+ assert.match(host.textContent,/확인된 처리 4건/);assert.match(host.textContent,/시간표가 변경/);
  assert(!group.isSending());assert.deepEqual(calls,['batchPreview','batchSend','batchSend']);
- button(host,'미리보기 다시 확인').click();await wait();
+ button(host,'남은 대상 다시 확인').click();await wait();
  assert.deepEqual(calls,['batchPreview','batchSend','batchSend','batchPreview']);
  assert(d.querySelector('#noticeSendBar .send-action').disabled);
+});
+
+for(const code of ['SNAPSHOT_REQUIRED','SNAPSHOT_OUTDATED'])test(code+' offers live review without saving or sending',async t=>{
+ const {w,host}=page(t),calls=[];
+ w.cardAlimtalkApi=async action=>{
+  calls.push([action,w.cardNoticeSource]);
+  if(w.cardNoticeSource==='snapshot')throw {code};
+  return {date:day,audience:'guardian',liveGridVersion:'v2',rows:[],items:[],changes:[]};
+ };
+ await w.openCardBulk('unsent');
+ button(host,'실시간 명단 보기').click();await wait();
+ assert.equal(w.cardNoticeSource,'live');assert.deepEqual(calls,[['batchPreview','snapshot'],['batchPreview','live']]);
+ assert(!host.querySelector('.send-action'));
 });

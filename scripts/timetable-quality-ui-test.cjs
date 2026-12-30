@@ -14,7 +14,7 @@ async function page(lookup=false) {
  w.fetch=async(_,data)=>{
    const args=JSON.parse(data.body);calls.push(args);
    const quality={sheet:w.currentSheetName,date:'2026-12-31',book:'testspreadsheetidentityabc',gid:123456,issues:[{cell:'E4',title:'전주와 같은 비고',context:'수학',peer:'E7',level:'check'}],
-    revision:'abc',slots:[{name:'가상생',context:'가상생 · 12시',cell:'B4',clock:true,excluded:false}],state:'미확정',blocked:true};
+    revision:'abc',slots:[{name:'가상생',context:'가상생 · 12시',cell:'B4',clock:true,excluded:false}],state:'미확정',blocked:true,heldStudents:0,schoolLookup:{intranet:4,matched:3,legacy:2,manual:1,missing:0}};
    return {ok:true,json:async()=>args.action==='timetableQuality'?quality:{liveGridVersion:'abc',rows:[]}};
  };
  w.eval(code);await wait();return {dom,w,calls,doc:w.document};
@@ -22,10 +22,12 @@ async function page(lookup=false) {
 test('staff can follow original and peer cells; no issue HTML or dispatch action; logout wipes previous results',async()=>{
  const {dom,w,calls,doc}=await page();
  try {
-  const launch=doc.querySelector('.tq-open');assert.match(launch.textContent,/발송 보류/);launch.click();
+  const launch=doc.querySelector('.tq-open');assert.doesNotMatch(launch.textContent,/발송 보류|미확정/);launch.click();
   assert(doc.querySelector('dialog').open);
   assert.equal(doc.querySelector('a[title$="E4 원본 셀 열기"]').href,'https://docs.google.com/spreadsheets/d/testspreadsheetidentityabc/edit#gid=123456&range=E4');
-  assert(doc.querySelector('a[href$="range=E7"]'));assert(doc.querySelector('a[href$="range=W1"]'));
+  assert(doc.querySelector('a[href$="range=E7"]'));assert(!doc.querySelector('a[href$="range=W1"]'));
+  assert(doc.querySelector('a[href$="range=A1"]'));
+  assert.match(doc.querySelector('.tq-banner').textContent,/인트라넷 일치 3\/4칸 · 기존 VLOOKUP 2칸 · 직접 입력 1칸/);
   const click=s=>[...doc.querySelectorAll('button')].find(n=>n.textContent.startsWith(s)).click();
   click('개별 수업');click('상태·시각');assert(doc.querySelector('.tq-editor select'));click('취소');
   click('발송 명단 대조');await wait();assert.equal(doc.querySelectorAll('.tq-row').length,2);

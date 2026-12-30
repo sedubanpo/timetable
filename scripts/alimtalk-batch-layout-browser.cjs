@@ -21,17 +21,17 @@ await page.evaluate(async()=>{
  document.getElementById('studentImageList').textContent='가상 검증 명단';
  const items=Array.from({length:42},(_,i)=>({ticket:'t'+i,studentId:'s'+i,name:'검증학생 '+(i+1),masked:'010-****-0000',relation:'학생',text:'[가상 수업 안내]\n수학 17:00–19:00\n검증용 본문입니다.'}));
  window.fakeApi=async(action,input)=>{
- if(action==='batchPreview'&&window.held)throw {code:'DAY_NOT_CONFIRMED',dayState:'미확정'};
+ if(action==='batchPreview'&&window.held)throw {code:'LIVE_CHANGED'};
  if(action==='batchPreview')return {items,rows:[...items,{name:'검증학생 43',issue:'본인 번호 없음 · 학부모만 안내'},{name:'검증학생 44',issue:'학생 연결 확인 필요'}],batchSize:40,previewId:'offline'};
  if(action==='batchSend'){await new Promise(r=>window.finish=r);return {results:input.tickets.map(()=>({state:'ACCEPTED'}))};}
  if(action==='batchHistory')return {results:['FAILED','DELIVERED','ACCEPTED'].map((state,i)=>({id:'r'+i,name:'검증학생 '+(i+1),relation:'학생',masked:'010-****-0000',createdAt:Date.now(),state,text:'가상 검증 본문'}))};
  throw Error('Unexpected API');};
  window.ui=TimetableBatchUI.mount({host,api:fakeApi,context:()=>({date:'2026-11-12',audience:'student'}),refresh:()=>{}});
  window.held=true;
- window.TimetableQuality={canInspect:()=>true,sourceLink:()=>{const a=document.createElement('a');a.href='#W1';a.textContent='원본 W1 열기';return a;}};
+ window.TimetableQuality={canInspect:()=>true,sourceLink:()=>{const a=document.createElement('a');a.href='#B2';a.textContent='원본 시간표 열기';return a;}};
  await ui.review('unsent');
 });
-const hold=page.locator('.notice-day-hold');
+const hold=page.locator('.notice-source-review');
 assert(await hold.isVisible());
 assert.equal(await page.locator('#noticeSendBar .send-action').count(),0);
 assert(await hold.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().right<=innerWidth));
