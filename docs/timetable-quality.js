@@ -78,23 +78,28 @@
   }
   function showStatus(){
     if(!scope)return;
-    const held=day?.blocked===true;
+    const count=day?.heldStudents||0,invalid=day?.invalidTable===true;
     const issues=(day?.issues||[]).filter(i=>i.level!=='info').length+roster.length;
     for(const el of [launch,notice]){
-      el.dataset.hold=String(held);el.textContent=day?'원본 검수 '+issues+(held?' · 발송 보류':''):(busy?'원본 검사 중…':'원본 재검사');
+      el.dataset.hold=String(invalid||count>0);
+      el.textContent=day?'원본 검수 '+issues+(invalid?' · 양식 확인':count?' · 개별 보류 '+count+'명':''):(busy?'원본 검사 중…':'원본 재검사');
+      el.title=current.sheet+' 원본 검수 열기';
       el.hidden=false;
     }
-    if(held)notice.textContent='원본 검수 · '+(['미확정','확인 필요'].includes(day.state)?day.state:'발송 보류');
-    notice.title=current.sheet+' · '+(held?'발송 보류 사유와 원본 위치 보기':'원본 검수 열기');
-    launch.title=current.sheet+' · '+(day?day.state:'원본 상태 확인 중');
-    pill.dataset.held=banner.dataset.held=String(held);
-    pill.textContent=day?.state||'확인 중';
+    pill.dataset.held=banner.dataset.held=String(invalid||count>0);
+    pill.textContent=day?(invalid?'양식 확인':count?'개별 보류 '+count+'명':'수업 '+day.slots.length+'건'):'확인 중';
     title.textContent=current.sheet+' 원본 검수';
     reload.disabled=busy;
     if(!day)return;
-    banner.replaceChildren(create('strong','',held?'알림톡 발송 보류':'시간표 '+day.state),
-      create('span','tq-spacer',held?'발송 상태와 개별 보류 항목을 확인하세요.':'비고는 원본에서 확인하세요. 검수만으로 발송되지 않습니다.'),
-      link(day.state==='기존 양식'?'A1':'W1',day,day.state==='기존 양식'?'일자 원본':'발송 상태 W1'));
+    const info=day.schoolLookup;
+    const summary=info?[
+      '인트라넷 일치 '+info.matched+'/'+info.intranet+'칸',
+      info.legacy?'기존 VLOOKUP '+info.legacy+'칸':'',
+      info.manual?'직접 입력 '+info.manual+'칸':'',
+      info.missing?'수식 확인 '+info.missing+'칸':''
+    ].filter(Boolean).join(' · '):'인트라넷 대조 결과를 확인하지 못했습니다.';
+    banner.replaceChildren(create('strong','','학교·학년'),create('span','tq-spacer',summary),link(invalid?'B2':'A1',day,'일자 원본'));
+    if(invalid||count)banner.append(create('span','tq-meta',invalid?'강의실과 시간 행을 확인하세요.':'개별 검수가 필요한 학생만 보류됩니다. 다른 학생은 바로 발송할 수 있습니다.'));
   }
   function edit(row,s) {
     if(editor?.isConnected)editor.remove();
@@ -116,7 +121,7 @@
       if((start||end)&&(!start||!end||start>=end))return say(messages.INVALID_TIME);
       read('set',{cell:s.cell,key:s.key,state:select.value,start,end,gid:day.gid,revision:day.revision,etag:day.etag});
     },'tq-primary'),button('취소',()=>{editor.remove();editor=null;}));
-    editor.append(create('div','tq-meta',s.clock?'확정하고 시각을 입력하면 안내 시간에 반영됩니다. 원본 비고는 유지됩니다. 미확정·확인 필요는 날짜 전체의 발송을 보류합니다.':'복잡한 시각 메모는 원본에서 검수하세요. 미확정·확인 필요는 날짜 전체의 발송을 보류합니다.'));
+    editor.append(create('div','tq-meta',s.clock?'확정하고 시각을 입력하면 안내 시간에 반영됩니다. 원본 비고는 유지됩니다. 미확정·확인 필요를 선택하면 이 학생의 안내만 보류됩니다.':'복잡한 시각 메모는 원본에서 검수하세요. 미확정·확인 필요를 선택하면 이 학생의 안내만 보류됩니다.'));
     row.append(editor);select.focus();
   }
   function list(){
@@ -157,7 +162,7 @@
       dates=true;foot.replaceChildren();const date=create('input');date.type='date';date.setAttribute('aria-label','새 시간표 날짜');
       date.min=new Date(Date.now()+32400000).toISOString().slice(0,10);
       date.max=new Date(Date.now()+99*86400000+32400000).toISOString().slice(0,10);
-      foot.append(create('strong','','새 날짜 · 미확정'),date,button('빈 양식 생성',()=>{if(date.value&&date.reportValidity())read('new',{date:date.value});else say('새 날짜를 선택해 주세요.');},'tq-primary'),button('취소',footer));
+      foot.append(create('strong','','새 날짜'),date,button('빈 양식 생성',()=>{if(date.value&&date.reportValidity())read('new',{date:date.value});else say('새 날짜를 선택해 주세요.');},'tq-primary'),button('취소',footer));
       date.focus();
     }));
   }
@@ -216,7 +221,7 @@
     try{
       const result=await call('timetableQuality',{...current,op,...extra},id,session);
       if(op==='new'){
-        if(!result.ok||result.state!=='미확정')throw Error('INVALID');
+        if(!result.ok||!result.sheet||!Number.isInteger(result.gid)||result.date!==extra.date)throw Error('INVALID');
         footer();say(result.sheet+' 빈 양식을 만들었습니다. ');msg.append(link('A1',result,'새 탭 열기'));
         if(typeof availableSheets!=='undefined'&&!availableSheets.includes(result.sheet)){
           availableSheets=[result.sheet,...availableSheets];
@@ -247,7 +252,7 @@
     if(!dlg.open)dlg.showModal();
     if(!busy&&(!day||Date.now()>=next))read();
   }
-  // A dispatch refusal can be newer than the five-minute review on screen.
+  // Reopen a fresh inspection for a changed timetable.
   // Open only the signed-in operator's current sheet and read it again.
   function canInspect(date){
     const key=active();
@@ -256,16 +261,9 @@
   window.TimetableQuality={
     canInspect,
     sourceLink(date){
-      if(!canInspect(date)||scope!==active()||day?.date!==date||day.sheet!==current.sheet||day.state==='기존 양식')return;
-      const source=link('W1',day,'원본 W1 열기');
+      if(!canInspect(date)||scope!==active()||day?.date!==date||day.sheet!==current.sheet)return;
+      const source=link('B2',day,'원본 시간표 열기');
       if(source.tagName==='A')return source;
-    },
-    observeGate(date,held){
-      // Display only. A previous review cannot authorize or veto a new preview.
-      if(!canInspect(date)||scope!==active()||busy||dlg.open||!day||day.blocked===held)return;
-      next=0;
-      if(held){notice.dataset.hold='true';notice.textContent='발송 보류 · 원본 검수';}
-      else tick();
     },
     inspect(date){
       if(!canInspect(date))return;
