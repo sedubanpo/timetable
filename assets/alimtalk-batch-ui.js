@@ -13,10 +13,33 @@ function sourceProblemText(problem){
  if(problem.count>lines.length)lines.push('외 '+(problem.count-lines.length)+'건');
  return [problem.sheet+' 원본 시간표에서 '+problem.count+'개 항목을 확인해 주세요.',...lines,'원본 시트를 수정한 뒤 다시 확인을 누르세요.'].join('\n');
 }
-const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'이 수업일에 사용할 스냅샷이 없습니다. 실시간으로 전환하거나 시간표에서 스냅샷을 저장해 주세요.',SNAPSHOT_OUTDATED:'스냅샷 이후 시간표가 바뀌었습니다. 실시간으로 전환하거나 새 스냅샷을 저장해 주세요.',BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
+function dayHoldReason(state){
+ if(state==='미확정'||state==='확인 필요')return '원본 시트의 발송 상태(W1)가 ‘'+state+'’입니다. 시간표 검수를 마치고 상태가 ‘확정’으로 바뀌면 미리보기를 다시 확인해 주세요.';
+ if(state==='확정'||state==='기존 양식')return '개별 수업의 보류·변경 내역과 시간표 양식을 원본 검수에서 확인해 주세요.';
+ return '원본 시트의 발송 상태(W1)와 개별 수업 보류 항목을 확인해 주세요.';
+}
+// Recovery actions may open an inspection or a new preview, never resume a send.
+function dayHold(e,date,retry){
+ const block=el('section',undefined,'notice-day-hold');
+ block.setAttribute('role','alert');
+ const label=/^\d{4}-\d{2}-\d{2}$/.test(date)?Number(date.slice(5,7))+'월 '+Number(date.slice(8))+'일 ':'';
+ block.append(el('strong',label+'시간표 발송 보류'),el('p',dayHoldReason(e.dayState)));
+ const actions=el('div');
+ if(root.TimetableQuality?.canInspect?.(date)){
+  actions.append(button('원본 검수 열기',()=>root.TimetableQuality.inspect(date)));
+  const source=root.TimetableQuality.sourceLink?.(date);
+  if(source&&['미확정','확인 필요'].includes(e.dayState))actions.append(source);
+ }
+ if(retry)actions.append(button('미리보기 다시 확인',retry));
+ block.append(actions);
+ return block;
+}
+const errorText=e=>e?.code==='DAY_NOT_CONFIRMED'?'시간표 발송 보류 · '+dayHoldReason(e.dayState):e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'이 수업일에 사용할 스냅샷이 없습니다. 실시간으로 전환하거나 시간표에서 스냅샷을 저장해 주세요.',SNAPSHOT_OUTDATED:'스냅샷 이후 시간표가 바뀌었습니다. 실시간으로 전환하거나 새 스냅샷을 저장해 주세요.',BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
  PREVIEW_EXPIRED:'검토 시간이 지났거나 대상이 바뀌었습니다. 다시 검토하세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 허브 로그인과 시간표·데스크 접근 권한을 확인해 주세요.',
  RESULT_UNCERTAIN:'서버에서 이번 묶음의 결과를 확정하지 못했습니다.',TIMEOUT:'서버 응답이 늦어 이번 묶음의 결과를 확인하지 못했습니다.',NETWORK_UNAVAILABLE:'네트워크 연결이 끊겼습니다.',SOURCE_TIMEOUT:'시간표를 읽는 데 평소보다 오래 걸립니다. 잠시 후 다시 확인해 주세요.',SOURCE_UNAVAILABLE:'시간표 서버에 연결할 수 없습니다. 잠시 후 다시 확인해 주세요.',SOURCE_SHEET_UNCONFIRMED:'이 수업일의 발송용 시간표를 특정할 수 없습니다. 원본 시트 목록에서 날짜와 시트 이름을 확인해 주세요.',SOURCE_INCOMPLETE:'원본 시간표에 해석할 수 없는 수업이 있습니다.',RATE_LIMIT:'잠시 후 이력을 확인하고 다시 검토하세요.',
  RECEIPT_FOUND:'기존 접수 기록이 확인되거나 상태가 바뀌었습니다. 발송 이력을 갱신해 주세요.',RECEIPT_REVIEW_REQUIRED:'접수 미확정 기록만 미접수 확인 처리할 수 있습니다.',RECEIPT_REVIEW_TOO_EARLY:'최초 요청 후 10분 동안은 접수 기록을 다시 확인해 주세요.',
+ REVIEW_UNAVAILABLE:'원본 검수 서버가 응답하지 않습니다. 잠시 후 원본 검수에서 다시 확인해 주세요.',BUSY:'원본 시트에서 다른 작업이 진행 중입니다. 잠시 후 다시 확인해 주세요.',
+ UNAUTHORIZED:'로그인이 만료되었습니다. 허브에서 다시 로그인해 주세요.',SESSION_CHANGED:'날짜 또는 로그인 정보가 바뀌었습니다. 명단을 다시 확인해 주세요.',
  TEMPLATE_MISMATCH:'승인된 알림톡 양식을 확인할 수 없습니다.'}[e?.code]||'서버에서 확인하지 못했습니다. '+(e?.code||''));
 function readLessons(text){
  const match=/\[수업 안내[^\]\n]*\]\n([\s\S]*?)\n\n수업 일정에 관한/.exec((text||'').replace(/\r/g,''));
@@ -195,7 +218,10 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    status.replaceChildren(el('strong',allDelivered?'수신 완료':attention?'발송 결과 확인 필요':'발송 요청 접수 완료'),note(allDelivered?'안내 수신이 확인되었습니다.':attention?'실패 또는 미확정 건은 발송 이력에서 확인하세요.':'최종 수신 결과는 확인 중입니다. 다음 학생에게 이어서 발송할 수 있습니다.'));
   }catch(e){
    if(current()&&e.beforeDispatch)attempted=false;
-   if(current())status.replaceChildren(note(errorText(e)),note(attempted&&!e.beforeDispatch?'접수 여부는 발송 이력에서 확인하세요. 같은 요청을 자동으로 다시 보내지 않습니다.':'발송 전 확인을 완료하지 못해 보내지 않았습니다.'));
+   if(current()&&e.code==='DAY_NOT_CONFIRMED'){
+    status.classList.remove('roster-loading');
+    status.replaceChildren(dayHold(e,date,()=>review(mode,target)),note(attempted?'기존 접수 여부는 발송 이력에서 확인해 주세요.':'이번 안내는 발송되지 않았습니다.'));
+   }else if(current())status.replaceChildren(note(errorText(e)),note(attempted&&!e.beforeDispatch?'접수 여부는 발송 이력에서 확인하세요. 같은 요청을 자동으로 다시 보내지 않습니다.':'발송 전 확인을 완료하지 못해 보내지 않았습니다.'));
   }finally{
    sending=false;unlock();
    if(current()){
@@ -242,13 +268,15 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    }
    const BATCH_SIZE=[8,40].includes(p.batchSize)?p.batchSize:4;
    const data=p.items,held=mode==='changed'?[]:p.rows.filter(r=>r.issue);
+   let checking=false;
    const toolsPanel=el('details',undefined,'batch-review-tools');
    toolsPanel.append(el('summary','명단 점검'));
    if(!target && data.length){
     const status=note('');
     status.setAttribute('role','status');
     const check=button('발송 없이 명단 점검',async()=>{
-     check.disabled=true;
+     if(checking||sending||!current())return;
+     checking=true;check.disabled=true;update();
      let checked=0;
      try{
       for(let i=0;i<data.length;i+=BATCH_SIZE){
@@ -260,8 +288,13 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
        checked+=result.checked;
       }
       if(current())status.textContent=checked+'건 점검 완료 · 발송 요청 0건';
-     }catch(e){if(current())status.textContent=errorText(e);}
-     finally{check.disabled=false;}
+     }catch(e){
+      if(!current()||sending)return;
+      if(e.code==='DAY_NOT_CONFIRMED'){
+       reset();host.replaceChildren(dayHold(e,date,reviewAgain));
+      }else status.textContent=errorText(e);
+     }
+     finally{checking=false;check.disabled=false;if(current())update();}
     });
     toolsPanel.append(check,status);
    }
@@ -435,7 +468,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
     }
     update();
    }
-   function update(){selected.textContent=date+' · '+who+' · '+chosen.size+'건 선택';guidance.textContent='';send.textContent=who+' '+chosen.size+'건 '+(mode==='changed'?'변경 안내 발송':'발송');send.disabled=!chosen.size||!ck.checked||sending;}
+   function update(){selected.textContent=date+' · '+who+' · '+chosen.size+'건 선택';guidance.textContent='';send.textContent=who+' '+chosen.size+'건 '+(mode==='changed'?'변경 안내 발송':'발송');send.disabled=!chosen.size||!ck.checked||sending||checking;}
    ck.onchange=update;
    if(target)for(const [i,t] of checks){i.checked=true;chosen.add(t);}
    sync();
@@ -452,7 +485,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
     const active=el('p',undefined,'batch-active'),elapsed=el('span',undefined,'batch-elapsed');
     const hint=note('처리 건수는 서버 응답 후 갱신됩니다. 이 화면을 열어 두세요.'),live=el('p',undefined,'batch-sr');live.setAttribute('role','status');
     card.append(meta,top,line,track,active,elapsed,hint,live);host.replaceChildren(card);card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView?.({block:'nearest'});
-    let done=0,offset=0;const counts=new Map(),started=Date.now();
+    let done=0,offset=0,submitted=true;const counts=new Map(),started=Date.now();
     const tick=()=>{const seconds=Math.floor((Date.now()-started)/1000);elapsed.textContent='경과 '+Math.floor(seconds/60)+'분 '+String(seconds%60).padStart(2,'0')+'초';};
     tick();const timer=root.setInterval(()=>{if(current())tick();else root.clearInterval(timer);},1000);
     function paint(batch){number.textContent=done+' / '+total+'건 처리';step.textContent=batch+' / '+batches+' 묶음';track.setAttribute('aria-valuenow',String(done));fill.style.width=(100*done/total)+'%';live.textContent=number.textContent+' · '+step.textContent;}
@@ -477,8 +510,12 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
      const thisBatch=Math.min(BATCH_SIZE,total-offset);
      active.textContent='확인된 처리 '+done+'건 · 전체 '+total+'건';
      const notStarted=e?.beforeDispatch===true||['BATCH_CHANGED','PREVIEW_EXPIRED','TEMPLATE_MISMATCH','RATE_LIMIT'].includes(e?.code);
+     submitted=done>0||!notStarted;
      hint.textContent=errorText(e)+(notStarted?' 남은 '+(total-offset)+'건은 발송하지 않았습니다.':' 이후 '+Math.max(0,total-offset-thisBatch)+'건은 요청하지 않았습니다. 자동으로 재시도하지 않습니다.');
-     if(e?.code==='SNAPSHOT_OUTDATED'&&onSnapshotOutdated)card.append(snapshotRecovery(current,reviewAgain));
+     if(e?.code==='DAY_NOT_CONFIRMED'&&notStarted){
+      hint.textContent='남은 '+(total-offset)+'건은 발송하지 않았습니다.'+(done?' 이전 묶음은 이력에서 확인해 주세요.':'');
+      card.append(dayHold(e,date,reviewAgain));
+     }else if(e?.code==='SNAPSHOT_OUTDATED'&&onSnapshotOutdated)card.append(snapshotRecovery(current,reviewAgain));
      else if(notStarted)card.append(button('남은 대상 다시 확인',reviewAgain));
      else card.append(note('중단된 묶음 '+thisBatch+'건은 접수되었을 수 있습니다. 중복 발송을 막기 위해 이력에서 먼저 확인하세요.'));
     }finally{
@@ -486,13 +523,16 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
      if(current()){
       if(counts.size){const chips=el('div',undefined,'batch-totals');for(const [state,n] of counts)chips.append(el('span',root.TimetableAlimtalk.labels[state]+' '+n+'건'));card.append(chips);}
       live.textContent=title.textContent+' · '+number.textContent;
-      const results=button(target?'이 학생 발송 이력 보기':'전체 발송 이력 보기',showHistory);results.className='send-action';card.append(results);refresh(target?{studentIds:[target.studentId],submitted:true,background:true}:{background:true});
+      const results=button(target?'이 학생 발송 이력 보기':'전체 발송 이력 보기',showHistory);results.className='send-action';card.append(results);refresh(target?{studentIds:[target.studentId],submitted,background:true}:{background:true});
      }
     }
    }
   }catch(e){
    if(!current())return;
    if(!target)onRosterError?.(e);
+   if(e?.code==='DAY_NOT_CONFIRMED'){
+    host.replaceChildren(dayHold(e,date,reviewAgain));studentBack(target);return;
+   }
    host.replaceChildren(note(errorText(e)),e?.code==='SNAPSHOT_OUTDATED'&&onSnapshotOutdated?snapshotRecovery(current,reviewAgain):button('명단 다시 확인',reviewAgain));
   }
  }
@@ -620,5 +660,5 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
  }
  return {review,compare:target=>review('changed',target,true),quickSend,history,reset,errorText,isSending:()=>sending};
 }
-root.TimetableBatchUI={mount,errorText,sourceProblemText,lessonChanges,readLessons,appendLessonChanges};
+root.TimetableBatchUI={mount,dayHold,errorText,sourceProblemText,lessonChanges,readLessons,appendLessonChanges};
 })(globalThis);

@@ -1,6 +1,14 @@
 // Browse generated timetable days without changing the working roster or its selection.
 var noticeCalendarDay='',noticeCalendarMonth='',noticeCalendarSheet='',noticeCalendarRead=0;
 var noticeCalendarTotals=new Map(),noticeCalendarPending=new Map(),noticeCalendarSession='';
+// Hold only the selected day's summary response while its calendar is open.
+// Never hand a live fallback, ticket or a different session's rows to the list.
+var noticeCalendarRoster=null;
+function takeNoticeCalendarRoster(sheet){
+ const hit=noticeCalendarRoster;noticeCalendarRoster=null;
+ if(cardNoticeSource!=='snapshot'||hit?.key!==noticeStatsKey(sheet)||Date.now()<hit.at||Date.now()-hit.at>=20000)return;
+ return hit.read;
+}
 function noticeToday(){
  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
 }
@@ -49,10 +57,13 @@ function noticeCountRows(rows){
   const id=row.studentId||row.name;
   if(!id||seen.has(id))continue;
   seen.add(id);
-  const state=rosterCategory(row);
-  if(state)counts[state]++;
+  if(row.issue)counts.held++;
   else if(row.state==='pending')counts.pending++;
-  else counts.held++;
+  else{
+   const state=rosterCategory(row);
+   if(['changed','unsent','sent'].includes(state))counts[state]++;
+   else counts.held++;
+  }
  }
  return counts;
 }
@@ -79,6 +90,7 @@ function openNoticeCalendar(key=attendanceDateKey(currentSheetName)||noticeToday
  const session=cardBatchContext().session;
  if(noticeCalendarSession!==session){noticeCalendarTotals.clear();noticeCalendarPending.clear();noticeCalendarSession=session;}
  const dialog=document.getElementById('noticeCalendar');
+ dialog.onclose=()=>{if(!dialog.open)noticeCalendarRoster=null;};
  noticeCalendarDay=key;noticeCalendarMonth=key.slice(0,7);
  noticeCalendarSheet='';
  if(!dialog.open)dialog.showModal();
@@ -114,6 +126,7 @@ function renderNoticeMonth(){
  }
 }
 async function inspectNoticeDay(){
+ noticeCalendarRoster=null;
  const id=++noticeCalendarRead,day=noticeCalendarDay,sheets=noticeSheetDays().get(day)||[];
  const selected=sheets.includes(noticeCalendarSheet)?noticeCalendarSheet:sheets.includes(currentSheetName)?currentSheetName:sheets[0];
  const body=document.getElementById('noticeDayStats'),chooser=document.getElementById('noticeDaySheet'),open=document.getElementById('noticeOpenDay');
@@ -128,7 +141,7 @@ async function inspectNoticeDay(){
  const current=()=>dialog.open&&id===noticeCalendarRead&&key===noticeStatsKey(selected);
  function show(counts){
   body.replaceChildren();
-  for(const [state,label] of [['sent','발송 완료'],['unsent','미발송'],['changed','변경 대상'],['pending','결과 확인 중'],['held','그 외 대상']]){
+  for(const [state,label] of [['sent','발송 완료'],['unsent','미발송'],['changed','변경 대상'],['pending','결과 확인 중'],['held','확인 필요']]){
    if(!counts[state]&&state!=='sent'&&state!=='unsent')continue;
    const row=noticeElement('div',undefined,'notice-day-count');row.dataset.state=state;
    row.append(noticeElement('span',label),noticeElement('strong',counts[state]+'명'));body.append(row);
@@ -145,14 +158,15 @@ async function inspectNoticeDay(){
    const rows=active?active.catch(()=>null):Promise.resolve(null);
    task=rows.then(value=>{
     if(key!==noticeStatsKey(selected))throw Error('SESSION_CHANGED');
-    return value||cardAlimtalkApi('batchRoster',{date:day,audience,sheetHint:selected},'calendar').then(result=>result.rows);
+    return value?{rows:value}:cardAlimtalkApi('batchRoster',{date:day,audience,sheetHint:selected},'calendar');
    })
-    .then(rows=>{if(!Array.isArray(rows))throw Error('INVALID_RESPONSE');return noticeCountRows(rows);});
+    .then(result=>{if(!Array.isArray(result?.rows))throw Error('INVALID_RESPONSE');return result;});
    noticeCalendarPending.set(key,task);
    const cleanup=()=>{if(noticeCalendarPending.get(key)===task)noticeCalendarPending.delete(key);};
    task.then(cleanup,cleanup);
   }
-  const counts=await task;
+  if(selected!==currentSheetName&&cardNoticeSource==='snapshot')noticeCalendarRoster={key,at:Date.now(),read:task};
+  const counts=noticeCountRows((await task).rows);
   if(!current())return;
   noticeCalendarTotals.set(key,{counts,at:Date.now()});show(counts);
  }catch(error){
@@ -164,6 +178,7 @@ async function inspectNoticeDay(){
 function applyNoticeDay(){
  const sheet=noticeCalendarSheet;
  if(!sheet||!noticeSheetDays().get(noticeCalendarDay)?.includes(sheet))return;
+ const transfer=takeNoticeCalendarRoster(sheet);
  document.getElementById('noticeCalendar').close();
- if(sheet!==currentSheetName)changeCardSheet(sheet);
+ if(sheet!==currentSheetName)changeCardSheet(sheet,transfer);
 }
