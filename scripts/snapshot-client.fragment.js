@@ -124,7 +124,7 @@
         return snapshotRequest('save',sheet,'',receipt).then(function(result){
           if (session!==getScheduleSessionKey() || sheet!==currentSheetName) return;
           if (!result.saved || !result.saved.some(function(item){return item.sheet===sheet;})) throw new Error('SAVE_FAILED');
-          cardRosterCache.clear();
+          if(typeof invalidateNoticeReads==='function')invalidateNoticeReads();else cardRosterCache.clear();
           setSnapshotNotice(null,result.outcome==='already-newer'?'같거나 더 최신인 저장본이 이미 있습니다. 저장 이력을 확인해 주세요.':(receipt?'조회한 시간표 저장 완료 · ':'스냅샷 저장 완료 · ')+'조회 지연 시 이 저장본을 사용할 수 있습니다.');
           return true;
         }).catch(function(error){
