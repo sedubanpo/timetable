@@ -29,11 +29,13 @@
     function reset(){generation++;preview=null;selection=[];busy=false;host.replaceChildren();}
     function shell(){host.replaceChildren();host.append(el('h3','알림톡 안내'));const note=el('p','받는 번호와 수업 시각을 확인해 주세요.');host.append(note);}
     function error(e,previewRead){
-      if(e?.code==='DAY_NOT_CONFIRMED'){
+      const batch=root.TimetableBatchUI;
+      if(batch?.sourceIssue?.(e)||['SNAPSHOT_OUTDATED','SNAPSHOT_REQUIRED'].includes(e?.code)&&batch?.sourceRecovery){
         preview=null;selection=[];shell();
-        const retry=()=>load();
-        if(root.TimetableBatchUI?.dayHold)host.append(root.TimetableBatchUI.dayHold(e,context().date,retry));
-        else host.append(el('p','시간표 발송 보류 · 원본의 발송 상태(W1)와 개별 수업 보류 항목을 확인해 주세요.'),button('미리보기 다시 확인',retry));
+        host.append(batch.sourceRecovery(e,context().date,()=>load()));
+        if(['SNAPSHOT_OUTDATED','SNAPSHOT_REQUIRED'].includes(e.code)&&typeof root.setCardNoticeSource==='function'){
+          host.append(button('실시간 명단 보기',()=>root.setCardNoticeSource('live')));
+        }
         host.append(button('발송 결과 확인',()=>showResults()));return;
       }
       if(previewRead)shell();const messages={LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'이 수업일에 사용할 스냅샷이 없습니다. 실시간으로 전환하거나 시간표에서 스냅샷을 저장해 주세요.',SNAPSHOT_OUTDATED:'원본 시간표가 바뀌었습니다. 최신 스냅샷을 저장하고 미리보기를 다시 열어 주세요.',MEMO_REVIEW_CHANGED:'비고 또는 수업 내용이 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',RESULT_UNCERTAIN:'저장 결과를 확인하지 못했습니다. 미리보기를 다시 조회해 저장 여부를 확인하세요.',TIMEOUT:previewRead?'미리보기 조회 시간이 초과되었습니다. 잠시 후 다시 확인해 주세요.':'요청 시간이 초과되었습니다. 재발송 전에 발송 결과를 확인하세요.',AUTH_CONNECTION_FAILED:'로그인 연결을 불러오지 못했습니다.',TOKEN_UNAVAILABLE:'로그인 인증을 확인하지 못했습니다. 로그인 상태를 확인해 주세요.',NETWORK_UNAVAILABLE:'알림톡 서버에 연결하지 못했습니다. 네트워크 또는 브라우저 차단을 확인하세요.',INVALID_RESPONSE:'서버 응답을 해석하지 못했습니다.',UNAUTHORIZED:'허브 로그인 상태를 확인해 주세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 시간표·데스크 접근 권한을 확인해 주세요.',SESSION_CHANGED:'학생·날짜·로그인 상태가 변경됐습니다.'};const code=e&&typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'UI_ERROR';const p=el('p','확인을 완료하지 못했습니다. '+(messages[code]||'확인 코드: '+code));p.setAttribute('role','alert');host.append(p,button('미리보기 다시 확인',()=>load()),button('발송 결과 확인',()=>showResults()));}
@@ -60,7 +62,7 @@
     function draw(p){
       shell();preview=p;
       if(p.snapshotAt)host.append(el('p',new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 이 저장본으로 발송'));
-      if(p.snapshotDiffers)host.append(el('p','현재 시간표와 저장본이 다릅니다. 변경분을 미리보려면 스냅샷을 다시 저장하세요.'));
+      if(p.snapshotDiffers)host.append(el('p','현재 시간표와 저장본이 다릅니다. 실시간 명단을 보거나 최신 시간표를 저장해 주세요.'));
       if(p.testMode)host.append(el('p','관리자 테스트 전용 · '+(p.realScheduleTest?'실제 학생 일정':'가상 학생 일정')+' · '+p.testRecipient+' · 실제 학부모에게는 발송하지 않습니다.'));
       if(!p.rows?.length){host.append(el('p','확인할 학생이 없습니다.'));return;}
       for(const row of p.rows){

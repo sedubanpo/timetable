@@ -762,17 +762,17 @@
 @media(prefers-reduced-motion:reduce){
  #studentImageModal .dispatch-shell button:active{transform:none}
 }
-#studentImageModal #cardAlimtalkPanel .notice-day-hold{display:grid;gap:10px;background:#fff8ea;color:#603a0d;border:1px solid #e8c98d;border-radius:14px;padding:clamp(14px,2vw,24px);width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;word-break:keep-all;text-align:left}
-#studentImageModal #cardAlimtalkPanel .notice-day-hold strong{font-size:18px;line-height:1.4;color:#743e07}
-#studentImageModal #cardAlimtalkPanel .notice-day-hold p{margin:0;font-size:14px;line-height:1.65;color:#67491c}
-#studentImageModal #cardAlimtalkPanel .notice-day-hold>div,#studentImageModal .notice-reused{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#studentImageModal #cardAlimtalkPanel .notice-day-hold button{background:#fff;color:#233a5d;border:1px solid #c3cfdf;border-radius:9px;font-size:14px;font-weight:700;min-height:42px;max-width:100%;padding:9px 14px;cursor:pointer;white-space:normal}
-#studentImageModal #cardAlimtalkPanel .notice-day-hold button:first-child{background:#193b69;border-color:#193b69;color:#fff}
-#studentImageModal #cardAlimtalkPanel .notice-day-hold a{display:inline-flex;align-items:center;gap:5px;min-height:42px;padding:8px 11px;box-sizing:border-box;color:#193b69;font-size:14px;font-weight:700;text-underline-offset:4px}
-#studentImageModal #cardAlimtalkPanel .notice-day-hold a:after{content:"↗";font-size:13px}
+#studentImageModal #cardAlimtalkPanel .notice-source-review{display:grid;gap:10px;background:#fff8ea;color:#603a0d;border:1px solid #e8c98d;border-radius:14px;padding:clamp(14px,2vw,24px);width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;word-break:keep-all;text-align:left}
+#studentImageModal #cardAlimtalkPanel .notice-source-review strong{font-size:18px;line-height:1.4;color:#743e07}
+#studentImageModal #cardAlimtalkPanel .notice-source-review p{margin:0;font-size:14px;line-height:1.65;color:#67491c}
+#studentImageModal #cardAlimtalkPanel .notice-source-review>div,#studentImageModal .notice-reused{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#studentImageModal #cardAlimtalkPanel .notice-source-review button{background:#fff;color:#233a5d;border:1px solid #c3cfdf;border-radius:9px;font-size:14px;font-weight:700;min-height:42px;max-width:100%;padding:9px 14px;cursor:pointer;white-space:normal}
+#studentImageModal #cardAlimtalkPanel .notice-source-review button:first-child{background:#193b69;border-color:#193b69;color:#fff}
+#studentImageModal #cardAlimtalkPanel .notice-source-review a{display:inline-flex;align-items:center;gap:5px;min-height:42px;padding:8px 11px;box-sizing:border-box;color:#193b69;font-size:14px;font-weight:700;text-underline-offset:4px}
+#studentImageModal #cardAlimtalkPanel .notice-source-review a:after{content:"↗";font-size:13px}
 #studentImageModal #batchRosterStatus .notice-reused button{font-size:12px;min-height:30px;padding:5px 9px;color:#1b4c85}
-#studentImageModal :is(.notice-reused,.notice-day-hold) :is(button,a):focus-visible{outline:3px solid #3674cd;outline-offset:3px}
-#studentImageModal :is(.notice-reused,.notice-day-hold) button:hover{box-shadow:0 1px 4px #16345a35}
+#studentImageModal :is(.notice-reused,.notice-source-review) :is(button,a):focus-visible{outline:3px solid #3674cd;outline-offset:3px}
+#studentImageModal :is(.notice-reused,.notice-source-review) button:hover{box-shadow:0 1px 4px #16345a35}
 @media(max-width:520px){
- #studentImageModal #cardAlimtalkPanel .notice-day-hold button{flex:1 1 155px}
+ #studentImageModal #cardAlimtalkPanel .notice-source-review button{flex:1 1 155px}
 }
