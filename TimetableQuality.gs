@@ -14,11 +14,6 @@ function tqDayName_(date) {
   var d = new Date(date+"T00:00:00Z");
   return (d.getUTCMonth()+1)+"/"+d.getUTCDate()+"("+"일월화수목금토"[d.getUTCDay()]+")";
 }
-function tqStatus_(v,date){
-  var first=v[0]||[], managed=first[21]==="발송 상태";
-  if(!managed && date<"2026-12-31")return "기존 양식";
-  return managed&&["확정","미확정","확인 필요"].indexOf(first[22])!==-1?first[22]:"미확정";
-}
 function tqProp_(sheet){return "TTQ_TIME_"+sheet.getSheetId();}
 function tqOverrides_(sheet){
   return JSON.parse(PropertiesService.getScriptProperties().getProperty(tqProp_(sheet))||"{}");
@@ -70,20 +65,24 @@ function tqStudentSpace_(sheet,row,column) {
   return /^(?:(?:본관|[1-9]관))?(?:\d+강의실(?:자습실)?|원장실|교무실|스터디카페|자습실|온라인|줌|휴강(?:명단)?)$/.test(room)&&
     parseScheduleStartHour_(sheet.getRange(row,1).getDisplayValue())===null;
 }
-// Only migrate a legacy lookup when a user explicitly replaces or clears its
-// single name cell. Never rewrite an occupied class, a manual grade or a memo.
+// Repair only a user-edited single name slot. Never rewrite a manual grade,
+// an unrelated formula, a pasted block or a memo.
 function onEdit(e){
   var source=e&&e.range;
-  if(!source||source.getNumRows()!==1||source.getNumColumns()!==1||!e.oldValue||
-     String(e.oldValue).trim()===String(e.value||"").trim())return;
+  if(!source||source.getNumRows()!==1||source.getNumColumns()!==1||
+     String(e.oldValue||"").trim()===String(e.value||"").trim())return;
   var sheet=source.getSheet(),r=source.getRow(),c=source.getColumn();
-  if(["12/29(화)","12/30(수)","12/31(목)","1/1(금)"].indexOf(sheet.getName())<0||!tqStudentSpace_(sheet,r,c))return;
+  if(!tqStudentSpace_(sheet,r,c)||source.isPartOfMerge())return;
+  var tab=sheet.getName(),newTemplate=sheet.getMaxRows()===146&&sheet.getMaxColumns()===73;
+  if(!newTemplate&&["12/29(화)","12/30(수)","12/31(목)","1/1(금)"].indexOf(tab)<0)return;
   var right=sheet.getRange(r,c+1),ref=tqCol_(c-1)+r,formula=right.getFormula();
   var canonical=formula.replace(/[\s$']/g,"").toUpperCase();
   var legacy=new RegExp("^=IFERROR\\(VLOOKUP\\("+ref+",업무!F3:G[0-9]+,2,FALSE\\),\"\"\\)$");
   var wrapped=new RegExp("^=IF\\("+ref+"=\"\",\"\",IFERROR\\(VLOOKUP\\("+ref+",업무!F3:G[0-9]+,2,FALSE\\),\"\"\\)\\)$");
-  if(!(legacy.test(canonical)||wrapped.test(canonical))||right.isPartOfMerge()||
-     source.getDisplayValue()!==String(e.value||"")||right.getFormula()!==formula)return;
+  var missing=!formula&&newTemplate&&!!e.value&&right.isBlank()&&
+    c+2<=sheet.getMaxColumns()&&sheet.getRange(r,c+2).getDataValidation()!==null;
+  if(!(missing||legacy.test(canonical)||wrapped.test(canonical))||right.isPartOfMerge()||
+     source.getDisplayValue()!==String(e.value||"")||right.getFormula()!==formula||(!formula&&!right.isBlank()))return;
   right.setFormula('=IF(TRIM('+ref+')="","",IFERROR(TT_SCHOOL('+ref+',$X$1),""))');
 }
 /**
@@ -109,11 +108,20 @@ function TT_SCHOOL(name,revision){
   if(secret.length<32)return "";
   var body=JSON.stringify({name:key,at:Date.now(),nonce:Utilities.getUuid()});
   var signature=Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature("school-v1\n"+body,secret,Utilities.Charset.UTF_8)).replace(/=+$/,"");
-  var response=UrlFetchApp.fetch("https://asia-northeast3-fir-lms-prod.cloudfunctions.net/timetableAlimtalkApi",{
+  var options={
     method:"post",contentType:"application/json",muteHttpExceptions:true,followRedirects:false,
     payload:JSON.stringify({action:"sheetSchool",body:body,signature:signature})
-  });
-  if(response.getResponseCode()!==200)throw Error("SCHOOL_UNAVAILABLE");
+  };
+  // Retry only a transient read failure. Never cache a transport error as a missing name.
+  for(var attempt=0;attempt<2;attempt++){
+    var response;
+    try{response=UrlFetchApp.fetch("https://asia-northeast3-fir-lms-prod.cloudfunctions.net/timetableAlimtalkApi",options);}
+    catch(err){if(attempt)throw Error("SCHOOL_UNAVAILABLE");Utilities.sleep(350);continue;}
+    var code=response.getResponseCode();
+    if(code===200)break;
+    if(attempt||!(code===408||code===429||code>=500))throw Error("SCHOOL_UNAVAILABLE");
+    Utilities.sleep(350);
+  }
   var out=JSON.parse(response.getContentText());
   if(typeof out.grade!=="string"||!/^[가-힣A-Za-z0-9·-]{0,42}$/.test(out.grade))return "";
   cache.put(ck,out.grade,out.grade?1800:120);
@@ -127,8 +135,8 @@ function tqNewDay_(book,date,names) {
   var tpl=book.getSheetByName(TQ_TEMPLATE_);
   if(!tpl||tpl.getMaxRows()!==146||tpl.getMaxColumns()!==73)throw Error("TEMPLATE_INVALID");
   var a=tpl.getRange(1,1,146,73),v=a.getDisplayValues(),f=a.getFormulas(),dv=a.getDataValidations();
-  if(v.length!==146||v[0][22]!=="미확정"||v[0][1]!=="등원"||v[0][5]!=="결석"||v[0][9]!=="특이사항"||
-     v[0].some(function(x,c){return x&&[0,1,5,9,17,21,22].indexOf(c)<0;})||
+  if(v.length!==146||v[0][1]!=="등원"||v[0][5]!=="결석"||v[0][9]!=="특이사항"||
+     v[0].some(function(x,c){return x&&[0,1,5,9,17].indexOf(c)<0;})||
      a.getNotes().some(function(row){return row.some(Boolean);}))throw Error("TEMPLATE_INVALID");
   for(var r=2;r<146;r++){
     var head=(r-2)%9===0;
@@ -146,7 +154,7 @@ function tqNewDay_(book,date,names) {
   newDay.getRange("R1").setValue(date.slice(0,4)+"년 반포관 시간표");
   newDay.setFrozenRows(2).setFrozenColumns(1).showSheet();
   CacheService.getScriptCache().remove(SCHEDULE_SHEET_NAMES_CACHE_KEY);
-  return {ok:true,sheet:title,gid:newDay.getSheetId(),book:book.getId(),state:"미확정"};
+  return {ok:true,sheet:title,gid:newDay.getSheetId(),book:book.getId(),date:date};
 }
 function tqAudit_(date,v,f,dv,overrides,unused,legacy,previous) {
   var issues=[],slots=[],seen={},classes={},pupils={},teachers={},unique={},top=-1,hour=null;
@@ -155,8 +163,6 @@ function tqAudit_(date,v,f,dv,overrides,unused,legacy,previous) {
     if(!unique[key]){unique[key]=true;issues.push({cell:cell,title:title,level:level||"check",context:context||"",peer:peer||""});}
   };
   var applied=tqApply_(v,overrides),head=v[1]||[],table=scheduleTableRows_(v);
-  var state=tqStatus_(v,date), held=state==="미확정"||state==="확인 필요";
-  if(held)add("W1","날짜가 "+state+" 상태입니다. 발송은 보류됩니다.","hold");
   if(!table.length||table[0]!==head)add("B2","강의실 제목과 첫 시간 행을 확인하세요.","hold");
   if(!v[0]||v[0][1]!=="등원"||v[0][5]!=="결석"||!/^특이사항/.test(v[0][9]))add("B1","상단 기록 칸의 위치를 확인하세요.","info");
   var columns=[];
@@ -220,7 +226,7 @@ function tqAudit_(date,v,f,dv,overrides,unused,legacy,previous) {
       if(name[0]==="/")return;
       var key=tqPosition_(v,top,r,c),setting=overrides[cell],valid=setting&&setting.key===key&&setting.h===top;
       var details=ctx+" · "+a[0],old=legacy[name];
-      slots.push({cell:cell,name:name,school:school,schoolCell:addr(1),context:details,key:key,state:valid?setting.state:"",start:valid?setting.start:"",end:valid?setting.end:"",hour:hour,excluded:closed,clock:tqSimpleNote_(note)});
+      slots.push({cell:cell,name:name,school:school,schoolCell:addr(1),schoolSource:tt?"intranet":legacyFormula?"legacy":school&&!form?"manual":"missing",context:details,key:key,state:valid?setting.state:"",start:valid?setting.start:"",end:valid?setting.end:"",hour:hour,excluded:closed,clock:tqSimpleNote_(note)});
       if(valid&&setting.state!=="확정")add(cell,"개별 수업 "+setting.state,"hold",details);
       if(!att&&!col.closed)add(addr(2),"출결 확인","check",details);
       if(!school||/^#/.test(school))add(addr(1),"학교·학년 누락 또는 수식 오류","check",details);
@@ -245,7 +251,34 @@ function tqAudit_(date,v,f,dv,overrides,unused,legacy,previous) {
     });
   }
   applied.stale.forEach(function(cell){add(cell,"원본 변경 · 기존 검수 설정을 다시 확인하세요.","hold");});
-  return {state:state,issues:issues,slots:slots,blocked:held||!!applied.pending.length||!!applied.stale.length||!table.length||table[0]!==head};
+  return {issues:issues,slots:slots,invalidTable:!table.length||table[0]!==head,
+    heldStudents:tqHeldStudents_(v,overrides,applied).length};
+}
+// A pending time correction belongs to one pupil, never the entire date.
+// Ignore a vacated row or a different pupil who has taken over the same slot.
+function tqHeldStudents_(v,rules,applied){
+  var held=Object.create(null);
+  applied.pending.concat(applied.stale).forEach(function(cell){
+    var rule=rules[cell],r=rule.r,c=rule.c,row=v[r];
+    if(!row||!v[1]||!v[1][c]||/휴강/.test(v[1][c])||r<3||c<1||
+       parseScheduleStartHour_(row[0])!==null||tqHourRow_(v,r)<2||
+       TimetableAlimtalk.exclusion({status:String(row[c+2]||"").trim()}))return;
+    var key=tqKey_(row[c]);
+    if(key&&(!rule.pupil||rule.pupil===tqDigest_(key)))held[key]=true;
+  });
+  return Object.keys(held);
+}
+// Use one sheet read for the version, lesson review and optional live export.
+// Review metadata is returned only to the signed staff service.
+function tqNoticeSource_(date,title,names,v,rules,applied,version,withGrid){
+  if(!scheduleTableRows_(v).length)return {ok:false,error:"SOURCE_INCOMPLETE"};
+  var out={ok:true,version:version,heldNames:tqHeldStudents_(v,rules,applied)};
+  if(withGrid){
+    var at=Date.now(),grid=parseScheduleGrid_(applied.values,at,version);
+    out.snapshots=[buildScheduleSnapshot_(grid,title,date,at)];
+    out.sheets=names.filter(function(n){return /^\d{1,2}\/\d{1,2}(?:\(|\s|$)/.test(n);});
+  }
+  return out;
 }
 function tqRequest_(e,secret){
   if(secret.length<32||typeof e.body!=="string"||e.body.length>150000||typeof e.signature!=="string")throw Error("UNAUTHORIZED");
@@ -281,8 +314,13 @@ function tqRequest_(e,secret){
       var width=v[1].reduce(function(w,x,i){return i&&x?Math.max(w,i+4):w;},v[1].length);
       if(width>v[1].length&&width<=sheet.getMaxColumns()){range=sheet.getRange(1,1,v.length,width);v=range.getDisplayValues();}
     }
-    var state=tqStatus_(v,a.date),applied=tqApply_(v,rules),rev=scheduleContentRevision_(applied.values);
-    if(a.op==="gate")return {ok:true,state:state,version:rev,blocked:!(state==="기존 양식"||state==="확정")||!!applied.stale.length||!!applied.pending.length||!scheduleTableRows_(v).length};
+    var applied=tqApply_(v,rules),rev=scheduleContentRevision_(applied.values);
+    if(a.op==="gate"){
+      var out=tqNoticeSource_(a.date,a.sheet,names,v,rules,applied,rev,a.withGrid===true);
+      // Older function revisions understand only a single hold flag during rollout.
+      if(out.ok&&a.scope!=="lessons"){out.state="기존 양식";out.blocked=out.heldNames.length>0;}
+      return out;
+    }
     if(a.op==="set"){
       if(a.gid!==sheet.getSheetId()||rev!==a.revision||tqDigest_(rules)!==a.etag)throw Error("ROW_CHANGED");
       var loc=/^([A-Z]{1,3})([1-9]\d{0,3})$/.exec(a.cell);
@@ -297,7 +335,7 @@ function tqRequest_(e,secret){
           tqPosition_(v,top,r,c)!==a.key||["확정","미확정","확인 필요"].indexOf(a.state)<0)throw Error("ROW_CHANGED");
         if((a.start||a.end)&&(a.state!=="확정"||!tqSimpleNote_(String(v[r][c+3]||"").trim())||
           !tqTime_(a.start,a.end,parseScheduleStartHour_(v[top][0]))))throw Error("INVALID_TIME");
-        rules[a.cell]={r:r,c:c,h:top,key:a.key,state:a.state,start:a.start||"",end:a.end||""};
+        rules[a.cell]={r:r,c:c,h:top,key:a.key,pupil:tqDigest_(tqKey_(v[r][c])),state:a.state,start:a.start||"",end:a.end||""};
       }
       var str=JSON.stringify(rules);
       if(Utilities.newBlob(str).getBytes().length>8900)throw Error("ROW_LIMIT");
