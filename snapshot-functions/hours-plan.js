@@ -3,6 +3,7 @@ const crypto=require('node:crypto');
 const core=require('./core');
 const {studentNameKey,directorySchoolKey,isBackupSheet}=require('./alimtalk-contract');
 const {buildScheduleHoursRows}=require('./hours-grid');
+const {selectSourceSheet}=require('./alimtalk-source');
 const {reconciliation,planActions,sameCourse}=require('./hours-reconcile');
 const {
   readTimesheetRows,resolveStoredOrigins,referenceMonth,reimportTarget,importChanged,
@@ -28,12 +29,14 @@ function conflict(a,b) {
 function sourceRows(snapshot,teacher,now,compare=false) {
   const {sheet,date}=snapshot;
   if(!snapshot.sourceSheets?.includes(sheet))fail('SOURCE_INCOMPLETE');
-  if(isBackupSheet(sheet) && snapshot.sourceSheets.some(name=>{
-    if(isBackupSheet(name))return false;
-    try{return core.dateForSheet(name,now)===date;}catch{return false;}
-  }))fail('ORIGINAL_HIDDEN');
+  if(isBackupSheet(sheet))fail('ORIGINAL_HIDDEN');
+  // A stale preview may point to a renamed sheet, or to one of two live candidates.
+  let selected;
+  try {selected=selectSourceSheet(snapshot.sourceSheets,date,now);}
+  catch (e) {if(e.code==='SOURCE_SHEET_UNCONFIRMED')fail('PLAN_CHANGED');throw e;}
+  if(selected!==sheet)fail('PLAN_CHANGED');
   const source=core.project(snapshot,{full:true},teacher,false,now);
-  const records=buildScheduleHoursRows(source.data,sheet,true).filter(r=>!isNonStudent(r['이름']));
+  const records=buildScheduleHoursRows(source.data,sheet,true,date).filter(r=>!isNonStudent(r['이름']));
   if(!records.length && (!compare || teacher))fail('NO_LESSONS');
   if(!records.length)return {sheet,date,teacher,records,rows:[],dayRows:[],months:[date.slice(0,7)]};
   if(records.length>2000)fail('TOO_MANY_ROWS');

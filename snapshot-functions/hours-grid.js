@@ -76,12 +76,17 @@ function getTypeBadgeText(text) {
 function internationalSchoolGrade(school) {
   return TimetableAlimtalk.internationalSchoolGrade(school);
 }
-function parseStudentRawText(rawText) {
+function parseStudentRawText(rawText, lessonDate) {
   var text = String(rawText || "").replace("확인필요", "").trim();
   var chunks = text.match(/\S+\s*/g) || [];
   var tokens = chunks.map(function(part){ return part.trimEnd(); });
   var name = TimetableAlimtalk.studentNameKey(tokens[0]);
-  var status = detectStudentStatusFromTokens(tokens.slice(1)) || detectStudentStatus(text);
+  // A dated memo may mention last week's cancellation, late arrival or makeup.
+  var memoAt = lessonDate ? tokens.findIndex(function(t, i) {
+    return i > 0 && /^(?:\d{4}-\d{1,2}-\d{1,2}|(?:\d{4}[/년])?\d{1,2}[/월]\d{1,2})(?!\d)/.test(t);
+  }) : -1;
+  var fields = memoAt < 0 ? tokens : tokens.slice(0,memoAt);
+  var status = detectStudentStatusFromTokens(fields.slice(1)) || detectStudentStatus(fields.join(" "));
   status = normalizeStatusLabel(status);
   var school = "";
   var noteTokens = [];
@@ -89,6 +94,7 @@ function parseStudentRawText(rawText) {
   for (var i = 1; i < tokens.length; i++) {
     var tk = tokens[i];
     if (!tk) continue;
+    if (i === memoAt) break;
     // Only the school token immediately after the name can supply a G1–G12 grade.
     var international = i === 1 && internationalSchoolGrade(tk);
     if (international) {
@@ -100,7 +106,7 @@ function parseStudentRawText(rawText) {
       school = "재수생";
       continue;
     }
-    if (!statusConsumed && status && normalizeStatusLabel(tk) === status) {
+    if (!statusConsumed && status && (normalizeStatusLabel(tk) === status || (tk === "결석보강" && status === "보강"))) {
       statusConsumed = true;
       continue;
     }
@@ -115,7 +121,11 @@ function parseStudentRawText(rawText) {
     }
     noteTokens.push(chunks[i]);
   }
-  var noteText = normalizeNoticeText(noteTokens.join("").trim());
+  // Scope each original memo before normalizeNoticeText removes its date.
+  // Even a leftover status or school label must not hide a dated heading.
+  var prefix = noteTokens.join("");
+  var dated = memoAt < 0 ? "" : chunks.slice(memoAt).join("");
+  var noteText = normalizeNoticeText(prefix + TimetableAlimtalk.timeNoteForDate(dated, lessonDate, true));
   if ((!status || status === "정규" || status === "보강" || status === "보충" || status === "오늘만") && /(지각|늦게|\d{1,2}:\d{2}\s*등원\s*예정|등원\s*예정|등원예정)/.test(noteText)) {
     status = "지각";
   }
@@ -124,7 +134,8 @@ function parseStudentRawText(rawText) {
     school: school,
     status: status,
     note: noteText,
-    sourceNote: noteTokens.join(""),
+    sourceNote: prefix + dated,
+    fields: fields.join(" "),
     full: text
   };
 }
@@ -209,7 +220,17 @@ function formatTime(h) {
   var minute = String(Math.round((normalized % 1) * 60)).padStart(2, "0");
   return `${ampm} ${hour}:${minute}`;
 }
-function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
+function buildScheduleHoursRows(sourceData, sheetName, forIntranet, lessonDate) {
+  // Server supplies the exact ISO date. Local exports infer the closest KST year.
+  if (!lessonDate) {
+    var md = String(sheetName || "").match(/^(\d{1,2})\/(\d{1,2})/);
+    if (md) {
+      var now = Date.now() + 9 * 3600000, year = new Date(now).getUTCFullYear();
+      var dates = [year-1,year,year+1].map(function(y) { return Date.UTC(y, +md[1]-1, +md[2]); });
+      dates.sort(function(a,b) { return Math.abs(a-now)-Math.abs(b-now); });
+      lessonDate = new Date(dates[0]).toISOString().slice(0,10);
+    }
+  }
   var dateMatch = sheetName.match(/(\d+\/\d+\([가-힣]\))/);
   var dateStr = dateMatch ? dateMatch[1] : sheetName;
   var rawEntries = [];
@@ -237,12 +258,12 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
         var rawText = String(text || "").trim();
         if (!rawText || isTeacherHeader(rawText)) return;
 
-        var parsed = parseStudentRawText(rawText);
+        var parsed = parseStudentRawText(rawText, lessonDate);
         if (!parsed.name || shouldHideStatus(parsed.status)) return;
 
         var subject = subjectName || (/자습|자기주도/.test(rawText) ? "자습" : "수업");
         var classType = normalizeExportClassType(typeInfo, subject);
-        var sourceStatus = normalizeStatusLabel(detectStudentStatusFromTokens(rawText.split(/\s+/).slice(1)));
+        var sourceStatus = normalizeStatusLabel(detectStudentStatusFromTokens((parsed.fields || rawText).split(/\s+/).slice(1)));
         var attendance = mapExportAttendanceStatus(sourceStatus === "보충" || sourceStatus === "보강" ? sourceStatus : parsed.status);
         var schoolName = normalizeSchoolNameForExport(parsed.school || parsed.full);
         var review = "";
@@ -250,7 +271,7 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
           if (/^(자습|자기주도학습|자율학습)$/.test(subject) || parsed.status === "자습") return;
           if (ambiguousHeader) review = "수업 정보가 한 칸에 여러 개 있습니다.";
           else if (!teacherName || !subjectName) review = "과목이나 강사를 확인해 주세요.";
-          else if (attendance === "출석" && /(?:^|\s)(결석|취소|프리|결석보강|무료)(?=\s|$)/.test(rawText)) {
+          else if (attendance === "출석" && /(?:^|\s)(결석|취소|프리|결석보강|무료)(?=\s|$)/.test(parsed.fields || rawText)) {
             review = "출결과 수업 유형을 확인해 주세요.";
           }
           // Preserve the grade, including international school years, until student matching.

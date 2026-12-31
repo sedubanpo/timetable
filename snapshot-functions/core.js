@@ -13,7 +13,7 @@ function dates(now = Date.now()) {
 }
 function dateForSheet(sheet, now = Date.now()) {
   if (typeof sheet !== 'string' || sheet.length > 100) fail('INVALID_SHEET');
-  const match = sheet.match(/^(\d{1,2})\/(\d{1,2})(?:\(|\s|$)/);
+  const match = sheet.match(/^(\d{1,2})\/(\d{1,2})(?:\(|\s|[_-]?직보\s*$|$)/);
   if (!match) fail('INVALID_SHEET');
   const year = Number(dates(now)[0].slice(0,4));
   const candidates = [year-1,year,year+1].map(y => `${y}-${match[1].padStart(2,'0')}-${match[2].padStart(2,'0')}`)
@@ -128,7 +128,7 @@ async function read(db, sheet, who, teacher, roomView, now = Date.now()) {
 }
 function sheetNames(names) {
   if (!Array.isArray(names) || names.length > 1500) return [];
-  return [...new Set(names.filter(s=>typeof s==='string' && s.length<=100 && /^\d{1,2}\/\d{1,2}(?:\(|\s|$)/.test(s)))];
+  return [...new Set(names.filter(s=>typeof s==='string' && s.length<=100 && /^\d{1,2}\/\d{1,2}(?:\(|\s|[_-]?직보\s*$|$)/.test(s)))];
 }
 async function saveCatalog(db, names, capturedAt, now=Date.now()) {
   const sheets=sheetNames(names);

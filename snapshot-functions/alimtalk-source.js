@@ -31,24 +31,17 @@ function validateSourceExport(payload,sheet,date,started,at){
   if(snapshot.date!==date||snapshot.sheet!==sheet||snapshot.capturedAt<started||snapshot.capturedAt>at)fail('SOURCE_NOT_FRESH');
   return {...snapshot,sourceSheets:core.sheetNames(payload.sheets)};
 }
-const confirmedNoticeSheets=new Map([
- ['2026-11-19','11/19(목) 수능']
-]);
+// Recheck both the saved catalog and a live export. A backup can never
+// provide an implicit fallback if staff remove or rename the main tab.
 function selectSourceSheet(names,date,now){
- const confirmedSheet=confirmedNoticeSheets.get(date);
  const matches=core.sheetNames(names).filter(name=>{
-  if(rules.isBackupSheet(name))return false;
+  if(!rules.isOperatingSheet(name))return false;
   try{return core.dateForSheet(name,now)===date;}catch{return false;}
  });
- if(confirmedSheet&&matches.includes(confirmedSheet))return confirmedSheet;
- if(!confirmedSheet&&matches.length===1){
-  const [name]=matches;
-  const suffix=name.replace(/^\d{1,2}\/\d{1,2}/,'').trim();
-  const weekday='일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()];
-  const dayLabel=suffix.match(/^\(([월화수목금토일])(?:요일)?\)/);
-  const label=(dayLabel?suffix.slice(dayLabel[0].length):suffix).trim();
-  if((!dayLabel||dayLabel[1]===weekday)&&
-     (!/(?:가안|초안|사본|직보)/.test(label)||dayLabel&&/^_?\s*직보$/.test(label)))return name;
+ if(matches.length===1){
+  const [name]=matches,weekday='일월화수목금토'[new Date(date+'T00:00:00Z').getUTCDay()];
+  const label=name.match(/\(([월화수목금토일])(?:요일)?\)/);
+  if(!label||label[1]===weekday)return name;
  }
  fail('SOURCE_SHEET_UNCONFIRMED');
 }

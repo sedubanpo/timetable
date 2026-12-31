@@ -123,7 +123,7 @@
   }
   // Each grid cell is scoped before adjacent lessons are merged. Only a dated
   // heading starts a new entry; dates mentioned inside an explanation do not.
-  function timeNoteForDate(note,date){
+  function timeNoteForDate(note,date,keepHeading){
     const text=String(note||'').trim();
     if(!text||!validDate(date))return text;
     const heading=/(?:^|[;,，\n]|\s+\/\s+)\s*(?:(\d{4})-(\d{1,2})-(\d{1,2})|(?:(\d{4})\s*[/년]\s*)?(\d{1,2})\s*[/월]\s*(\d{1,2})일?)(?!\d)(?:\s*\([월화수목금토일](?:요일)?\))?/g;
@@ -145,7 +145,7 @@
       const effectiveUntil=/^\s*까지/.test(body)&&date<=key;
       const oneDayOnly=body.includes('오늘만');
       // Keep ambiguous date ranges for review rather than discard an applicable instruction.
-      if(!validDate(key)||key===date||/^\s*[-~～–]/.test(body)||(!oneDayOnly&&(effectiveFrom||effectiveUntil)))kept.push(body);
+      if(!validDate(key)||key===date||/^\s*[-~～–]/.test(body)||(!oneDayOnly&&(effectiveFrom||effectiveUntil)))kept.push(keepHeading ? entry[0]+body : body);
     });
     return kept.join(' ').trim();
   }
@@ -184,8 +184,14 @@
       (spec.hours===undefined||block.end-block.start===spec.hours*60)));
     return matched.every(list=>list.length===1)&&matched.some(list=>list[0].sourceIds.includes(sourceId));
   }
+  function isOperatingSheet(name){
+    var m = String(name || "").match(/^(\d{1,2})\/(\d{1,2})(?:\([일월화수목금토](?:요일)?\))?(?:[ _-]*직보)?\s*$/);
+    if (!m) return false;
+    var month = Number(m[1]), day = Number(m[2]);
+    return month >= 1 && month <= 12 && day >= 1 && day <= new Date(2000,month,0).getDate();
+  }
   function isBackupSheet(name){
-    return /^\s*\d{1,2}\/\d{1,2}.*원본/.test(String(name||''));
+    return /^\s*\d{1,2}\/\d{1,2}/.test(String(name||'')) && !isOperatingSheet(name);
   }
   function readTimeNote(note,status,date,minuteStep=30){
     note=timeNoteForDate(note,date);
@@ -376,5 +382,5 @@
     return label;
   }
   function mask(phone){return /^010\d{8}$/.test(phone)?phone.slice(0,3)+'-****-'+phone.slice(-4):'번호 확인 필요';}
-  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,noticeStudentText,parseRoomLabel,isKisJejuGrade,internationalSchoolGrade,isRemoteType,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,isBackupSheet,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
+  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,noticeStudentText,parseRoomLabel,isKisJejuGrade,internationalSchoolGrade,isRemoteType,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,isOperatingSheet,isBackupSheet,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
 });
