@@ -81,8 +81,28 @@ test('a makeup status or extra label cannot mask last week’s dated time range'
    const grid={};
    for(const h of [15,16,17])grid[h]=[['수학 개별 가상강사T','예시생 가상중3 '+status+' '+memo]];
    const [row]=buildScheduleHoursRows({headers:['9강의실'],grid},'1/7(목)',true,'2027-01-07');
-   assert.deepEqual([row.출결,row.시작,row.종료,row.시간],['보강','오후 3:00','오후 6:00',3]);
+   assert.deepEqual([row.출결,row.시작,row.종료,row.시간],['결석보강','오후 3:00','오후 6:00',3]);
    assert(row.sourceNotes[0].includes(memo));
    assert.doesNotMatch(row.참고,/3:30/);
+ }
+});
+
+test('the intranet receives explicit absence makeup, independent of an old date or cancellation in a note',()=>{
+ const {readTimesheetRows}=require(path.join(fn,'hours-import.cjs'));
+ for(const [status,note,kind] of [
+    ['결석보강','12/26(토) 확정 당취보충 3:30-5:30','absenceMakeup'],
+    ['결석보강','', 'absenceMakeup'],
+    ['정규','12/26(토) 결석보강 3:30-5:30','regular'],
+    ['보충','12/26(토) 결석보강 3:30-5:30','cancelMakeup'],
+    ['보강','12/26(토) 결석보강','regular']
+ ]){
+   const grid={};
+   for(const h of [15,16,17])grid[h]=[['영어 개별 검증T','예시생 가상중3 '+status+' '+note]];
+   const [row]=buildScheduleHoursRows({headers:['1강의실'],grid},'1/2(토)',true,'2027-01-02');
+   const [parsed]=readTimesheetRows(1,(i,k)=>k==='수업일'?'2027-01-02':row[k],'test.xlsx',2027,'1/2(토)',()=>row.review).rows;
+   assert.equal(parsed.lesson.kind,kind,status);
+   assert.equal(parsed.lesson.sourceMinutes,180);
+   if(status==='보강')assert.equal(parsed.lesson.status,'보강');
+   if(status==='결석보강')assert.equal(parsed.lesson.status,'결석보강');
  }
 });
