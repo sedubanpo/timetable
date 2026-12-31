@@ -67,7 +67,7 @@ function issueSnapshotLookupToken_() {
 }
 
 function exportScheduleSnapshots_(requestedSheet) {
-  var now = new Date(), names = getSheetNames(), targets = [];
+  var now = new Date(), names = getSheetNames(), targets = [], ambiguous = false;
   if (requestedSheet) {
     if (names.indexOf(requestedSheet) < 0 || !/^\d{1,2}\/\d{1,2}(?:\(|\s|$)/.test(requestedSheet)) throw new Error("INVALID_SHEET");
     var parts = requestedSheet.match(/^(\d{1,2})\/(\d{1,2})/), year = Number(Utilities.formatDate(now,"Asia/Seoul","yyyy"));
@@ -77,12 +77,21 @@ function exportScheduleSnapshots_(requestedSheet) {
   } else {
     for (var d=0;d<2;d++) {
       var date = new Date(now.getTime()+d*86400000), prefix=Utilities.formatDate(date,"Asia/Seoul","M/d");
-      var matches=names.filter(function(name){return name===prefix || name.indexOf(prefix+"(")===0 || name.indexOf(prefix+" ")===0;});
-      if (matches.length>1) throw new Error("AMBIGUOUS_SHEET");
+      var matches = names.filter(function(name) {
+        // Match the same M/d and MM/dd forms as the snapshot reader.
+        var match = name.match(/^(\d{1,2})\/(\d{1,2})(?:\(|\s|$)/);
+        return match && Number(match[1]) + "/" + Number(match[2]) === prefix;
+      });
+      // Keep both tabs in the catalog for review, but read neither.
+      if (matches.length > 1) {
+        ambiguous = true;
+        console.warn("snapshotDateSkipped AMBIGUOUS_SHEET " + prefix);
+        continue;
+      }
       if (matches.length===1) targets.push({sheet:matches[0],date:Utilities.formatDate(date,"Asia/Seoul","yyyy-MM-dd")});
     }
   }
-  if (!targets.length) throw new Error("NO_SHEETS");
+  if (!targets.length) throw new Error(ambiguous ? "AMBIGUOUS_SHEET" : "NO_SHEETS");
   return targets.map(function(target) {
     var base=getFixedGridData(target.sheet,true);
     if (!base || base.error || !base.headers || !base.headers.length || !base.version || !base.grid) throw new Error("INCOMPLETE_GRID");
