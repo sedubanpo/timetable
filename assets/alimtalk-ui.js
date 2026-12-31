@@ -38,7 +38,7 @@
         }
         host.append(button('발송 결과 확인',()=>showResults()));return;
       }
-      if(previewRead)shell();const messages={LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'이 수업일에 사용할 스냅샷이 없습니다. 실시간으로 전환하거나 시간표에서 스냅샷을 저장해 주세요.',SNAPSHOT_OUTDATED:'원본 시간표가 바뀌었습니다. 최신 스냅샷을 저장하고 미리보기를 다시 열어 주세요.',MEMO_REVIEW_CHANGED:'비고 또는 수업 내용이 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',RESULT_UNCERTAIN:'저장 결과를 확인하지 못했습니다. 미리보기를 다시 조회해 저장 여부를 확인하세요.',TIMEOUT:previewRead?'미리보기 조회 시간이 초과되었습니다. 잠시 후 다시 확인해 주세요.':'요청 시간이 초과되었습니다. 재발송 전에 발송 결과를 확인하세요.',AUTH_CONNECTION_FAILED:'로그인 연결을 불러오지 못했습니다.',TOKEN_UNAVAILABLE:'로그인 인증을 확인하지 못했습니다. 로그인 상태를 확인해 주세요.',NETWORK_UNAVAILABLE:'알림톡 서버에 연결하지 못했습니다. 네트워크 또는 브라우저 차단을 확인하세요.',INVALID_RESPONSE:'서버 응답을 해석하지 못했습니다.',UNAUTHORIZED:'허브 로그인 상태를 확인해 주세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 시간표·데스크 접근 권한을 확인해 주세요.',SESSION_CHANGED:'학생·날짜·로그인 상태가 변경됐습니다.'};const code=e&&typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'UI_ERROR';const p=el('p','확인을 완료하지 못했습니다. '+(messages[code]||'확인 코드: '+code));p.setAttribute('role','alert');host.append(p,button('미리보기 다시 확인',()=>load()),button('발송 결과 확인',()=>showResults()));}
+      if(previewRead)shell();const messages={LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'저장본을 불러오지 못했습니다. 최신 명단을 다시 확인해 주세요.',SNAPSHOT_OUTDATED:'시간표가 변경되었습니다. 새 본문을 다시 확인해 주세요.',MEMO_REVIEW_CHANGED:'비고 또는 수업 내용이 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',RESULT_UNCERTAIN:'저장 결과를 확인하지 못했습니다. 미리보기를 다시 조회해 저장 여부를 확인하세요.',TIMEOUT:previewRead?'미리보기 조회 시간이 초과되었습니다. 잠시 후 다시 확인해 주세요.':'요청 시간이 초과되었습니다. 재발송 전에 발송 결과를 확인하세요.',AUTH_CONNECTION_FAILED:'로그인 연결을 불러오지 못했습니다.',TOKEN_UNAVAILABLE:'로그인 인증을 확인하지 못했습니다. 로그인 상태를 확인해 주세요.',NETWORK_UNAVAILABLE:'알림톡 서버에 연결하지 못했습니다. 네트워크 또는 브라우저 차단을 확인하세요.',INVALID_RESPONSE:'서버 응답을 해석하지 못했습니다.',UNAUTHORIZED:'허브 로그인 상태를 확인해 주세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 시간표·데스크 접근 권한을 확인해 주세요.',SESSION_CHANGED:'학생·날짜·로그인 상태가 변경됐습니다.'};const code=e&&typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'UI_ERROR';const p=el('p','확인을 완료하지 못했습니다. '+(messages[code]||'확인 코드: '+code));p.setAttribute('role','alert');host.append(p,button('미리보기 다시 확인',()=>load()),button('발송 결과 확인',()=>showResults()));}
     async function run(fn,operationDeadline=deadline,previewRead=false){
       if(busy)return;
       busy=true;const g=++generation;requestContext=JSON.stringify(context());
@@ -52,7 +52,16 @@
         renewDeadline();
       });
       try{await Promise.race([fn(g,renewDeadline),timeout]);}
-      catch(e){if(current(g))error(e,previewRead);}
+      catch(e){
+        if(!current(g))return;
+        if(!previewRead&&preview?.snapshotRef&&!preview.testMode&&['SNAPSHOT_OUTDATED','LIVE_CHANGED'].includes(e?.code)){
+          // The server rejected the old plan before delivery. Only request a
+          // new preview. Never retry a send, including on an unknown result.
+          preview=null;selection=[];busy=false;
+          return load(true);
+        }
+        error(e,previewRead);
+      }
       finally{
         clearTimeout(timer);
         if(current(g)){generation++;busy=false;host.querySelectorAll('button').forEach(b=>{if(!b.dataset.locked)b.disabled=false;});}
@@ -61,8 +70,9 @@
     function locked(b){b.disabled=true;b.dataset.locked='true';return b;}
     function draw(p){
       shell();preview=p;
-      if(p.snapshotAt)host.append(el('p',new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 이 저장본으로 발송'));
-      if(p.snapshotDiffers)host.append(el('p','현재 시간표와 저장본이 다릅니다. 실시간 명단을 보거나 최신 시간표를 저장해 주세요.'));
+      if(p.snapshotAt)host.append(el('p',new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 · 발송 직전에 원본 재확인'));
+      if(p.snapshotDiffers)host.append(el('p','시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.'));
+      if(p.snapshotRef?.source==='live'&&root.cardNoticeSource==='snapshot')host.append(el('p','저장 지연으로 최신 원본을 사용합니다. 발송 직전에 다시 확인합니다.'));
       if(p.testMode)host.append(el('p','관리자 테스트 전용 · '+(p.realScheduleTest?'실제 학생 일정':'가상 학생 일정')+' · '+p.testRecipient+' · 실제 학부모에게는 발송하지 않습니다.'));
       if(!p.rows?.length){host.append(el('p','확인할 학생이 없습니다.'));return;}
       for(const row of p.rows){
@@ -117,10 +127,10 @@
       const c=p.counts||{students:0,messages:0,numbers:0};host.append(el('p','학생 '+c.students+'명 · 메시지 '+c.messages+'건 · 수신번호 '+c.numbers+'개'));
       const send=button(p.testMode?'관리자 번호로 테스트 발송':(context().audience==='student'?'학생 본인에게 발송':'학부모에게 발송'),()=>confirmSend(false));send.className='send-action';
       if(p.sendEnabled===false)host.append(el('p','실제 발송은 아직 비활성화되어 있습니다. 관리자 테스트 번호 지정 후 활성화합니다.'));
-      if(p.sendEnabled===false||!p.previewId||!c.messages||p.rows.some(r=>r.reasons.length))locked(send);
+      if(p.snapshotDiffers||p.sendEnabled===false||!p.previewId||!c.messages||p.rows.some(r=>r.reasons.length))locked(send);
       host.append(send,button('발송 결과',()=>showResults()));
     }
-    async function load(){return run(async(g,renewDeadline)=>{const ctx=context();preview=null;shell();host.append(el('p','받는 번호와 수업 일정을 확인하고 있습니다…'));if(!ctx.studentId){selection=[];draw({date:ctx.date,rows:[{name:ctx.name,date:ctx.date,reasons:['현재 시간표는 이름 기반입니다. 원본 셀과 학생 ID를 확인한 매핑이 필요합니다.','서버·연락처 연결 전에는 발송할 수 없습니다.'],excluded:[],choices:[],recipients:[]} ]});return;}
+    async function load(renewed=false){return run(async(g,renewDeadline)=>{const ctx=context();preview=null;shell();host.append(el('p','받는 번호와 수업 일정을 확인하고 있습니다…'));if(!ctx.studentId){selection=[];draw({date:ctx.date,rows:[{name:ctx.name,date:ctx.date,reasons:['현재 시간표는 이름 기반입니다. 원본 셀과 학생 ID를 확인한 매핑이 필요합니다.','서버·연락처 연결 전에는 발송할 수 없습니다.'],excluded:[],choices:[],recipients:[]} ]});return;}
       const initial=!selection.length||selection[0].studentId!==ctx.studentId;
       if(initial)selection=[{studentId:ctx.studentId,recipientIds:[]}];
       const read=()=>api('preview',{date:ctx.date,...(initial&&!selection[0].recipientIds.length?{selectOnlyRecipient:true}:{}),targets:selection.map(t=>({...t,recipientIds:[...t.recipientIds]}))});
@@ -136,6 +146,7 @@
         if(again){renewDeadline();p=await read();if(!current(g))return;}
       }
       draw(p);
+      if(renewed)host.prepend(el('p','시간표 변경을 반영했습니다. 받는 분과 새 본문을 다시 확인해 주세요.'));
     },previewDeadline,true);}
     function confirmSend(confirmChanges){
       if(!preview)return;const p=preview,c=p.counts;const box=el('div');box.className='alimtalk-confirm';box.setAttribute('role','group');box.setAttribute('aria-label','알림톡 발송 확인');
@@ -163,6 +174,7 @@
       host.append(button('알림톡 미리보기',()=>load()));
     }
     async function showResults(){
+      preview=null;
       return run(async(g,renewDeadline)=>{
         const ctx=context();
         if(!ctx.studentId){shell();host.append(el('p','학생 ID 연결 전에는 알림톡 이력을 조회할 수 없습니다.'));return;}
@@ -181,7 +193,11 @@
         if(deferred)host.append(el('p','대체 문자 결과 조회가 지연됐습니다. 잠시 후 다시 확인해 주세요.'));
       });
     }
-    return {load,showResults,reset};
+    function refreshPreview(){
+      if(!preview?.snapshotRef||preview.testMode||busy||requestContext!==JSON.stringify(context()))return false;
+      preview=null;selection=[];void load(true);return true;
+    }
+    return {load,showResults,reset,refreshPreview};
   }
   root.TimetableAlimtalkUI={mount,messagePreview};
 })(globalThis);

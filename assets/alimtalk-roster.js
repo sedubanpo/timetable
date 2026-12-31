@@ -41,12 +41,28 @@ function displayedNoticeVersion(){
  return typeof version==='string'?version.split('_T_')[0]:'';
 }
 function rememberNoticeOrigin(version){
- if(cardNoticeSource!=='live'||typeof version!=='string'||!version)return;
+ if(typeof version!=='string'||!version)return;
  lastNoticeOrigin={session:cardBatchContext().session,sheet:currentSheetName,displayed:displayedNoticeVersion(),version};
 }
 function noticeGridVersion(){
  const displayed=displayedNoticeVersion(),live=lastNoticeOrigin;
  return live&&live.session===cardBatchContext().session&&live.sheet===currentSheetName&&live.displayed===displayed?live.version:displayed;
+}
+// Bind the verified response to the displayed revision that started the read.
+// A later timetable update supersedes this hint, even without closing the modal.
+function adoptNoticeRevision(key,version){
+ if(key!==rosterKey()||cardNoticeSource!=='snapshot'||!version||version===noticeGridVersion())return false;
+ rememberNoticeOrigin(version);
+ invalidateNoticeReads();
+ return true;
+}
+function refreshOpenNotice(version){
+ if(!version||cardNoticeSource!=='snapshot'||!isStudentImageModalOpen()||studentCardMode!=='message'||
+    cardSheetLoading||cardBulkUI?.isSending()||version===noticeGridVersion())return;
+ // No send or contact operation is replayed. Active previews discard their
+ // old confirmation and are rebuilt by their own scoped read handlers.
+ if(cardBulkUI?.refreshPreview?.()||cardAlimtalkController?.refreshPreview?.())return;
+ if(!cardRosterCache.get(rosterKey())?.promise)void reloadCardRoster({background:true,verify:true});
 }
 function rosterKey(){
  const ctx=cardBatchContext();
@@ -68,7 +84,7 @@ function usableNoticeSnapshot(entry){
  return Number.isFinite(entry?.snapshotAt)&&age>=-60000&&age<=86400000&&
   typeof entry.snapshotGridVersion==='string'&&entry.snapshotGridVersion.length>0&&Array.isArray(entry.rows);
 }
-function acceptCardRoster(rows,key,studentIds,snapshotAt,snapshotDiffers){
+function acceptCardRoster(rows,key,studentIds,snapshotAt,snapshotDiffers,origin={}){
  if(key!==rosterKey()||!isStudentImageModalOpen()||studentCardMode!=='message'||!Array.isArray(rows))return;
  if(studentIds){
   if(!Array.isArray(cardRosterRows)||cardRosterScope!==key)return;
@@ -76,7 +92,11 @@ function acceptCardRoster(rows,key,studentIds,snapshotAt,snapshotDiffers){
   rows=cardRosterRows.map(r=>changed.get(r.studentId)||r);
  }
  const previous=cardRosterCache.get(key);
- cardRosterCache.set(key,{rows,at:studentIds?(previous?.at??0):Date.now(),snapshotAt:studentIds?previous?.snapshotAt:snapshotAt,snapshotDiffers:studentIds?previous?.snapshotDiffers:snapshotDiffers,sourceProblem:previous?.sourceProblem});
+ const metadata=studentIds?previous:{
+  at:Date.now(),snapshotAt,snapshotDiffers,snapshotGridVersion:origin.snapshotGridVersion,
+  verifiedVersion:origin.originChecked&&origin.snapshotGridVersion,liveFallback:!!origin.liveGridVersion
+ };
+ cardRosterCache.set(key,{...metadata,rows,at:metadata?.at??0,sourceProblem:previous?.sourceProblem});
  // A completed preview supersedes older in-flight roster reads.
  cardRosterRead++;cardRosterScope=key;cardRosterRows=rows;cardRosterError='';cardRosterSourceBlocked=false;
  filterStudentImageList({background:true});
@@ -95,12 +115,17 @@ async function reloadCardRosterStudents(options){
   const response=await cardAlimtalkApi('batchRoster',{date:cardBatchContext().date,audience:cardAudience,studentIds:ids},true);
   if(!Array.isArray(response.rows))throw Object.assign(Error(),{code:'INVALID_RESPONSE'});
   const fresh=ids.filter(id=>cardRosterStudentReads.get(key+'|'+id)===read);
+  if(!fresh.length||key!==rosterKey())return;
+  if(response.snapshotDiffers)return reloadCardRoster({background:true,verify:true});
+  if(adoptNoticeRevision(key,response.originChecked?response.snapshotGridVersion:response.liveGridVersion)){
+   return reloadCardRoster({background:true});
+  }
   const received=new Set(response.rows.map(r=>r.studentId));
   if(fresh.some(id=>!received.has(id)))throw Object.assign(Error(),{code:'INVALID_RESPONSE'});
   if(fresh.length)acceptCardRoster(response.rows,key,fresh);
  }catch(e){
   if(key===rosterKey()){
-   if(e.code==='SOURCE_INCOMPLETE'&&ids.some(id=>cardRosterStudentReads.get(key+'|'+id)===read))return reloadCardRoster();
+   if(['SOURCE_INCOMPLETE','SNAPSHOT_REQUIRED','SNAPSHOT_OUTDATED'].includes(e.code)&&ids.some(id=>cardRosterStudentReads.get(key+'|'+id)===read))return reloadCardRoster({verify:true});
    const fresh=ids.filter(id=>cardRosterStudentReads.get(key+'|'+id)===read);
    if(fresh.length)acceptCardRoster((cardRosterRows||[]).filter(r=>fresh.includes(r.studentId)).map(r=>({...r,localStatus:'목록 갱신 지연 · 결과 확인'})),key,fresh);
   }
@@ -118,7 +143,9 @@ async function reloadCardRoster(options={}){
  let entry=cardRosterCache.get(key);
  if(entry?.rows){
   const age=Date.now()-entry.at;
-  if(age<0||age>=60000||(options.reopen&&(!version||age>=20000||!usableNoticeSnapshot(entry)||entry.snapshotDiffers||entry.snapshotGridVersion!==version))){
+  if(age<0||age>=60000||entry.snapshotDiffers||entry.liveFallback||
+     (version&&entry.snapshotGridVersion&&version!==entry.snapshotGridVersion)||
+     (options.reopen&&(!version||age>=20000||!usableNoticeSnapshot(entry)||entry.snapshotGridVersion!==version))){
    cardRosterCache.delete(key);entry=null;
   }else if(options.reopen)entry.reused=true;
  }
@@ -126,32 +153,42 @@ async function reloadCardRoster(options={}){
  // Reconcile the server's saved revision locally once the grid is available.
  if(!entry&&version){
   const earlyKey=JSON.stringify({...ctx,gridVersion:''}),early=cardRosterCache.get(earlyKey);
-  if(usableNoticeSnapshot(early)&&Date.now()>=early.at&&Date.now()-early.at<20000){
-   entry={...early,snapshotDiffers:!!early.snapshotDiffers||early.snapshotGridVersion!==version};
-   cardRosterCache.delete(earlyKey);cardRosterCache.set(key,entry);
+  if(early?.rows)cardRosterCache.delete(earlyKey);
+  if(!options.verify&&usableNoticeSnapshot(early)&&!early.snapshotDiffers&&early.snapshotGridVersion===version&&Date.now()>=early.at&&Date.now()-early.at<20000){
+   entry=early;cardRosterCache.set(key,entry);
   }
  }
  if(!entry){
   entry={};cardRosterCache.set(key,entry);
-  const read=()=>cardAlimtalkApi('batchRoster',{date:ctx.date,audience:ctx.audience},true);
+  const read=(verify=options.verify)=>cardAlimtalkApi('batchRoster',{date:ctx.date,audience:ctx.audience},verify?'origin':true);
+  const outdated=r=>ctx.sourceMode==='snapshot'&&(r.snapshotDiffers||
+    !r.originChecked&&version&&r.snapshotGridVersion&&version!==r.snapshotGridVersion);
   const transferred=options.calendarRoster&&ctx.sourceMode==='snapshot';
   const fromCalendar=async()=>{
    const result=await options.calendarRoster.catch(()=>null);
    if(JSON.stringify(ctx)!==JSON.stringify(cardBatchContext())||cardRosterCache.get(key)!==entry||!isStudentImageModalOpen())throw {code:'SESSION_CHANGED'};
-   if(!usableNoticeSnapshot(result)||result.snapshotDiffers||result.items||result.previewId)return read();
+   if(!usableNoticeSnapshot(result)||result.snapshotDiffers||result.items||result.previewId||
+      (version&&result.snapshotGridVersion!==version))return read();
    entry.reused=true;
-   return {...result,snapshotDiffers:!!version&&result.snapshotGridVersion!==version};
+   return result;
   };
-  entry.promise=(transferred?fromCalendar():read()).catch(error=>{
-   if(ctx.sourceMode==='live'||!['SOURCE_TIMEOUT','SOURCE_UNAVAILABLE','NETWORK_UNAVAILABLE','TIMEOUT'].includes(error.code)||
+  entry.promise=(transferred?fromCalendar():read()).then(r=>{
+   if(outdated(r))throw {code:'SNAPSHOT_OUTDATED'};
+   return r;
+  }).catch(error=>{
+   const stale=['SNAPSHOT_REQUIRED','SNAPSHOT_OUTDATED'].includes(error.code);
+   if(ctx.sourceMode==='live'||(!stale&&!['SOURCE_TIMEOUT','SOURCE_UNAVAILABLE','NETWORK_UNAVAILABLE','TIMEOUT'].includes(error.code))||
       key!==rosterKey()||cardRosterCache.get(key)!==entry||!isStudentImageModalOpen()||studentCardMode!=='message')throw error;
-   entry.retrying=true;filterStudentImageList({background:true});
-   return read();
+   entry.retrying=stale?'origin':'network';filterStudentImageList({background:true});
+   return read(true);
   }).then(r=>{
+   if(outdated(r))throw {code:'SNAPSHOT_OUTDATED'};
    if(!Array.isArray(r.rows))throw Object.assign(Error(),{code:'INVALID_RESPONSE'});
    if(cardRosterCache.get(key)===entry){
     entry.rows=r.rows;entry.snapshotAt=r.snapshotAt;entry.snapshotGridVersion=r.snapshotGridVersion;
-    entry.snapshotDiffers=!!r.snapshotDiffers||!!(version&&r.snapshotGridVersion&&version!==r.snapshotGridVersion);
+    entry.verifiedVersion=r.originChecked?r.snapshotGridVersion:r.liveGridVersion;
+    entry.liveFallback=ctx.sourceMode==='snapshot'&&!!r.liveGridVersion;
+    entry.snapshotDiffers=false;
     entry.sourceProblem=r.sourceProblem;entry.at=Date.now();delete entry.promise;
    }
    return r.rows;
@@ -166,6 +203,9 @@ async function reloadCardRoster(options={}){
   if(key!==rosterKey()){
    if(JSON.stringify(ctx)!==JSON.stringify(cardBatchContext()))return;
    return reloadCardRoster({reuse:true,background:true});
+  }
+  if(entry.verifiedVersion&&adoptNoticeRevision(key,entry.verifiedVersion)){
+   cardRosterScope=rosterKey();cardRosterCache.set(cardRosterScope,entry);
   }
   cardRosterRows=rows;
  }catch(e){
@@ -468,18 +508,20 @@ function updateNoticeSnapshotInfo(entry){
  if(!info)return;
  const key=JSON.stringify(cardBatchContext()),task=noticeSnapshotSave?.key===key?noticeSnapshotSave:null;
  const stale=!!entry?.snapshotDiffers;
- info.hidden=cardNoticeSource!=='snapshot'||!(entry?.snapshotAt||stale||task?.pending);
+ info.hidden=cardNoticeSource!=='snapshot'||!(entry?.snapshotAt||entry?.liveFallback||stale||task?.pending);
  if(info.hidden)return;
  const label=info.querySelector('span'),save=info.querySelector('button');
  const time=entry?.snapshotAt?snapshotHistoryTime(entry.snapshotAt):'';
  info.title=time?'스냅샷 저장 시각 '+time:'';
  info.classList.toggle('needs-update',stale);
- if(task?.pending)label.textContent='저장 중…';
+ if(entry?.liveFallback){label.textContent='최신 원본 사용 중';info.title='스냅샷 저장이 지연되어 확인한 원본으로 안내합니다.';}
+ else if(task?.pending)label.textContent='저장 중…';
  else if(stale)label.textContent=task?.failed?'저장 실패':'원본 변경';
  else{
   const at=new Date(entry.snapshotAt),day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(at);
   const prefix=day===noticeToday()?'':Number(day.slice(5,7))+'/'+Number(day.slice(8))+' ';
   label.textContent=prefix+new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at)+' 저장';
+  if(entry.verifiedVersion)info.title+=' · 최신 원본 확인 완료';
  }
  save.hidden=!stale;save.disabled=!!noticeSnapshotSave?.pending;
 }
@@ -579,7 +621,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
  if(!ready){
   const activePanel=document.getElementById('cardAlimtalkPanel');
   const reviewError=cardRosterError&&activePanel?.hidden===false&&activePanel.dataset.bulk==='true';
-  const notice=make('span',reviewError?'명단 확인 필요':cardRosterError||(cardRosterCache.get(rosterKey())?.retrying?'시간표 서버 응답이 늦어 한 번 더 확인하고 있습니다.':'')||((cardAudience==='student'?'학생':'학부모')+' 발송 기록 확인 중…'));notice.style.whiteSpace='pre-line';msg.append(notice);
+  const notice=make('span',reviewError?'명단 확인 필요':cardRosterError||(cardRosterCache.get(rosterKey())?.retrying==='origin'?'변경된 원본과 발송 명단을 갱신하고 있습니다.':cardRosterCache.get(rosterKey())?.retrying?'시간표 서버 응답이 늦어 한 번 더 확인하고 있습니다.':'')||((cardAudience==='student'?'학생':'학부모')+' 발송 기록 확인 중…'));notice.style.whiteSpace='pre-line';msg.append(notice);
   if(cardRosterError&&!reviewError){
    const retry=make('button','다시 확인');retry.type='button';retry.onclick=()=>reloadCardRoster();msg.append(retry);
    if(cardNoticeSource==='snapshot'&&['SNAPSHOT_REQUIRED','SNAPSHOT_OUTDATED'].includes(cardRosterErrorCode)){
