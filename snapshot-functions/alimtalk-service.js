@@ -128,8 +128,8 @@ function createService({authorize,loadDay,store,provider,now=Date.now,deadline=8
     if(!saved||(saved.kind||'daily-lessons')!==kind||saved.actor!==a.uid||saved.academyId!==a.academyId||saved.expires<=now())fail('PREVIEW_EXPIRED');
     if(saved.plan.snapshotDiffers)fail('SNAPSHOT_OUTDATED');
     if(!saved.plan.snapshotRef?.version)fail('PREVIEW_EXPIRED');
-    if(gridVersion&&saved.plan.snapshotRef&&gridVersion!==saved.plan.snapshotRef.version)fail('SNAPSHOT_OUTDATED');
     const fresh=await plan(a,saved.input,saved.plan.snapshotRef);
+    if(gridVersion&&gridVersion!==saved.plan.snapshotRef.version)fail('SNAPSHOT_OUTDATED');
     if(fresh.snapshotDiffers)fail('SNAPSHOT_OUTDATED');
     if(fresh.fingerprint!==saved.plan.fingerprint)return {changed:true,previous:publicPlan(saved.plan),current:publicPlan(fresh),requiresNewPreview:true};
     if(fresh.rows.some(r=>r.reasons.length))fail('HELD');

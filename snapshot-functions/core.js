@@ -110,6 +110,12 @@ async function save(db, snapshot, now = Date.now(), actor = {name:'자동 저장
     const old=await tx.get(ref);
     if (old.exists && old.data().capturedAt >= snapshot.capturedAt) return false;
     let previous;try{previous=old.exists?JSON.parse(old.data().json):null;}catch{previous=null;}
+    // Concurrent notice lookups for the same revision share one history entry.
+    if(actor.reuseCurrent && previous?.sheet===snapshot.sheet && previous.date===snapshot.date &&
+       previous.capturedAt===old.data().capturedAt && now-previous.capturedAt<=86400000 &&
+       previous.data?.version===snapshot.data.version){
+      try{validate(previous,now);return false;}catch{/* replace damaged cache */}
+    }
     const entry={savedAt:now,capturedAt:snapshot.capturedAt,date:snapshot.date,changes:changedCells(previous,snapshot),actor:String(actor.name||'관리자').slice(0,100),source:actor.source||'scheduled'};
     // A bounded metadata history commits atomically with the last known good snapshot.
     const entries=[entry,...(old.data()?.history||[])].slice(0,50);

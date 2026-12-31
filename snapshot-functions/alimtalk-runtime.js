@@ -58,20 +58,24 @@ function createNoticeReader(sourceUrl,request,now,readGrid,db){
    return payload.sheets;
   }
   const live=expectedSnapshot ? expectedSnapshot.source==='live' : preparation?.source==='live';
-  if(expectedSnapshot && live)sheetHint=expectedSnapshot.sheet;
-  if(expectedSnapshot && !live){
+  const reviewed=date>='2026-12-29' && !!(expectedSnapshot||preparation?.forDelivery);
+  const automatic=!!(expectedSnapshot||preparation?.forDelivery||preparation?.version||preparation?.source==='snapshot');
+  let saved;
+  if(expectedSnapshot){
    if(!expectedSnapshot.sheet || !expectedSnapshot.version)fail('PREVIEW_EXPIRED');
-   const saved=await savedPreparationGrid(db,date,expectedSnapshot.sheet,expectedSnapshot.version,now(),sourceUrl);
-   if(!saved || saved.snapshotDiffers)fail('SNAPSHOT_OUTDATED');
-   return saved;
+   sheetHint=expectedSnapshot.sheet;
   }
-  if(preparation && db && !live){
-   let saved;
+  if(db && !live && (expectedSnapshot||preparation)){
    try{
-    saved=await savedPreparationGrid(db,date,sheetHint,preparation.version,now(),sourceUrl);
+    saved=await savedPreparationGrid(db,date,sheetHint,expectedSnapshot?.version||preparation?.version,now(),sourceUrl);
    }catch(error){console.warn('noticeSnapshotFallback',{code:String(error.code||'STORAGE').slice(0,40)});}
-   if(saved)return saved;
-   if(preparation.source==='snapshot')fail('SNAPSHOT_REQUIRED');
+   // The hint can trigger a fresh read, but can never select the content to save.
+   // A calendar read without an explicit source stays read-only.
+   if(!reviewed && !preparation?.refresh && saved){
+    if(expectedSnapshot && saved.snapshotDiffers)fail('SNAPSHOT_OUTDATED');
+    if(!automatic || (!saved.snapshotDiffers && (preparation?.version||preparation?.source!=='snapshot')))return saved;
+   }
+   if(!sheetHint && saved)sheetHint=saved.sheet;
   }
   let sheet;
   try{
@@ -97,13 +101,39 @@ function createNoticeReader(sourceUrl,request,now,readGrid,db){
      if(expectedSnapshot && (sheet!==expectedSnapshot.sheet || snapshot.data.version!==expectedSnapshot.version))fail('LIVE_CHANGED');
      return {...snapshot,noticeLive:true};
     }
-    if(!preparation?.forDelivery)return snapshot;
-    // First notice for a day with no usable saved grid. Only persist the server export.
+    if(!automatic||!db)return snapshot;
+    // The signed gate supplies the complete grid and review from the same read.
+    // Never save the catalog, review holds, a local grid or a student projection.
     const {sourceSheets,...grid}=snapshot;
-    await core.save(db,grid,now(),{name:'알림톡 원본 확인',source:'notice-origin'});
-    const saved=await savedPreparationGrid(db,date,sheet,preparation.version,now(),sourceUrl);
-    if(!saved)fail('SNAPSHOT_OUTDATED');
-    return saved;
+    core.validate(grid,now());
+    if(grid.sheet!==sheet||grid.date!==date)fail('SOURCE_NOT_FRESH');
+    if(signal?.aborted)fail('ABORTED');
+    const matches=record=>record?.sheet===sheet && record.date===date && record.data.version===grid.data.version;
+    let at=matches(saved)?saved.capturedAt:null;
+    if(!at){
+     try{
+      const written=await core.save(db,grid,now(),{name:'알림톡 원본 확인',source:'notice-origin',reuseCurrent:true});
+      if(written)at=grid.capturedAt;
+      else{
+       // Another writer may have won. A different winner needs a new signed
+       // read, never a stale response combined with the winner's review.
+       const doc=(await db.collection(core.COLLECTION).doc(core.key(sheet,date)).get()).data();
+       const winner=doc && core.validate(JSON.parse(doc.json),now());
+       if(!matches(winner)||winner.capturedAt!==doc.capturedAt){
+        if(!attempt)continue;
+        fail('SNAPSHOT_OUTDATED');
+       }
+       at=winner.capturedAt;
+      }
+     }catch(error){
+      if(error.code==='SNAPSHOT_OUTDATED')throw error;
+      // A cache outage must not discard a verified export. Pin this plan to
+      // live verification, never claim that the snapshot was saved.
+      console.warn('noticeSnapshotWriteDeferred',{date});
+     }
+    }
+    if(expectedSnapshot && (sheet!==expectedSnapshot.sheet || grid.data.version!==expectedSnapshot.version))fail('SNAPSHOT_OUTDATED');
+    return at?{...grid,noticeSnapshotAt:at,noticeOriginChecked:true}:{...grid,noticeLive:true};
    }
    sheet=current;
   }
@@ -115,12 +145,13 @@ async function readReviewedNotice(readNotice,quality,date,signal,options){
  let check;
  const {sheetHint,preparation,expectedSnapshot}=options;
  const verify=date>='2026-12-29' && !!(expectedSnapshot||preparation?.forDelivery||preparation?.source==='live');
- const origin=verify?async input=>{
+ const checkOnRead=verify||date>='2026-12-29'&&!!(preparation?.version||preparation?.source==='snapshot');
+ const origin=checkOnRead?async input=>{
   check=await quality.noticeSource(input,true);
   return check.grid;
  }:undefined;
  const snapshot=await readNotice(date,signal,sheetHint,preparation,expectedSnapshot,origin);
- if(verify){
+ if(verify||check){
   if(!check)check=await quality.noticeSource({sheet:snapshot.sheet,date,signal},false);
   if(check.sheet!==snapshot.sheet||check.version!==snapshot.data.version)fail('SNAPSHOT_OUTDATED');
  }
@@ -187,11 +218,12 @@ function createRuntime({db,auth,sourceUrl,sourceSecret,apiKey,apiSecret,request,
   if(actor.academyId!=='banpo'||!rules.validDate(date))fail('FORBIDDEN');
   const read=()=>readReviewedNotice(readNotice,quality,date,signal,options);
   const [{snapshot,held},assignments]=await Promise.all([options.roster
-   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version,options.preparation?.source,!!options.preparation?.forDelivery]),read)
+   ?rosterGrid(JSON.stringify([sourceUrl,actor.academyId,date,options.sheetHint,options.preparation?.version,options.preparation?.source,!!options.preparation?.forDelivery,!!options.preparation?.refresh]),read)
    :read(),rs.dayAssignments(actor.academyId,date)]);
   const parsed=applyLessonReview(parseSnapshot(snapshot,now(),assignments),held);
   if(snapshot.noticeSnapshotAt){
    parsed.snapshotAt=snapshot.noticeSnapshotAt;
+   if(snapshot.noticeOriginChecked)parsed.noticeOriginChecked=true;
    parsed.snapshotRef={sheet:snapshot.sheet,version:snapshot.data.version};
   }
   if(snapshot.noticeLive)parsed.snapshotRef={sheet:snapshot.sheet,version:snapshot.data.version,source:'live'};
