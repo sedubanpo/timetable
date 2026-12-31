@@ -131,7 +131,7 @@ function tqNewDay_(book,date,names) {
   var d=new Date(date+"T00:00:00+09:00");
   if(d.getTime()<Date.now()-86400000||d.getTime()>Date.now()+100*86400000)throw Error("INVALID_DATE");
   var title=tqDayName_(date), parts=title.split("(")[0].split("/");
-  if(names.some(function(n){var m=n.match(/^(\d{1,2})\/(\d{1,2})(?!\d)/);return m&&+m[1]===+parts[0]&&+m[2]===+parts[1];}))throw Error("DAY_EXISTS");
+  if(names.filter(isOperatingSheet_).some(function(n){var m=n.match(/^(\d{1,2})\/(\d{1,2})(?!\d)/);return m&&+m[1]===+parts[0]&&+m[2]===+parts[1];}))throw Error("DAY_EXISTS");
   var tpl=book.getSheetByName(TQ_TEMPLATE_);
   if(!tpl||tpl.getMaxRows()!==146||tpl.getMaxColumns()!==73)throw Error("TEMPLATE_INVALID");
   var a=tpl.getRange(1,1,146,73),v=a.getDisplayValues(),f=a.getFormulas(),dv=a.getDataValidations();
@@ -276,17 +276,14 @@ function tqNoticeSource_(date,title,names,v,rules,applied,version,withGrid){
   if(withGrid){
     var at=Date.now(),grid=parseScheduleGrid_(applied.values,at,version);
     out.snapshots=[buildScheduleSnapshot_(grid,title,date,at)];
-    out.sheets=names.filter(function(n){return /^\d{1,2}\/\d{1,2}(?:\(|\s|$)/.test(n);});
+    out.sheets=tqCalendarSheets_(names);
   }
   return out;
 }
 // A staff review already has the current tab list. Share only timetable titles
 // so the two date pickers can discard a renamed copy without another sheet read.
 function tqCalendarSheets_(names){
-  return names.filter(function(n){
-    return /^\d{1,2}\/\d{1,2}(?=$|\([일월화수목금토]\)|[ _-]|의 원본)/.test(n) &&
-      !/-엑세스|업무|데이터|@|정리|상담|조사|학교\s*일정|현황|집계|명단|통계/.test(n);
-  });
+  return names.filter(isOperatingSheet_);
 }
 function tqRequest_(e,secret){
   if(secret.length<32||typeof e.body!=="string"||e.body.length>150000||typeof e.signature!=="string")throw Error("UNAUTHORIZED");
@@ -307,8 +304,8 @@ function tqRequest_(e,secret){
       cache.put("TQ_"+a.nonce,"1",200);
     }
     if(a.op==="new")return tqNewDay_(book,a.date,names);
-    var sheet=book.getSheetByName(a.sheet),matched=names.filter(function(n){return !/원본|사본|가안|초안/.test(n);});
-    if(!sheet||!a.sheet||a.sheet!==attendanceSheetForDate_(a.date,matched,Date.now()))throw Error("INVALID_SHEET");
+    var sheet=book.getSheetByName(a.sheet);
+    if(!sheet||!a.sheet||a.sheet!==attendanceSheetForDate_(a.date,names,Date.now()))throw Error("INVALID_SHEET");
     var p=PropertiesService.getScriptProperties();
     if(a.op==="sync"&&a.force&&a.date>="2026-12-29"){
       var marker=sheet.getRange("X1");

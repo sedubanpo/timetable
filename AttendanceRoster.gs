@@ -40,8 +40,8 @@ function attendanceSheetForDate_(date, names, now) {
   }).sort(function(a,b) { return Math.abs(a-now) - Math.abs(b-now); })[0];
   if (!nearest || nearest.getTime() !== target.getTime() || year < 2000) return "";
   var matches = names.filter(function(name) {
-    var parts = name.trim().match(/^(\d{1,2})\/(\d{1,2})(?=\s|\(|$)/);
-    return parts && Number(parts[1]) === month && Number(parts[2]) === day && !/업무|데이터|엑세스|@/.test(name);
+    var parts = isOperatingSheet_(name) && name.match(/^(\d{1,2})\/(\d{1,2})/);
+    return parts && Number(parts[1]) === month && Number(parts[2]) === day;
   });
   if (matches.length > 1) throw new Error("AMBIGUOUS_SHEET");
   if (!matches.length) return "";

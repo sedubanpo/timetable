@@ -4137,7 +4137,7 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
   }
   // Each grid cell is scoped before adjacent lessons are merged. Only a dated
   // heading starts a new entry; dates mentioned inside an explanation do not.
-  function timeNoteForDate(note,date){
+  function timeNoteForDate(note,date,keepHeading){
     const text=String(note||'').trim();
     if(!text||!validDate(date))return text;
     const heading=/(?:^|[;,，\n]|\s+\/\s+)\s*(?:(\d{4})-(\d{1,2})-(\d{1,2})|(?:(\d{4})\s*[/년]\s*)?(\d{1,2})\s*[/월]\s*(\d{1,2})일?)(?!\d)(?:\s*\([월화수목금토일](?:요일)?\))?/g;
@@ -4159,7 +4159,7 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
       const effectiveUntil=/^\s*까지/.test(body)&&date<=key;
       const oneDayOnly=body.includes('오늘만');
       // Keep ambiguous date ranges for review rather than discard an applicable instruction.
-      if(!validDate(key)||key===date||/^\s*[-~～–]/.test(body)||(!oneDayOnly&&(effectiveFrom||effectiveUntil)))kept.push(body);
+      if(!validDate(key)||key===date||/^\s*[-~～–]/.test(body)||(!oneDayOnly&&(effectiveFrom||effectiveUntil)))kept.push(keepHeading ? entry[0]+body : body);
     });
     return kept.join(' ').trim();
   }
@@ -4198,8 +4198,14 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
       (spec.hours===undefined||block.end-block.start===spec.hours*60)));
     return matched.every(list=>list.length===1)&&matched.some(list=>list[0].sourceIds.includes(sourceId));
   }
+  function isOperatingSheet(name){
+    var m = String(name || "").match(/^(\d{1,2})\/(\d{1,2})(?:\([일월화수목금토](?:요일)?\))?(?:[ _-]*직보)?\s*$/);
+    if (!m) return false;
+    var month = Number(m[1]), day = Number(m[2]);
+    return month >= 1 && month <= 12 && day >= 1 && day <= new Date(2000,month,0).getDate();
+  }
   function isBackupSheet(name){
-    return /^\s*\d{1,2}\/\d{1,2}.*원본/.test(String(name||''));
+    return /^\s*\d{1,2}\/\d{1,2}/.test(String(name||'')) && !isOperatingSheet(name);
   }
   function readTimeNote(note,status,date,minuteStep=30){
     note=timeNoteForDate(note,date);
@@ -4390,7 +4396,7 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
     return label;
   }
   function mask(phone){return /^010\d{8}$/.test(phone)?phone.slice(0,3)+'-****-'+phone.slice(-4):'번호 확인 필요';}
-  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,noticeStudentText,parseRoomLabel,isKisJejuGrade,internationalSchoolGrade,isRemoteType,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,isBackupSheet,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
+  return {templateId,pfId,templateName,content,labels,historyLabel,studentNameKey,studentNameSpellings,noticeStudentText,parseRoomLabel,isKisJejuGrade,internationalSchoolGrade,isRemoteType,parseLessonHeader,exclusion,isRetakerLabel,isEducationOfficeYear,isHomeschoolLabel,directorySchoolKey,isOperatingSheet,isBackupSheet,timeNoteForDate,scheduleStatus,readTimeNote,applyTimeNotes,isSaturdayChoiceNote,cardTimeRange,lessonStatusLabel,normalize,formatLesson,compose,verifyTemplate,mask,validDate};
 });
 </script>
 <script>(function(root){
@@ -8205,15 +8211,9 @@ root.TimetableNoticeContactsUI={mount};
         if (isTeacherViewActive()) {
           source = teacherCalendarReady ? teacherCalendarSheets : availableSheets;
         }
-        // Apply the account's visibility rules first. Never hide a day's only accessible sheet.
-        var visible = (source || []).filter(function(name) {
+        // Also filter old cached catalogs, even if all we have is a copy.
+        return (source || []).filter(function(name) {
           return timetableTabKey(name) && !shouldHideTeacherCopySheet(name) && !shouldHideLookupCopySheet(name);
-        });
-        var activeDates = new Set(visible.filter(function(name) {
-          return !TimetableAlimtalk.isBackupSheet(name);
-        }).map(function(name) { return getSheetDateKey(name.trim()); }).filter(Boolean));
-        return visible.filter(function(name) {
-          return !TimetableAlimtalk.isBackupSheet(name) || !activeDates.has(getSheetDateKey(name.trim()));
         });
       }
       function populateMainSheetSelector(preferredValue, keepDisplayedSheet) {
@@ -8709,10 +8709,7 @@ root.TimetableNoticeContactsUI={mount};
       // Sheet discovery also returns administrative tabs. Keep the raw list for other tools.
       function timetableTabKey(name) {
         var text = String(name || "").trim();
-        var date = text.match(/^(\d{1,2})\/(\d{1,2})(?=$|\([일월화수목금토]\)|[ _-]|의 원본)/);
-        if (!date || /정리|상담|조사|학교\s*일정|현황|집계|명단|통계/.test(text)) return "";
-        var month = Number(date[1]), day = Number(date[2]);
-        return month >= 1 && month <= 12 && day >= 1 && day <= new Date(2000,month,0).getDate() ? month + "-" + day : "";
+        return TimetableAlimtalk.isOperatingSheet(text) ? getSheetDateKey(text) : "";
       }
       function getTodaySheetNameFromMap(map) {
         var now = new Date();
@@ -10631,12 +10628,17 @@ root.TimetableNoticeContactsUI={mount};
       function closeSelectionModal() { document.getElementById('selectionModal').style.display = 'none'; }
       function copyMessage(){ var t=document.getElementById("generatedMsg"); t.select(); document.execCommand("copy"); alert("복사 완료!"); }
       function closeMsgModal(){ document.getElementById('messageModal').style.display='none'; }
-      function parseStudentRawText(rawText) {
+      function parseStudentRawText(rawText, lessonDate) {
         var text = String(rawText || "").replace("확인필요", "").trim();
         var chunks = text.match(/\S+\s*/g) || [];
         var tokens = chunks.map(function(part){ return part.trimEnd(); });
         var name = TimetableAlimtalk.studentNameKey(tokens[0]);
-        var status = detectStudentStatusFromTokens(tokens.slice(1)) || detectStudentStatus(text);
+        // A dated memo may mention last week's cancellation, late arrival or makeup.
+        var memoAt = lessonDate ? tokens.findIndex(function(t, i) {
+          return i > 0 && /^(?:\d{4}-\d{1,2}-\d{1,2}|(?:\d{4}[/년])?\d{1,2}[/월]\d{1,2})(?!\d)/.test(t);
+        }) : -1;
+        var fields = memoAt < 0 ? tokens : tokens.slice(0,memoAt);
+        var status = detectStudentStatusFromTokens(fields.slice(1)) || detectStudentStatus(fields.join(" "));
         status = normalizeStatusLabel(status);
         var school = "";
         var noteTokens = [];
@@ -10644,6 +10646,7 @@ root.TimetableNoticeContactsUI={mount};
         for (var i = 1; i < tokens.length; i++) {
           var tk = tokens[i];
           if (!tk) continue;
+          if (i === memoAt) break;
           // Only the school token immediately after the name can supply a G1–G12 grade.
           var international = i === 1 && internationalSchoolGrade(tk);
           if (international) {
@@ -10655,7 +10658,7 @@ root.TimetableNoticeContactsUI={mount};
             school = "재수생";
             continue;
           }
-          if (!statusConsumed && status && normalizeStatusLabel(tk) === status) {
+          if (!statusConsumed && status && (normalizeStatusLabel(tk) === status || (tk === "결석보강" && status === "보강"))) {
             statusConsumed = true;
             continue;
           }
@@ -10670,7 +10673,11 @@ root.TimetableNoticeContactsUI={mount};
           }
           noteTokens.push(chunks[i]);
         }
-        var noteText = normalizeNoticeText(noteTokens.join("").trim());
+        // Scope each original memo before normalizeNoticeText removes its date.
+        // Even a leftover status or school label must not hide a dated heading.
+        var prefix = noteTokens.join("");
+        var dated = memoAt < 0 ? "" : chunks.slice(memoAt).join("");
+        var noteText = normalizeNoticeText(prefix + TimetableAlimtalk.timeNoteForDate(dated, lessonDate, true));
         if ((!status || status === "정규" || status === "보강" || status === "보충" || status === "오늘만") && /(지각|늦게|\d{1,2}:\d{2}\s*등원\s*예정|등원\s*예정|등원예정)/.test(noteText)) {
           status = "지각";
         }
@@ -10679,7 +10686,8 @@ root.TimetableNoticeContactsUI={mount};
           school: school,
           status: status,
           note: noteText,
-          sourceNote: noteTokens.join(""),
+          sourceNote: prefix + dated,
+          fields: fields.join(" "),
           full: text
         };
 	      }
@@ -17529,7 +17537,17 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
         });
         return scheduleExportPending;
       }
-      function buildScheduleHoursRows(sourceData, sheetName, forIntranet) {
+      function buildScheduleHoursRows(sourceData, sheetName, forIntranet, lessonDate) {
+        // Server supplies the exact ISO date. Local exports infer the closest KST year.
+        if (!lessonDate) {
+          var md = String(sheetName || "").match(/^(\d{1,2})\/(\d{1,2})/);
+          if (md) {
+            var now = Date.now() + 9 * 3600000, year = new Date(now).getUTCFullYear();
+            var dates = [year-1,year,year+1].map(function(y) { return Date.UTC(y, +md[1]-1, +md[2]); });
+            dates.sort(function(a,b) { return Math.abs(a-now)-Math.abs(b-now); });
+            lessonDate = new Date(dates[0]).toISOString().slice(0,10);
+          }
+        }
         var dateMatch = sheetName.match(/(\d+\/\d+\([가-힣]\))/);
         var dateStr = dateMatch ? dateMatch[1] : sheetName;
         var rawEntries = [];
@@ -17557,12 +17575,12 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
               var rawText = String(text || "").trim();
               if (!rawText || isTeacherHeader(rawText)) return;
 
-              var parsed = parseStudentRawText(rawText);
+              var parsed = parseStudentRawText(rawText, lessonDate);
               if (!parsed.name || shouldHideStatus(parsed.status)) return;
 
               var subject = subjectName || (/자습|자기주도/.test(rawText) ? "자습" : "수업");
               var classType = normalizeExportClassType(typeInfo, subject);
-              var sourceStatus = normalizeStatusLabel(detectStudentStatusFromTokens(rawText.split(/\s+/).slice(1)));
+              var sourceStatus = normalizeStatusLabel(detectStudentStatusFromTokens((parsed.fields || rawText).split(/\s+/).slice(1)));
               var attendance = mapExportAttendanceStatus(sourceStatus === "보충" || sourceStatus === "보강" ? sourceStatus : parsed.status);
               var schoolName = normalizeSchoolNameForExport(parsed.school || parsed.full);
               var review = "";
@@ -17570,7 +17588,7 @@ function card(s){const lessons=mergedLessons(s);const colors=cardLessonColors(le
                 if (/^(자습|자기주도학습|자율학습)$/.test(subject) || parsed.status === "자습") return;
                 if (ambiguousHeader) review = "수업 정보가 한 칸에 여러 개 있습니다.";
                 else if (!teacherName || !subjectName) review = "과목이나 강사를 확인해 주세요.";
-                else if (attendance === "출석" && /(?:^|\s)(결석|취소|프리|결석보강|무료)(?=\s|$)/.test(rawText)) {
+                else if (attendance === "출석" && /(?:^|\s)(결석|취소|프리|결석보강|무료)(?=\s|$)/.test(parsed.fields || rawText)) {
                   review = "출결과 수업 유형을 확인해 주세요.";
                 }
                 // Preserve the grade, including international school years, until student matching.

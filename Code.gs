@@ -11,8 +11,8 @@ var SCHEDULE_END_HOUR = 23;
 var DASHBOARD_ADMIN_SESSION_PREFIX = "TEACHER_DASHBOARD_ADMIN_SESSION_V1_";
 var DASHBOARD_ADMIN_SESSION_TTL_SECONDS = 86400;
 var DASHBOARD_ADMIN_SESSION_CACHE_TTL_SECONDS = 21600;
-var SCHEDULE_SHEET_NAMES_CACHE_KEY = "SCHEDULE_SHEET_NAMES_V1";
-var SCHEDULE_SHEET_NAMES_CACHE_TTL_SECONDS = 300;
+var SCHEDULE_SHEET_NAMES_CACHE_KEY = "SCHEDULE_SHEET_NAMES_V2";
+var SCHEDULE_SHEET_NAMES_CACHE_TTL_SECONDS = 30;
 
 function doGet(e) {
   var params = (e && e.parameter) ? e.parameter : {};
@@ -43,7 +43,7 @@ function doPost(e) {
     var request = JSON.parse(envelope.body);
     if (request.action !== "snapshot_export" || Math.abs(Date.now() - Number(request.issuedAt)) > 120000 || !isFinite(Number(request.issuedAt))) throw new Error("UNAUTHORIZED");
     var snapshots = exportScheduleSnapshots_(String(request.sheet || ""));
-    return jsonOutput_({ ok:true, snapshots:snapshots, sheets:getSheetNames(), catalogCapturedAt:Date.now() });
+    return jsonOutput_({ ok:true, snapshots:snapshots, sheets:getSheetNames().filter(isOperatingSheet_), catalogCapturedAt:Date.now() });
   } catch (error) {
     var allowed=["UNAUTHORIZED","INVALID_SHEET","AMBIGUOUS_SHEET","NO_SHEETS","INCOMPLETE_GRID"];
     return jsonOutput_({ ok:false, error:allowed.indexOf(error.message)>=0?error.message:"SNAPSHOT_EXPORT_FAILED" });
@@ -67,9 +67,9 @@ function issueSnapshotLookupToken_() {
 }
 
 function exportScheduleSnapshots_(requestedSheet) {
-  var now = new Date(), names = getSheetNames(), targets = [], ambiguous = false;
+  var now = new Date(), names = getSheetNames(true).filter(isOperatingSheet_), targets = [], ambiguous = false;
   if (requestedSheet) {
-    if (names.indexOf(requestedSheet) < 0 || !/^\d{1,2}\/\d{1,2}(?:\(|\s|$)/.test(requestedSheet)) throw new Error("INVALID_SHEET");
+    if (names.indexOf(requestedSheet) < 0) throw new Error("INVALID_SHEET");
     var parts = requestedSheet.match(/^(\d{1,2})\/(\d{1,2})/), year = Number(Utilities.formatDate(now,"Asia/Seoul","yyyy"));
     var candidates = [year-1,year,year+1].map(function(y){return new Date(Date.UTC(y,Number(parts[1])-1,Number(parts[2]),-9));});
     candidates.sort(function(a,b){return Math.abs(a-now)-Math.abs(b-now);});
@@ -79,7 +79,7 @@ function exportScheduleSnapshots_(requestedSheet) {
       var date = new Date(now.getTime()+d*86400000), prefix=Utilities.formatDate(date,"Asia/Seoul","M/d");
       var matches = names.filter(function(name) {
         // Match the same M/d and MM/dd forms as the snapshot reader.
-        var match = name.match(/^(\d{1,2})\/(\d{1,2})(?:\(|\s|$)/);
+        var match = name.match(/^(\d{1,2})\/(\d{1,2})/);
         return match && Number(match[1]) + "/" + Number(match[2]) === prefix;
       });
       // Keep both tabs in the catalog for review, but read neither.
@@ -126,7 +126,7 @@ function buildScheduleSnapshot_(base,sheet,date,capturedAt) {
 
 // Only attach to an authenticated, unfiltered administrator response. No extra sheet read.
 function attachSnapshotReceipt_(base,sheet) {
-  if (!base || base.error || !base.version || !isFinite(base.capturedAt)) return base;
+  if (!isOperatingSheet_(sheet) || !base || base.error || !base.version || !isFinite(base.capturedAt)) return base;
   try {
     var secret=PropertiesService.getScriptProperties().getProperty("TIMETABLE_SNAPSHOT_SECRET") || "";
     if (secret.length<32) return base;
@@ -1007,7 +1007,7 @@ function getTeacherSheetNames(teacherName, forceRefresh) {
     if (!selectedTeacher) return getSheetNames();
 
     var cache = CacheService.getScriptCache();
-    var cacheKey = "TEACHER_SHEETS_V4_" + selectedTeacher;
+    var cacheKey = "TEACHER_SHEETS_V5_" + selectedTeacher;
     if (!forceRefresh) {
       var cached = scheduleCacheGet_(cache, cacheKey);
       if (cached) {
@@ -1377,10 +1377,18 @@ function setStudentCardSentStatus_(sheetName, studentName, sent, loginId) {
   throw error;
 }
 
-function getSheetNames() {
+// Same grammar as the staff/notice contract. A reference alone is never a timetable.
+function isOperatingSheet_(name){
+  var m = String(name || "").match(/^(\d{1,2})\/(\d{1,2})(?:\([일월화수목금토](?:요일)?\))?(?:[ _-]*직보)?\s*$/);
+  if (!m) return false;
+  var month = Number(m[1]), day = Number(m[2]);
+  return month >= 1 && month <= 12 && day >= 1 && day <= new Date(2000,month,0).getDate();
+}
+
+function getSheetNames(fresh) {
   try {
     var cache = CacheService.getScriptCache();
-    var cached = scheduleCacheGet_(cache, SCHEDULE_SHEET_NAMES_CACHE_KEY);
+    var cached = !fresh && scheduleCacheGet_(cache, SCHEDULE_SHEET_NAMES_CACHE_KEY);
     if (cached) {
       try {
         var parsed = JSON.parse(cached);
@@ -1391,6 +1399,7 @@ function getSheetNames() {
     var names = ss.getSheets()
       .map(function(s) { return s.getName(); })
       .filter(function(n) { 
+        if (/^\s*\d{1,2}\/\d{1,2}/.test(n)) return isOperatingSheet_(n);
         return !n.includes("-엑세스") && !n.includes("업무") && !n.includes("데이터") && !n.includes("@") && (n.match(/\d/) !== null); 
       });
     if (names.length) scheduleCachePut_(cache, SCHEDULE_SHEET_NAMES_CACHE_KEY, JSON.stringify(names), SCHEDULE_SHEET_NAMES_CACHE_TTL_SECONDS);
