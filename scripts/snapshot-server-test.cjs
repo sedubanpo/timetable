@@ -19,6 +19,58 @@ assert.equal(c.doPost(request(JSON.stringify({action:'snapshot_export',issuedAt:
 const token=c.issueSnapshotLookupToken_();assert.equal(core.verifyLookup(token,secret,now).role,'LOOKUP');
 c.getFixedGridData=()=>({error:'unavailable'});assert.equal(c.doPost(request(body)).ok,false);
 console.log('PASS signed POST export, forced origin reads, today/tomorrow, expiry, failed export, anonymized rooms and cross-runtime lookup signature');
+// A scheduled export spans two KST dates. One ambiguous day must not
+// suppress the other day, or cause any read of the ambiguous sheets.
+{
+  let at = Date.parse('2026-12-31T23:59:59+09:00');
+  class SeoulClock extends Date {
+    constructor(...args) { super(...(args.length ? args : [at])); }
+    static now() { return at; }
+  }
+  const warnings = [], opened = [];
+  const gas = vm.createContext({
+    Date: SeoulClock, Utilities: c.Utilities, PropertiesService: c.PropertiesService,
+    console: {warn: message => warnings.push(message)}
+  });
+  vm.runInContext(fs.readFileSync('Code.gs', 'utf8'), gas);
+  gas.jsonOutput_ = value => value;
+  gas.getFixedGridData = (name, force) => {
+    assert.equal(force, true);
+    opened.push(name);
+    return {headers:['1강의실'], grid:{}, version:'new-year', capturedAt:at};
+  };
+  function run(names, sheet = '') {
+    opened.length = warnings.length = 0;
+    gas.getSheetNames = () => names;
+    const response = gas.doPost(request(JSON.stringify({action:'snapshot_export', issuedAt:at, sheet})));
+    if (!response.ok) return response.error;
+    assert.deepEqual(response.sheets, names, 'preserve the full review catalog');
+    return Array.from(response.snapshots, item => core.validate(item, at).date);
+  }
+
+  const dec = '12/31(목)', jan = '1/1(금)', next = '1/2(토)';
+  const names = [dec, jan, '참고용 1/1(금) 이전', next, '1/2(토) 복사', '1/10(일)'];
+  assert.deepEqual(run(names), ['2026-12-31', '2027-01-01']);
+  assert.deepEqual(opened, [dec, jan]);
+  at = Date.parse('2027-01-01T00:00:00+09:00');
+  assert.deepEqual(run(names), ['2027-01-01']);
+  assert.deepEqual(opened, [jan]);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /AMBIGUOUS_SHEET 1\/2$/);
+  assert.deepEqual(run([jan, '01/01(금) 복사', next]), ['2027-01-02']);
+  assert.deepEqual(opened, [next]);
+  assert.equal(run([...names, '1/1(금) 복사']), 'AMBIGUOUS_SHEET');
+  assert.deepEqual(opened, []);
+  assert.equal(run([next, '1/2(토) 복사']), 'AMBIGUOUS_SHEET');
+  assert.deepEqual(opened, []);
+  assert.equal(run([dec]), 'NO_SHEETS');
+  assert.deepEqual(run([jan, next]), ['2027-01-01', '2027-01-02']);
+  assert.deepEqual(run(names, jan), ['2027-01-01']);
+  assert.deepEqual(opened, [jan]);
+  assert.equal(run(names, '참고용 1/1(금) 이전'), 'INVALID_SHEET');
+  assert.deepEqual(opened, []);
+  console.log('PASS scheduled snapshot isolation, KST year rollover, review catalog and explicit requests');
+}
 const base={headers:['1강의실'],version:'live',capturedAt:now-30000,grid:{13:[['개별 수학 가상T','합성 학생']]}};
 const signed=c.attachSnapshotReceipt_(base,'9/28(월)');assert(signed.snapshotReceipt);assert(!base.snapshotReceipt,'receipt must not mutate shared cache');
 const verified=core.verifyReceipt(signed.snapshotReceipt,secret,'9/28(월)',now);assert.equal(verified.data.version,'live');assert.equal(verified.capturedAt,now-30000,'receipt preserves read time instead of signing time');assert(!JSON.stringify(verified.rooms).includes('합성 학생'));
