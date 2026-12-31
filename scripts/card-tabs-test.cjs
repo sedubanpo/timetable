@@ -93,7 +93,7 @@ test('an outdated bulk snapshot clears both the pending roster and its loading s
  w.openCardBulk('unsent');
  await new Promise(r=>setImmediate(r));
  assert.equal(document.getElementById('studentImageList').getAttribute('aria-busy'),'false');
- assert.match(document.getElementById('cardAlimtalkPanel').textContent,/실시간으로 전환/);
+ assert.match(document.getElementById('cardAlimtalkPanel').textContent,/최신 명단과 본문/);
  assert.equal(document.querySelector('#batchRosterStatus .batch-orbit'),null);
 });
 
@@ -203,7 +203,8 @@ for(const file of ['Index.html','docs/index.html']){
    const {action,input}=JSON.parse(init.body);
    calls.push([action,input.sourceMode,input.gridVersion]);
    const rows=[{name:'가학생',state:'unsent',studentId:'id0',policyPreview:'현재 수업 안내'}];
-   const body=input.sourceMode==='live'?{rows,liveGridVersion:'v3'}:{rows,snapshotAt:Date.now()-10000,snapshotDiffers:!!input.gridVersion&&input.gridVersion!=='v1'};
+   const body=input.sourceMode==='live'?{rows,liveGridVersion:'v3'}:
+    {rows,snapshotAt:Date.now()-10000,snapshotGridVersion:input.gridVersion||'v1',originChecked:true,snapshotDiffers:false};
    return {ok:true,json:async()=>body};
   };
   const reuse=()=>w.reloadCardRoster({reuse:true,background:true});
@@ -212,12 +213,13 @@ for(const file of ['Index.html','docs/index.html']){
   assert.doesNotMatch(label.textContent,/원본 변경/);
   evaluate("lastSuccessfulSchedule={session:'demo',sheet:currentSheetName,data:{version:'v2_T_filter'}}");
   await reuse();await reuse();
-  assert.match(label.textContent,/원본 변경/);
-  assert(d.querySelector('#rosterDetail .roster-live-action'));
-  assert.equal(d.querySelector('#rosterDetail [data-intent=send]'),null);
+  assert.doesNotMatch(label.textContent,/원본 변경/);
+  assert(!d.querySelector('#rosterDetail .roster-live-action'));
+  assert.equal(w.cardRosterCache.get(w.rosterKey()).snapshotGridVersion,'v2');
   evaluate("cardNoticeSource='live'");await reuse();
   evaluate("cardNoticeSource='snapshot'");await reuse();
-  assert.match(label.textContent,/원본 변경/);
+  assert.doesNotMatch(label.textContent,/원본 변경/);
+  assert.equal(w.cardRosterCache.get(w.rosterKey()).snapshotGridVersion,'v3');
   assert.deepEqual(calls,[
    ['batchRoster','snapshot',undefined],['batchRoster','snapshot','v2'],['batchRoster','live',undefined],['batchRoster','snapshot','v3']
   ]);

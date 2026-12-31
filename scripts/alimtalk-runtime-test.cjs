@@ -162,7 +162,7 @@ test('overlapping roster source reads share work, and both success and failure r
  assert.equal(await rosterGrid('a',read),3);
 });
 
-test('notice preparation uses only the valid saved operating sheet and falls back on conflicts and labels different display versions',async()=>{
+test('notice preparation uses only the valid saved operating sheet and refreshes on conflicts and mismatched display versions',async()=>{
  const core=require('../snapshot-functions/core'),{createNoticeReader}=require('../snapshot-functions/alimtalk-runtime');
  const now=Date.UTC(2026,11,8),date='2026-12-08',sheet='12/8(화)_직보',backup=sheet+' 원본';
  function snapshot(name,at){
@@ -181,16 +181,18 @@ test('notice preparation uses only the valid saved operating sheet and falls bac
    calls++;return {...snapshot(sheet,now),sourceSheets:[sheet,backup]};
   },memoryDb(seed));
   const result=await readNotice(date,undefined,sheet,options);
-  if(options.version)assert.equal(result.snapshotDiffers,true);
+  if(options.version)assert(!result.snapshotDiffers);
   return [result.noticeSnapshotAt,calls];
  }
  assert.deepEqual(await read([{name:backup},{name:sheet}]),[now,0]);
- assert.deepEqual(await read([{name:sheet}],{source:'snapshot'}),[now,0]);
+ assert.deepEqual(await read([{name:sheet}],{source:'snapshot'}),[now,1]);
+ assert.deepEqual(await read([{name:sheet}],{source:'snapshot',version:'v1'}),[now,0]);
+ assert.deepEqual(await read([{name:sheet}],{source:'snapshot',version:'v2'}),[now,1]);
  assert.deepEqual(await read([{name:sheet}],{source:'live'}),[undefined,1]);
- await assert.rejects(read([],{source:'snapshot'}),{code:'SNAPSHOT_REQUIRED'});
+ assert.deepEqual(await read([],{source:'snapshot'}),[now,1]);
  for(const rows of [[],[{name:backup}],[{name:sheet,at:now-86400001}],[{name:sheet,json:'{}'}],[{name:sheet},{name:'12/08(화)'}]])
   assert.deepEqual(await read(rows),[undefined,1]);
- assert.deepEqual(await read([{name:sheet}],{version:'v2'}),[now,0]);
+ assert.deepEqual(await read([{name:sheet}],{version:'v2'}),[now,1]);
  assert.deepEqual(await read([{name:sheet}],{},[sheet,'12/8(화) 가안','12/8(화)_참고용']),[now,0]);
  assert.deepEqual(await read([{name:sheet}],{},[sheet,'12/8(화)']),[undefined,1]);
 });
@@ -206,4 +208,115 @@ test('live preflight re-reads the signed source and refuses a revision changed s
  assert.equal((await reader(date,undefined,undefined,undefined,pin)).data.version,version);
  version='second';await assert.rejects(reader(date,undefined,undefined,undefined,pin),{code:'LIVE_CHANGED'});
  assert.equal(reads,3);
+});
+
+function autoSnapshotFixture(){
+ const core=require('../snapshot-functions/core'),{createNoticeReader,readReviewedNotice}=require('../snapshot-functions/alimtalk-runtime');
+ const date='2027-01-01',sheet='1/1(금)',ref=sheet+'_지난주 참고용';
+ let clock=Date.parse('2026-12-31T12:41:00Z');
+ const db=memoryDb({}),record=db.collection(core.COLLECTION).doc(core.key(sheet,date));
+ const state={version:'v1',names:[sheet,ref],reads:0};
+ const grid=(version,at)=>({
+  schema:1,sheet,date,capturedAt:at,data:{headers:['1강의실'],version,grid:Object.fromEntries(Array.from({length:16},(_,i)=>[i+8,[i===8?['수학 1:1 모의T','예시생 예시중1 정규']:[]]]))},
+  owners:Object.fromEntries(Array.from({length:16},(_,i)=>[i+8,[[]]])),rooms:{rooms:['1강의실'],rows:[]}
+ });
+ const read=createNoticeReader('mock:'+Math.random(),async()=>({ok:true,json:async()=>({ok:true,sheets:state.names})}),()=>clock,()=>assert.fail('use signed gate'),db);
+ const quality={noticeSource:async(input,withGrid)=>{
+  assert.equal(input.sheet,sheet);assert.equal(input.date,date);assert.equal(withGrid,true);state.reads++;
+  if(state.error)throw Object.assign(Error(),{code:state.error});
+  const version=state.version,snapshot=grid(version,++clock);
+  if(state.race){state.race=false;state.version='v3';await core.save(db,grid('v3',++clock),clock);}
+  if(state.invalid)snapshot.data.grid[16]=[];
+  return {sheet,version,held:new Set(['예시생']),grid:{...snapshot,sourceSheets:state.names}};
+ }};
+ const run=(preparation,expectedSnapshot)=>readReviewedNotice(read,quality,date,undefined,{sheetHint:sheet,preparation,expectedSnapshot});
+ return {state,db,record,run,sheet,seed:()=>core.save(db,grid('v1',clock-1000),clock)};
+}
+test('signed auto refresh pins the latest version, retains holds privately, deduplicates and invalidates old tickets',async()=>{
+ const {state,run,record,sheet,seed}=autoSnapshotFixture();await seed();
+ const mode={source:'snapshot',version:'v1'};
+ const hit=await run(mode);assert.equal(hit.snapshot.data.version,'v1');assert.equal(state.reads,0);
+ state.version='v2';
+ const [first,second]=await Promise.all([run({...mode,version:'v2'}),run({...mode,forDelivery:true})]);
+ for(const {snapshot,held} of [first,second]){
+  assert.equal(snapshot.data.version,'v2');assert(snapshot.noticeOriginChecked);assert(snapshot.noticeSnapshotAt);
+  assert.deepEqual([...held],['예시생']);assert(!snapshot.snapshotDiffers);
+ }
+ const stored=(await record.get()).data();assert.equal(stored.history.length,2);
+ assert.equal(stored.history[0].source,'notice-origin');
+ assert(!/sourceSheets|noticeOrigin|held|참고용/.test(stored.json));
+ const pin={sheet,version:'v2'};
+ const checked=await run(undefined,pin);assert.equal(checked.snapshot.noticeSnapshotAt,stored.capturedAt);
+ assert.equal((await record.get()).data().history.length,2);
+ state.version='v3';
+ await assert.rejects(run(undefined,pin),{code:'SNAPSHOT_OUTDATED'});
+ assert.equal(JSON.parse((await record.get()).data().json).data.version,'v3');
+ const fresh=await run({...mode,forDelivery:true});assert.equal(fresh.snapshot.data.version,'v3');
+ assert(!fresh.snapshot.snapshotDiffers);assert.equal((await record.get()).data().history.length,3);
+});
+test('missing snapshot is populated on demand, explicit live stays read-only and a late writer cannot roll back a newer revision',async()=>{
+ const {state,run,record}=autoSnapshotFixture();
+ await run({source:'live'});assert(!(await record.get()).exists);
+ const created=await run({source:'snapshot'});assert(created.snapshot.noticeSnapshotAt);
+ state.race=true;state.version='v2';
+ const result=await run({source:'snapshot',version:'v2'});
+ assert.equal(result.snapshot.data.version,'v3');assert.equal((await record.get()).data().history.length,2);
+});
+test('stale source failures and ambiguous tabs leave the last good copy intact, a write outage uses pinned live data',async()=>{
+ const {db,run,record,seed,state,sheet}=autoSnapshotFixture();await seed();
+ state.version='v2';const mode={source:'snapshot',version:'v2'};
+ state.error='SOURCE_TIMEOUT';await assert.rejects(run(mode),{code:'SOURCE_TIMEOUT'});delete state.error;
+ state.names.push(sheet+'_직보');await assert.rejects(run(mode),{code:'SOURCE_SHEET_UNCONFIRMED'});state.names.pop();
+ state.invalid=true;await assert.rejects(run(mode),{code:'INVALID_SNAPSHOT'});state.invalid=false;
+ db.runTransaction=async()=>{throw Error('storage offline');};
+ const fallback=await run(mode);assert(fallback.snapshot.noticeLive);assert.equal(fallback.snapshot.data.version,'v2');assert(!fallback.snapshot.noticeSnapshotAt);
+ assert.equal(JSON.parse((await record.get()).data().json).data.version,'v1');
+ state.version='v3';await assert.rejects(run(undefined,{source:'live',sheet,version:'v2'}),{code:'LIVE_CHANGED'});
+});
+test('staff HTTP roster, parent and pupil previews and read-only batch check follow the same fresh source without a send',async()=>{
+ const core=require('../snapshot-functions/core');
+ const date='2027-01-01',sheet='1/1(금)',ref=sheet+' 참고용';
+ let time=Date.parse('2026-12-31T12:44:00Z'),room='1강의실',reads=0;
+ const hours=()=>Object.fromEntries(Array.from({length:16},(_,i)=>[i+8,[[]]]));
+ const snapshot=()=>{
+  const grid=hours(),owners=hours();
+  grid[16]=[['수학 1:1 가상T','가학생 가상중2 정규']];owners[16]=[['가상T']];
+  return {schema:1,sheet,date,capturedAt:time,data:{headers:[room],version:'v'+room[0],grid},owners,rooms:{rooms:[room],rows:[]}};
+ };
+ const db=memoryDb({'users/admin':{status:'ACTIVE',role:'ADMIN'},'userAppAccess/admin':{apps:{deskPortal:true,liveTimetable:true}},'intranetStaffScopes/admin':{enabled:true,campusId:'banpo'},
+  'liveTimetableSnapshotJobs/catalog':{sheets:[sheet,ref],capturedAt:time},
+  'students/s1':{name:'가학생',school:'가상중',grade:'2',studentContact:'01000000003',status:'ACTIVE',motherContact:'01000000001'}});
+ await core.save(db,snapshot(),time);room='2강의실';
+ const request=async(url,options)=>{
+  if(url.includes('/macros/')){
+   const envelope=JSON.parse(options.body),args=JSON.parse(envelope.body);
+   assert.equal(args.op,'gate');assert.equal(args.sheet,sheet);assert.equal(args.withGrid,true);
+   reads++;
+   return {ok:true,json:async()=>({ok:true,heldNames:[],version:snapshot().data.version,sheets:[ref,sheet],snapshots:[snapshot()]})};
+  }
+  assert.equal(options.method,'GET','no provider writes allowed');
+  return {ok:true,json:async()=>({templateId:R.templateId,channelId:R.pfId,name:R.templateName,status:'APPROVED',content:R.content})};
+ };
+ const handler=createRuntime({db,auth:{verifyIdToken:async()=>({uid:'admin'})},sourceUrl:'https://script.google.com/macros/s/mock/exec',sourceSecret:'x'.repeat(32),apiKey:'test',apiSecret:'test',fallbackFrom:'0212345678',request,now:()=>time});
+ const api=async(action,input)=>{
+  time+=1000;let response;
+  await handler({method:'POST',headers:{authorization:'Bearer synthetic','content-type':'application/json'},body:{action,input}}, {set(){},status(){return this;},json(v){response=v;return this;}});
+  return response;
+ };
+ const ctx={date,audience:'guardian',mode:'unsent',sourceMode:'snapshot',sheetHint:sheet,gridVersion:'v2'};
+ const roster=await api('batchRoster',ctx);assert.equal(roster.snapshotGridVersion,'v2');assert.equal(roster.snapshotDiffers,false);assert.equal(reads,1);
+ assert.equal((await api('batchRoster',ctx)).snapshotAt,roster.snapshotAt);assert.equal(reads,1);
+ room='3강의실';
+ const bulk=await api('batchPreview',ctx);
+ assert.equal(bulk.items?.length,1,JSON.stringify(bulk));assert.match(bulk.items[0].text,/3강의실/);assert(bulk.originChecked);
+ const check={...ctx,gridVersion:'v3',previewId:bulk.previewId,tickets:bulk.items.map(x=>x.ticket)};
+ assert.deepEqual(await api('batchCheck',check),{checked:1});
+ const single=await api('studentPreview',{...ctx,targets:[{studentId:'s1',recipientIds:['student']}]});
+ assert.equal(single.snapshotRef?.version,'v3');assert.match(single.rows[0].text,/3강의실/);
+ assert.equal(single.snapshotAt,bulk.snapshotAt);
+ room='4강의실';
+ assert.equal((await api('batchCheck',check)).code,'SNAPSHOT_OUTDATED');
+ const fresh=await api('batchPreview',{...ctx,audience:'student'});
+ assert.equal(fresh.snapshotGridVersion,'v4');assert.match(fresh.items[0].text,/4강의실/);
+ assert.equal((await core.history(db,sheet,time)).items.length,4);
 });

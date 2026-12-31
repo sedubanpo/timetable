@@ -84,7 +84,7 @@ for(const file of ['docs/index.html','Index.html']){
   w.cardNoticeSource='live';await open();await open();assert.equal(calls,10);
   w.invalidateNoticeReads();assert.equal(w.cardRosterCache.size,0);
  });
- for(const gridFirst of [true,false])test(file+' calendar transfers one snapshot across a date change, grid first = '+gridFirst,async t=>{
+ for(const gridFirst of [true,false])test(file+' calendar refreshes a mismatched snapshot once across a date change, grid first = '+gridFirst,async t=>{
   const {w,d,evaluate}=page(t,file);const calls=[];
   evaluate("currentSheetName='12/30(수)';lastSuccessfulSchedule=null");
   let finish,move,release;
@@ -98,11 +98,13 @@ for(const file of ['docs/index.html','Index.html']){
   if(!gridFirst){finish(saved());await wait();assert.match(d.querySelector('#noticeDayStats').textContent,/미발송1명/);}
   w.applyNoticeDay();await wait();
   release();await wait();if(gridFirst)finish(saved());await wait();
-  assert.equal(calls.length,1);await move;
+  assert.equal(calls.length,2);assert.equal(calls[1].input.gridVersion,'v2');
+  assert.equal(calls[1].input.sourceMode,'snapshot');assert.equal(calls[1].action,'batchRoster');
+  finish({...saved('v2'),originChecked:true});await move;
   assert.equal(w.cardRosterScope,w.rosterKey());assert.equal(w.cardRosterRows[0].studentId,row.studentId);
-  assert.equal(w.cardRosterCache.get(w.rosterKey()).snapshotDiffers,true);
-  assert.match(d.querySelector('#noticeSnapshotInfo').textContent,/원본 변경/);
-  assert(!d.querySelector('#rosterDetail [data-intent=send]'));
+  assert.equal(w.cardRosterCache.get(w.rosterKey()).snapshotDiffers,false);
+  assert.doesNotMatch(d.querySelector('#noticeSnapshotInfo').textContent,/원본 변경/);
+  assert(!d.querySelector('#rosterDetail .roster-live-action'));
   assert.equal(w.noticeCalendarRoster,null);
  });
 }
@@ -140,7 +142,7 @@ test('operator can inspect the changed source and retry only the preview',async 
  assert(d.querySelector('#ttReview').open);assert(d.querySelector('#ttReview a[href$="gid=42&range=A1"]'));
  assert.doesNotMatch(d.querySelector('.tq-open').textContent,/발송 보류/);d.querySelector('#ttReview').close();
  button(host,'미리보기 다시 확인').click();await wait();
- assert.deepEqual(calls,['timetableQuality','batchPreview','timetableQuality','batchPreview']);
+ assert.deepEqual(calls,['timetableQuality','batchPreview','batchPreview','timetableQuality','batchPreview','batchPreview']);
  evaluate('authState.isLookup=true');assert.equal(w.TimetableQuality.canInspect(day),false);
  assert.equal(w.TimetableQuality.sourceLink(day),undefined);
 });
@@ -173,15 +175,15 @@ test('a source change during check removes prior confirmations, disables concurr
  button(host,'미리보기 다시 확인').click();await wait();assert(d.querySelector('#noticeSendBar .send-action').disabled);
  assert.deepEqual(calls,['batchPreview','batchCheck','batchPreview']);
 });
-test('a missing snapshot offers a deliberate live list read and does not switch silently',async t=>{
+test('a persistent snapshot error retries one origin read then offers a separate live list',async t=>{
  const {w,d}=page(t);const actions=[];
  w.cardAlimtalkApi=async action=>{
   actions.push([action,w.cardNoticeSource]);if(w.cardNoticeSource==='snapshot')throw {code:'SNAPSHOT_REQUIRED'};
   return {rows:[row],liveGridVersion:'v1'};
  };
- await w.reloadCardRoster();assert.equal(actions.length,1);assert.equal(w.cardNoticeSource,'snapshot');
+ await w.reloadCardRoster();assert.equal(actions.length,2);assert.equal(w.cardNoticeSource,'snapshot');
  button(d.querySelector('#batchRosterStatus'),'실시간 명단 보기').click();await wait();
- assert.deepEqual(actions,[['batchRoster','snapshot'],['batchRoster','live']]);
+ assert.deepEqual(actions,[['batchRoster','snapshot'],['batchRoster','snapshot'],['batchRoster','live']]);
  assert.equal(w.cardRosterRows.length,1);
 });
 test('a source change on the next chunk explains the unsent remainder without retrying the first chunk',async t=>{
@@ -212,6 +214,105 @@ for(const code of ['SNAPSHOT_REQUIRED','SNAPSHOT_OUTDATED'])test(code+' offers l
  };
  await w.openCardBulk('unsent');
  button(host,'실시간 명단 보기').click();await wait();
- assert.equal(w.cardNoticeSource,'live');assert.deepEqual(calls,[['batchPreview','snapshot'],['batchPreview','live']]);
+ assert.equal(w.cardNoticeSource,'live');assert.deepEqual(calls,[['batchPreview','snapshot'],['batchPreview','snapshot'],['batchPreview','live']]);
  assert(!host.querySelector('.send-action'));
+});
+
+for(const file of ['Index.html','docs/index.html']){
+ test(file+' verified source supersedes a lagging desk view once and keeps the new roster across audiences',async t=>{
+  const {w,d,evaluate}=page(t,file),calls=[];
+  w.fetch=async(_,init)=>{
+   const {action,input}=JSON.parse(init.body);calls.push([action,input.audience,input.gridVersion]);
+   assert.equal(action,'batchRoster');assert.equal(input.sourceMode,'snapshot');
+   const version=calls.length>=3?'v3':'v2';
+   return {ok:true,json:async()=>({...saved(version),originChecked:true,rows:[{...row,policyPreview:version}]})};
+  };
+  await w.reloadCardRoster();assert.equal(w.cardRosterScope,w.rosterKey());
+  assert.equal(w.noticeGridVersion(),'v2');assert.equal(w.cardRosterRows[0].policyPreview,'v2');
+  assert(!d.querySelector('#rosterDetail .roster-live-action'));
+  await w.reloadCardRoster({reuse:true,reopen:true});assert.equal(calls.length,1);
+  w.cardAudience='student';await w.reloadCardRoster({reuse:true});
+  evaluate("lastSuccessfulSchedule.data.version='v3_T_staff'");
+  await w.reloadCardRoster({reuse:true});assert.equal(w.cardRosterRows[0].policyPreview,'v3');
+  assert.deepEqual(calls,[['batchRoster','guardian','v1'],['batchRoster','student','v2'],['batchRoster','student','v3']]);
+ });
+ test(file+' an open bulk preview rebuilds on a polling change, clears old selection and only checks new tickets',async t=>{
+  const {w,d,host}=page(t,file),calls=[];let version='v1';
+  w.fetch=async(_,init)=>{
+   const {action,input}=JSON.parse(init.body);calls.push([action,input.gridVersion]);
+   assert.equal(input.sourceMode,'snapshot');
+   if(action==='batchCheck'){
+    assert.deepEqual(input.tickets,['ticket-v2']);assert.equal(input.previewId,'plan-v2');
+    return {ok:true,json:async()=>({checked:1})};
+   }
+   assert.equal(action,'batchPreview');
+   return {ok:true,json:async()=>({...saved(version),originChecked:true,date:day,audience:'guardian',previewId:'plan-'+version,
+    items:[{...row,relation:'보호자',masked:'가상',ticket:'ticket-'+version,text:'본문 '+version}],changes:[]})};
+  };
+  await w.openCardBulk('unsent');
+  const select=()=>{button(d.querySelector('#cardBatchPicker'),'전체 선택').click();d.querySelector('#noticeSendBar input').click();};
+  select();const old=d.querySelector('#noticeSendBar .send-action');assert(!old.disabled);
+  version='v2';w.refreshOpenNotice('v2');await wait();
+  assert(!old.isConnected);old.click();await wait();
+  assert.equal(w.noticeGridVersion(),'v2');assert.equal(w.cardNoticeSource,'snapshot');
+  assert.match(host.textContent,/변경을 반영/);assert(d.querySelector('#noticeSendBar .send-action').disabled);
+  w.refreshOpenNotice('v2');await wait();
+  button(host,'발송 없이 명단 점검').click();await wait();
+  assert.match(host.textContent,/1건 점검 완료/);
+  assert.deepEqual(calls,[['batchPreview','v1'],['batchPreview','v1'],['batchCheck','v2']]);
+ });
+}
+test('an outdated quick-send body opens an unchecked review for that pupil and never retries a send',async t=>{
+ const {w,d,host}=page(t),calls=[];
+ const group=w.TimetableBatchUI.mount({host,context:w.cardBatchContext,refresh:()=>{},api:async(action,input)=>{
+  calls.push(action);assert.equal(action,'batchPreview');assert.deepEqual([...input.studentIds],[row.studentId]);
+  return {date:day,rows:[row],items:[{...row,relation:'보호자',masked:'가상',text:'변경된 본문',ticket:'new'}]};
+ }});
+ await group.quickSend('unsent',{...row,reviewed:{ATA:'이전 본문'}});
+ assert.deepEqual(calls,['batchPreview','batchPreview']);assert(!group.isSending());
+ assert.match(host.textContent,/변경을 반영/);assert(d.querySelector('#noticeSendBar .send-action').disabled);
+});
+test('a stale roster response triggers one uncached read with no manual live selection',async t=>{
+ const {w,d}=page(t),calls=[];
+ w.fetch=async(_,init)=>{
+  const {action,input}=JSON.parse(init.body);calls.push([action,input.sourceMode,input.gridVersion]);
+  return {ok:true,json:async()=>calls.length===1?{...saved('v0'),snapshotDiffers:true}:{...saved('v2'),originChecked:true}};
+ };
+ await w.reloadCardRoster();
+ assert.equal(w.noticeGridVersion(),'v2');assert(!d.querySelector('#rosterDetail .roster-live-action'));
+ assert.deepEqual(calls,[['batchRoster','snapshot','v1'],['batchRoster','snapshot',undefined]]);
+});
+test('a single student preview drops its confirmation on a new version without submitting',async t=>{
+ const {w,d,host}=page(t),calls=[];
+ const one=w.TimetableAlimtalkUI.mount({host,context:()=>({date:day,audience:'student',studentId:row.studentId,name:row.name}),api:async action=>{
+  calls.push(action);assert.equal(action,'preview');
+  return {date:day,previewId:'p'+calls.length,snapshotRef:{sheet,version:'v'+calls.length},counts:{messages:1,numbers:1,students:1},
+   rows:[{...row,text:'본문 '+calls.length,choices:[{id:'student'}],recipients:[{id:'student',relation:'본인',masked:'가상'}],reasons:[]}]};
+ }});
+ await one.load();button(host,'학생 본인에게 발송').click();assert(d.querySelector('.alimtalk-confirm'));
+ assert(one.refreshPreview());await wait();
+ assert(!d.querySelector('.alimtalk-confirm'));assert.match(host.textContent,/본문 2/);assert.deepEqual(calls,['preview','preview']);
+});
+test('temporary snapshot write failure keeps verified live revision for preview and retries the cache on the next read',async t=>{
+ const {w,d}=page(t);const called=[];
+ w.fetch=async(_,init)=>{
+  const {action,input}=JSON.parse(init.body);called.push([action,input.sourceMode,input.gridVersion]);
+  return {ok:true,json:async()=>called.length===1?{rows:[row],liveGridVersion:'v2'}:{...saved('v2'),originChecked:true}};
+ };
+ await w.reloadCardRoster();assert.equal(w.noticeGridVersion(),'v2');
+ assert.match(d.querySelector('#noticeSnapshotInfo').textContent,/최신 원본 사용 중/);
+ await w.reloadCardRoster({reuse:true});
+ assert.doesNotMatch(d.querySelector('#noticeSnapshotInfo').textContent,/최신 원본 사용 중/);
+ assert.deepEqual(called,[['batchRoster','snapshot','v1'],['batchRoster','snapshot','v2']]);
+});
+test('a one-pupil revision change refreshes the whole roster instead of mixing dates or versions',async t=>{
+ const {w}=page(t),calls=[];
+ w.fetch=async(_,init)=>{
+  const {action,input}=JSON.parse(init.body);calls.push([action,input.studentIds?.length||0]);
+  const rows=[row,{...row,studentId:'second',name:'예시생',policyPreview:'new'}];
+  return {ok:true,json:async()=>calls.length===1?saved():{...saved('v2'),originChecked:true,rows:input.studentIds?[row]:rows}};
+ };
+ await w.reloadCardRoster();await w.reloadCardRoster({studentIds:[row.studentId]});
+ assert.equal(w.cardRosterRows.length,2);assert.equal(w.cardRosterRows[1].policyPreview,'new');
+ assert.deepEqual(calls,[['batchRoster',0],['batchRoster',1],['batchRoster',0]]);
 });
