@@ -91,6 +91,7 @@ function parseStudentRawText(rawText, lessonDate) {
   var school = "";
   var noteTokens = [];
   var statusConsumed = false;
+  var absenceMakeup = false;
   for (var i = 1; i < tokens.length; i++) {
     var tk = tokens[i];
     if (!tk) continue;
@@ -106,7 +107,13 @@ function parseStudentRawText(rawText, lessonDate) {
       school = "재수생";
       continue;
     }
-    if (!statusConsumed && status && (normalizeStatusLabel(tk) === status || (tk === "결석보강" && status === "보강"))) {
+    // Preserve the explicit attendance field independently of the dated memo.
+    if (lessonDate && !statusConsumed && tk === "결석보강" && status === "보강") {
+      absenceMakeup = true;
+      statusConsumed = true;
+      continue;
+    }
+    if (!statusConsumed && status && normalizeStatusLabel(tk) === status) {
       statusConsumed = true;
       continue;
     }
@@ -135,6 +142,7 @@ function parseStudentRawText(rawText, lessonDate) {
     status: status,
     note: noteText,
     sourceNote: prefix + dated,
+    absenceMakeup: absenceMakeup,
     fields: fields.join(" "),
     full: text
   };
@@ -264,7 +272,7 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet, lessonDate) 
         var subject = subjectName || (/자습|자기주도/.test(rawText) ? "자습" : "수업");
         var classType = normalizeExportClassType(typeInfo, subject);
         var sourceStatus = normalizeStatusLabel(detectStudentStatusFromTokens((parsed.fields || rawText).split(/\s+/).slice(1)));
-        var attendance = mapExportAttendanceStatus(sourceStatus === "보충" || sourceStatus === "보강" ? sourceStatus : parsed.status);
+        var attendance = parsed.absenceMakeup ? "결석보강" : mapExportAttendanceStatus(sourceStatus === "보충" || sourceStatus === "보강" ? sourceStatus : parsed.status);
         var schoolName = normalizeSchoolNameForExport(parsed.school || parsed.full);
         var review = "";
         if (forIntranet) {
