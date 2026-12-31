@@ -221,14 +221,15 @@
        typeof availableSheets==='undefined'||!Array.isArray(availableSheets)||typeof timetableTabKey!=='function'||
        !names.every(n=>typeof n==='string'&&n.length<=100&&timetableTabKey(n)))return;
     const dates=[...new Set(names)],before=availableSheets.filter(timetableTabKey);
-    const updated=dates.concat(availableSheets.filter(n=>!timetableTabKey(n)));
+    // Do not carry an old date-prefixed copy forward as an administrative tab.
+    const updated=dates.concat(availableSheets.filter(n=>!timetableTabKey(n)&&!/^\s*\d{1,2}\/\d{1,2}/.test(n)));
     if(typeof timetableStartup!=='undefined'){
       if(typeof timetableStartupSequence==='number')timetableStartupSequence++;
       timetableStartup={loginId:authState.loginId,sheets:updated.slice(),catalogSavedAt:Date.now()};
       if(typeof setCalendarLoadStatus==='function')setCalendarLoadStatus('원본에서 날짜 목록을 확인했습니다.',true);
     }
     if(typeof sheetNamesLoaded!=='undefined')sheetNamesLoaded=true;
-    if(before.length===dates.length&&before.every((n,i)=>n===dates[i]))return;
+    if(availableSheets.length===updated.length&&before.length===dates.length&&before.every((n,i)=>n===dates[i]))return;
     const focus=$('#calendarDateGrid button:focus')?.getAttribute('aria-label');
     availableSheets=updated;
     sheetMap=buildSheetMapFromNames(updated);
