@@ -3343,7 +3343,7 @@ function sourceRecovery(e,date,retry,labelText='미리보기 다시 확인'){
  block.append(actions);
  return block;
 }
-const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'이 수업일에 사용할 스냅샷이 없습니다. 실시간으로 전환하거나 시간표에서 스냅샷을 저장해 주세요.',SNAPSHOT_OUTDATED:'스냅샷 이후 시간표가 바뀌었습니다. 실시간으로 전환하거나 새 스냅샷을 저장해 주세요.',BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
+const errorText=e=>e?.code==='SOURCE_INCOMPLETE'&&sourceProblemText(e.sourceProblem)||({LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'저장본을 불러오지 못했습니다. 최신 명단을 다시 확인해 주세요.',SNAPSHOT_OUTDATED:'시간표가 변경되었습니다. 최신 명단과 본문을 다시 확인해 주세요.',BATCH_CHANGED:'시간표, 번호 또는 발송 기록이 바뀌었습니다. 명단과 본문을 다시 확인하세요.',
  PREVIEW_EXPIRED:'검토 시간이 지났거나 대상이 바뀌었습니다. 다시 검토하세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 허브 로그인과 시간표·데스크 접근 권한을 확인해 주세요.',
  RESULT_UNCERTAIN:'서버에서 이번 묶음의 결과를 확정하지 못했습니다.',TIMEOUT:'서버 응답이 늦어 이번 묶음의 결과를 확인하지 못했습니다.',NETWORK_UNAVAILABLE:'네트워크 연결이 끊겼습니다.',SOURCE_TIMEOUT:'시간표를 읽는 데 평소보다 오래 걸립니다. 잠시 후 다시 확인해 주세요.',SOURCE_UNAVAILABLE:'시간표 서버에 연결할 수 없습니다. 잠시 후 다시 확인해 주세요.',SOURCE_SHEET_UNCONFIRMED:'이 수업일의 발송용 시간표를 특정할 수 없습니다. 원본 시트 목록에서 날짜와 시트 이름을 확인해 주세요.',SOURCE_INCOMPLETE:'원본 시간표에 해석할 수 없는 수업이 있습니다.',RATE_LIMIT:'잠시 후 이력을 확인하고 다시 검토하세요.',
  RECEIPT_FOUND:'기존 접수 기록이 확인되거나 상태가 바뀌었습니다. 발송 이력을 갱신해 주세요.',RECEIPT_REVIEW_REQUIRED:'접수 미확정 기록만 미접수 확인 처리할 수 있습니다.',RECEIPT_REVIEW_TOO_EARLY:'최초 요청 후 10분 동안은 접수 기록을 다시 확인해 주세요.',
@@ -3450,7 +3450,12 @@ function renderChanges(host,p,who){
  }
 }
 function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError}){
- let seq=0,sending=false;
+ let seq=0,sending=false,reopen=null;
+ const autoUpdate=e=>context().sourceMode==='snapshot'&&(savedIssue(e)||e?.code==='LIVE_CHANGED');
+ function refreshPreview(){
+  if(!reopen||sending)return false;
+  void reopen();return true;
+ }
 
  // Only lock this modal. Session and date changes still invalidate outstanding requests.
  function lock(){
@@ -3463,7 +3468,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
  }
  const sidebar=host.id==='cardAlimtalkPanel'?document.getElementById('cardBatchPicker'):null;
  const footerSlot=host.id==='cardAlimtalkPanel'?document.getElementById('noticeSendBar'):null;
- const reset=()=>{seq++;sidebar?.replaceChildren();footerSlot?.replaceChildren();};
+ const reset=()=>{seq++;reopen=null;sidebar?.replaceChildren();footerSlot?.replaceChildren();};
  function view(){reset();const generation=seq,key=JSON.stringify(context());host.hidden=false;host.replaceChildren();return ()=>generation===seq&&key===JSON.stringify(context());}
  const note=(s)=>el('p',s,'bulk-note');
  function loading(message){
@@ -3505,7 +3510,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
  async function quickSend(mode,target){
   if(sending||!target?.studentId)return;
   const current=view(),ctx=context(),{date,audience}=ctx,who=audienceName(audience);
-  sending=true;const unlock=lock();let attempted=false,results=null;
+  sending=true;const unlock=lock();let attempted=false,results=null,renew=false;
   const title=el('h3',target.name+' · '+who),status=loading('받는 번호와 최신 시간표를 확인하고 있습니다…');
   host.append(title,note(date+' 수업 안내'),status);
   try{
@@ -3532,7 +3537,8 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    status.replaceChildren(el('strong',allDelivered?'수신 완료':attention?'발송 결과 확인 필요':'발송 요청 접수 완료'),note(allDelivered?'안내 수신이 확인되었습니다.':attention?'실패 또는 미확정 건은 발송 이력에서 확인하세요.':'최종 수신 결과는 확인 중입니다. 다음 학생에게 이어서 발송할 수 있습니다.'));
   }catch(e){
    if(current()&&e.beforeDispatch)attempted=false;
-   if(current()&&!attempted&&savedIssue(e)&&onSnapshotOutdated){
+   if(current()&&!attempted&&autoUpdate(e))renew=true;
+   else if(current()&&!attempted&&savedIssue(e)&&onSnapshotOutdated){
     status.classList.remove('roster-loading');
     status.replaceChildren(note(errorText(e)),snapshotRecovery(current,()=>review(mode,target)));
    }else if(current()&&!attempted&&sourceIssue(e)){
@@ -3541,7 +3547,8 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    }else if(current())status.replaceChildren(note(errorText(e)),note(attempted&&!e.beforeDispatch?'접수 여부는 발송 이력에서 확인하세요. 같은 요청을 자동으로 다시 보내지 않습니다.':'발송 전 확인을 완료하지 못해 보내지 않았습니다.'));
   }finally{
    sending=false;unlock();
-   if(current()){
+   if(current()&&renew)await review(mode,target,false,true);
+   else if(current()){
     status.setAttribute('role','status');
     host.append(button('이 학생 발송 이력 보기',()=>history(target)));
     studentBack(target);
@@ -3550,7 +3557,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    }
   }
  }
- async function review(mode,target=null,compareOnly=false){
+ async function review(mode,target=null,compareOnly=false,renewed=false){
   if(sending)return;
   const current=view(),{date,audience}=context(),who=audienceName(audience),showHistory=()=>history(target),reviewAgain=()=>review(mode,target,compareOnly);
   host.append(loading('최신 시간표와 발송 기록을 확인하고 있습니다…'));
@@ -3560,7 +3567,10 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    const p=target?{...response,items:response.items.filter(r=>r.studentId===target.studentId),rows:response.rows.filter(r=>r.studentId===target.studentId),changes:(response.changes||[]).filter(r=>r.studentId===target.studentId),eligibleStudents:(response.eligibleStudents||[]).filter(r=>r.studentId===target.studentId)}:response;
    host.replaceChildren();
    if(target)host.append(el('h3',target.name+' · '+who+' 발송 확인'));
-   if(p.snapshotDiffers)host.append(note('현재 시간표와 저장본이 다릅니다. 실시간 명단을 보거나 최신 시간표를 저장해 주세요.'));
+   if(p.snapshotDiffers)throw Object.assign(Error(),{code:'SNAPSHOT_OUTDATED'});
+   reopen=()=>review(mode,target,compareOnly,true);
+   if(renewed)host.append(note('시간표 변경을 반영했습니다. 받는 분과 새 본문을 다시 확인해 주세요.'));
+   if(context().sourceMode==='snapshot'&&p.liveGridVersion)host.append(note('저장 지연으로 최신 원본을 사용합니다. 발송 직전에 다시 확인합니다.'));
    studentBack(target);
    if(compareOnly){renderChanges(host,p,who);studentBack(target);return;}
    if(target&&p.readOnly){host.append(note('조회 전용 권한입니다. 발송 권한이 있는 실무자 계정으로 확인해 주세요.'));return;}
@@ -3607,6 +3617,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
       if(current())status.textContent=checked+'건 점검 완료 · 발송 요청 0건';
      }catch(e){
       if(!current()||sending)return;
+      if(autoUpdate(e))return review(mode,target,compareOnly,true);
       if(sourceIssue(e)||savedIssue(e)){
        const fresh=view();
        if(savedIssue(e)&&onSnapshotOutdated)host.append(note(errorText(e)),snapshotRecovery(fresh,reviewAgain));
@@ -3793,7 +3804,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    sync();
    async function start(){
     if(sending||send.disabled||!current()||!ck.checked||!chosen.size)return;
-    sending=true;send.disabled=true;const unlock=lock();sidebar?.replaceChildren();footerSlot?.replaceChildren();
+    reopen=null;sending=true;send.disabled=true;const unlock=lock();sidebar?.replaceChildren();footerSlot?.replaceChildren();
     const selection=data.filter(x=>chosen.has(x.ticket)),total=selection.length,batches=Math.ceil(total/BATCH_SIZE);
     const card=el('section',undefined,'batch-journey'),meta=el('span',date+'  /  '+who+'  /  '+(mode==='changed'?'변경 안내':'시간표 안내'),'batch-meta');
     const title=el('h3','알림톡 발송 중'),icon=el('span',undefined,'batch-orbit');icon.setAttribute('aria-hidden','true');
@@ -3804,7 +3815,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
     const active=el('p',undefined,'batch-active'),elapsed=el('span',undefined,'batch-elapsed');
     const hint=note('처리 건수는 서버 응답 후 갱신됩니다. 이 화면을 열어 두세요.'),live=el('p',undefined,'batch-sr');live.setAttribute('role','status');
     card.append(meta,top,line,track,active,elapsed,hint,live);host.replaceChildren(card);card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView?.({block:'nearest'});
-    let done=0,offset=0,submitted=true;const counts=new Map(),started=Date.now();
+    let done=0,offset=0,submitted=true,renew=false;const counts=new Map(),started=Date.now();
     const tick=()=>{const seconds=Math.floor((Date.now()-started)/1000);elapsed.textContent='경과 '+Math.floor(seconds/60)+'분 '+String(seconds%60).padStart(2,'0')+'초';};
     tick();const timer=root.setInterval(()=>{if(current())tick();else root.clearInterval(timer);},1000);
     function paint(batch){number.textContent=done+' / '+total+'건 처리';step.textContent=batch+' / '+batches+' 묶음';track.setAttribute('aria-valuenow',String(done));fill.style.width=(100*done/total)+'%';live.textContent=number.textContent+' · '+step.textContent;}
@@ -3831,15 +3842,18 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
      const notStarted=e?.beforeDispatch===true||['BATCH_CHANGED','PREVIEW_EXPIRED','TEMPLATE_MISMATCH','RATE_LIMIT'].includes(e?.code);
      submitted=done>0||!notStarted;
      hint.textContent=errorText(e)+(notStarted?' 남은 '+(total-offset)+'건은 발송하지 않았습니다.':' 이후 '+Math.max(0,total-offset-thisBatch)+'건은 요청하지 않았습니다. 자동으로 재시도하지 않습니다.');
-     if(sourceIssue(e)&&notStarted){
+     if(!done&&e.beforeDispatch===true&&autoUpdate(e))renew=true;
+     else if(sourceIssue(e)&&notStarted){
       hint.textContent='남은 '+(total-offset)+'건은 발송하지 않았습니다.'+(done?' 이전 묶음은 이력에서 확인해 주세요.':'');
       card.append(sourceRecovery(e,date,reviewAgain,'남은 대상 다시 확인'));
-     }else if(notStarted&&savedIssue(e)&&onSnapshotOutdated)card.append(snapshotRecovery(current,reviewAgain));
+     }else if(done&&notStarted&&autoUpdate(e))card.append(button('남은 대상 다시 확인',reviewAgain));
+     else if(notStarted&&savedIssue(e)&&onSnapshotOutdated)card.append(snapshotRecovery(current,reviewAgain));
      else if(notStarted)card.append(button('남은 대상 다시 확인',reviewAgain));
      else card.append(note('중단된 묶음 '+thisBatch+'건은 접수되었을 수 있습니다. 중복 발송을 막기 위해 이력에서 먼저 확인하세요.'));
     }finally{
      root.clearInterval(timer);tick();sending=false;unlock();
-     if(current()){
+     if(current()&&renew)await review(mode,target,compareOnly,true);
+     else if(current()){
       if(counts.size){const chips=el('div',undefined,'batch-totals');for(const [state,n] of counts)chips.append(el('span',root.TimetableAlimtalk.labels[state]+' '+n+'건'));card.append(chips);}
       live.textContent=title.textContent+' · '+number.textContent;
       const results=button(target?'이 학생 발송 이력 보기':'전체 발송 이력 보기',showHistory);results.className='send-action';card.append(results);refresh(target?{studentIds:[target.studentId],submitted,background:true}:{background:true});
@@ -3848,6 +3862,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    }
   }catch(e){
    if(!current())return;
+   if(!renewed&&autoUpdate(e))return review(mode,target,compareOnly,true);
    if(!target)onRosterError?.(e);
    if(sourceIssue(e)){
     host.replaceChildren(sourceRecovery(e,date,reviewAgain));studentBack(target);return;
@@ -3977,7 +3992,7 @@ function mount({host,api,context,refresh,onBack,onSnapshotOutdated,onRosterError
    if(autoRefresh)await autoRefresh();
   }catch(e){if(current())host.replaceChildren(note(errorText(e)),button('이력 다시 확인',showHistory));}
  }
- return {review,compare:target=>review('changed',target,true),quickSend,history,reset,errorText,isSending:()=>sending};
+ return {review,refreshPreview,compare:target=>review('changed',target,true),quickSend,history,reset,errorText,isSending:()=>sending};
 }
 root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemText,lessonChanges,readLessons,appendLessonChanges};
 })(globalThis);
@@ -4439,7 +4454,7 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
         }
         host.append(button('발송 결과 확인',()=>showResults()));return;
       }
-      if(previewRead)shell();const messages={LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'이 수업일에 사용할 스냅샷이 없습니다. 실시간으로 전환하거나 시간표에서 스냅샷을 저장해 주세요.',SNAPSHOT_OUTDATED:'원본 시간표가 바뀌었습니다. 최신 스냅샷을 저장하고 미리보기를 다시 열어 주세요.',MEMO_REVIEW_CHANGED:'비고 또는 수업 내용이 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',RESULT_UNCERTAIN:'저장 결과를 확인하지 못했습니다. 미리보기를 다시 조회해 저장 여부를 확인하세요.',TIMEOUT:previewRead?'미리보기 조회 시간이 초과되었습니다. 잠시 후 다시 확인해 주세요.':'요청 시간이 초과되었습니다. 재발송 전에 발송 결과를 확인하세요.',AUTH_CONNECTION_FAILED:'로그인 연결을 불러오지 못했습니다.',TOKEN_UNAVAILABLE:'로그인 인증을 확인하지 못했습니다. 로그인 상태를 확인해 주세요.',NETWORK_UNAVAILABLE:'알림톡 서버에 연결하지 못했습니다. 네트워크 또는 브라우저 차단을 확인하세요.',INVALID_RESPONSE:'서버 응답을 해석하지 못했습니다.',UNAUTHORIZED:'허브 로그인 상태를 확인해 주세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 시간표·데스크 접근 권한을 확인해 주세요.',SESSION_CHANGED:'학생·날짜·로그인 상태가 변경됐습니다.'};const code=e&&typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'UI_ERROR';const p=el('p','확인을 완료하지 못했습니다. '+(messages[code]||'확인 코드: '+code));p.setAttribute('role','alert');host.append(p,button('미리보기 다시 확인',()=>load()),button('발송 결과 확인',()=>showResults()));}
+      if(previewRead)shell();const messages={LIVE_CHANGED:'미리본 뒤 원본 시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',SNAPSHOT_REQUIRED:'저장본을 불러오지 못했습니다. 최신 명단을 다시 확인해 주세요.',SNAPSHOT_OUTDATED:'시간표가 변경되었습니다. 새 본문을 다시 확인해 주세요.',MEMO_REVIEW_CHANGED:'비고 또는 수업 내용이 바뀌었습니다. 최신 본문을 다시 확인해 주세요.',RESULT_UNCERTAIN:'저장 결과를 확인하지 못했습니다. 미리보기를 다시 조회해 저장 여부를 확인하세요.',TIMEOUT:previewRead?'미리보기 조회 시간이 초과되었습니다. 잠시 후 다시 확인해 주세요.':'요청 시간이 초과되었습니다. 재발송 전에 발송 결과를 확인하세요.',AUTH_CONNECTION_FAILED:'로그인 연결을 불러오지 못했습니다.',TOKEN_UNAVAILABLE:'로그인 인증을 확인하지 못했습니다. 로그인 상태를 확인해 주세요.',NETWORK_UNAVAILABLE:'알림톡 서버에 연결하지 못했습니다. 네트워크 또는 브라우저 차단을 확인하세요.',INVALID_RESPONSE:'서버 응답을 해석하지 못했습니다.',UNAUTHORIZED:'허브 로그인 상태를 확인해 주세요.',FORBIDDEN:'반포관 실무자 권한을 확인할 수 없습니다. 시간표·데스크 접근 권한을 확인해 주세요.',SESSION_CHANGED:'학생·날짜·로그인 상태가 변경됐습니다.'};const code=e&&typeof e.code==='string'&&/^[A-Z_]{1,60}$/.test(e.code)?e.code:'UI_ERROR';const p=el('p','확인을 완료하지 못했습니다. '+(messages[code]||'확인 코드: '+code));p.setAttribute('role','alert');host.append(p,button('미리보기 다시 확인',()=>load()),button('발송 결과 확인',()=>showResults()));}
     async function run(fn,operationDeadline=deadline,previewRead=false){
       if(busy)return;
       busy=true;const g=++generation;requestContext=JSON.stringify(context());
@@ -4453,7 +4468,16 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
         renewDeadline();
       });
       try{await Promise.race([fn(g,renewDeadline),timeout]);}
-      catch(e){if(current(g))error(e,previewRead);}
+      catch(e){
+        if(!current(g))return;
+        if(!previewRead&&preview?.snapshotRef&&!preview.testMode&&['SNAPSHOT_OUTDATED','LIVE_CHANGED'].includes(e?.code)){
+          // The server rejected the old plan before delivery. Only request a
+          // new preview. Never retry a send, including on an unknown result.
+          preview=null;selection=[];busy=false;
+          return load(true);
+        }
+        error(e,previewRead);
+      }
       finally{
         clearTimeout(timer);
         if(current(g)){generation++;busy=false;host.querySelectorAll('button').forEach(b=>{if(!b.dataset.locked)b.disabled=false;});}
@@ -4462,8 +4486,9 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
     function locked(b){b.disabled=true;b.dataset.locked='true';return b;}
     function draw(p){
       shell();preview=p;
-      if(p.snapshotAt)host.append(el('p',new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 기준 · 이 저장본으로 발송'));
-      if(p.snapshotDiffers)host.append(el('p','현재 시간표와 저장본이 다릅니다. 실시간 명단을 보거나 최신 시간표를 저장해 주세요.'));
+      if(p.snapshotAt)host.append(el('p',new Date(p.snapshotAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' 저장본 · 발송 직전에 원본 재확인'));
+      if(p.snapshotDiffers)host.append(el('p','시간표가 바뀌었습니다. 최신 본문을 다시 확인해 주세요.'));
+      if(p.snapshotRef?.source==='live'&&root.cardNoticeSource==='snapshot')host.append(el('p','저장 지연으로 최신 원본을 사용합니다. 발송 직전에 다시 확인합니다.'));
       if(p.testMode)host.append(el('p','관리자 테스트 전용 · '+(p.realScheduleTest?'실제 학생 일정':'가상 학생 일정')+' · '+p.testRecipient+' · 실제 학부모에게는 발송하지 않습니다.'));
       if(!p.rows?.length){host.append(el('p','확인할 학생이 없습니다.'));return;}
       for(const row of p.rows){
@@ -4518,10 +4543,10 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
       const c=p.counts||{students:0,messages:0,numbers:0};host.append(el('p','학생 '+c.students+'명 · 메시지 '+c.messages+'건 · 수신번호 '+c.numbers+'개'));
       const send=button(p.testMode?'관리자 번호로 테스트 발송':(context().audience==='student'?'학생 본인에게 발송':'학부모에게 발송'),()=>confirmSend(false));send.className='send-action';
       if(p.sendEnabled===false)host.append(el('p','실제 발송은 아직 비활성화되어 있습니다. 관리자 테스트 번호 지정 후 활성화합니다.'));
-      if(p.sendEnabled===false||!p.previewId||!c.messages||p.rows.some(r=>r.reasons.length))locked(send);
+      if(p.snapshotDiffers||p.sendEnabled===false||!p.previewId||!c.messages||p.rows.some(r=>r.reasons.length))locked(send);
       host.append(send,button('발송 결과',()=>showResults()));
     }
-    async function load(){return run(async(g,renewDeadline)=>{const ctx=context();preview=null;shell();host.append(el('p','받는 번호와 수업 일정을 확인하고 있습니다…'));if(!ctx.studentId){selection=[];draw({date:ctx.date,rows:[{name:ctx.name,date:ctx.date,reasons:['현재 시간표는 이름 기반입니다. 원본 셀과 학생 ID를 확인한 매핑이 필요합니다.','서버·연락처 연결 전에는 발송할 수 없습니다.'],excluded:[],choices:[],recipients:[]} ]});return;}
+    async function load(renewed=false){return run(async(g,renewDeadline)=>{const ctx=context();preview=null;shell();host.append(el('p','받는 번호와 수업 일정을 확인하고 있습니다…'));if(!ctx.studentId){selection=[];draw({date:ctx.date,rows:[{name:ctx.name,date:ctx.date,reasons:['현재 시간표는 이름 기반입니다. 원본 셀과 학생 ID를 확인한 매핑이 필요합니다.','서버·연락처 연결 전에는 발송할 수 없습니다.'],excluded:[],choices:[],recipients:[]} ]});return;}
       const initial=!selection.length||selection[0].studentId!==ctx.studentId;
       if(initial)selection=[{studentId:ctx.studentId,recipientIds:[]}];
       const read=()=>api('preview',{date:ctx.date,...(initial&&!selection[0].recipientIds.length?{selectOnlyRecipient:true}:{}),targets:selection.map(t=>({...t,recipientIds:[...t.recipientIds]}))});
@@ -4537,6 +4562,7 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
         if(again){renewDeadline();p=await read();if(!current(g))return;}
       }
       draw(p);
+      if(renewed)host.prepend(el('p','시간표 변경을 반영했습니다. 받는 분과 새 본문을 다시 확인해 주세요.'));
     },previewDeadline,true);}
     function confirmSend(confirmChanges){
       if(!preview)return;const p=preview,c=p.counts;const box=el('div');box.className='alimtalk-confirm';box.setAttribute('role','group');box.setAttribute('aria-label','알림톡 발송 확인');
@@ -4564,6 +4590,7 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
       host.append(button('알림톡 미리보기',()=>load()));
     }
     async function showResults(){
+      preview=null;
       return run(async(g,renewDeadline)=>{
         const ctx=context();
         if(!ctx.studentId){shell();host.append(el('p','학생 ID 연결 전에는 알림톡 이력을 조회할 수 없습니다.'));return;}
@@ -4582,7 +4609,11 @@ root.TimetableBatchUI={mount,sourceIssue,sourceRecovery,errorText,sourceProblemT
         if(deferred)host.append(el('p','대체 문자 결과 조회가 지연됐습니다. 잠시 후 다시 확인해 주세요.'));
       });
     }
-    return {load,showResults,reset};
+    function refreshPreview(){
+      if(!preview?.snapshotRef||preview.testMode||busy||requestContext!==JSON.stringify(context()))return false;
+      preview=null;selection=[];void load(true);return true;
+    }
+    return {load,showResults,reset,refreshPreview};
   }
   root.TimetableAlimtalkUI={mount,messagePreview};
 })(globalThis);
@@ -4856,7 +4887,7 @@ root.TimetableNoticeContactsUI={mount};
       </div>
     </div>
       <div id="studentImageModal" data-card-mode="message"><div class="modal-box student-img-box">
-        <div class="card-modal-head"><div class="modal-title">시간표 발송</div><div class="card-mode-tabs" role="tablist" aria-label="시간표 전달 방식" onkeydown="handleCardModeKey(event)"><button id="cardMessageTab" role="tab" data-card-tab="message" aria-selected="true" aria-controls="cardDeliveryWorkspace" onclick="setStudentCardMode('message')"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 8h10M7 12h6"/></svg>시간표 알림톡</button><button id="cardImageTab" role="tab" data-card-tab="image" aria-selected="false" aria-controls="cardDeliveryWorkspace" tabindex="-1" onclick="setStudentCardMode('image')"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-6 5 7"/></svg>시간표 이미지</button></div><div id="noticeSnapshotInfo" data-card-channel="message" role="status" hidden><span></span><button type="button" title="현재 시간표를 저장하고 발송 명단을 다시 확인합니다" onclick="refreshNoticeSnapshotFromHeader()">저장본 갱신</button></div><div class="notice-source" data-card-channel="message" role="group" aria-label="발송 시간표 출처"><button type="button" data-notice-source="snapshot" aria-pressed="true" title="저장된 시간표로 발송" onclick="setCardNoticeSource('snapshot')">스냅샷</button><button type="button" data-notice-source="live" aria-pressed="false" title="원본 시트를 조회해 발송" onclick="setCardNoticeSource('live')">실시간</button></div><div class="notice-date-nav" id="noticeDateNav" role="group" aria-label="시간표 발송 수업일">
+        <div class="card-modal-head"><div class="modal-title">시간표 발송</div><div class="card-mode-tabs" role="tablist" aria-label="시간표 전달 방식" onkeydown="handleCardModeKey(event)"><button id="cardMessageTab" role="tab" data-card-tab="message" aria-selected="true" aria-controls="cardDeliveryWorkspace" onclick="setStudentCardMode('message')"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 8h10M7 12h6"/></svg>시간표 알림톡</button><button id="cardImageTab" role="tab" data-card-tab="image" aria-selected="false" aria-controls="cardDeliveryWorkspace" tabindex="-1" onclick="setStudentCardMode('image')"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-6 5 7"/></svg>시간표 이미지</button></div><div id="noticeSnapshotInfo" data-card-channel="message" role="status" hidden><span></span><button type="button" title="현재 시간표를 저장하고 발송 명단을 다시 확인합니다" onclick="refreshNoticeSnapshotFromHeader()">저장본 갱신</button></div><div class="notice-source" data-card-channel="message" role="group" aria-label="발송 시간표 출처"><button type="button" data-notice-source="snapshot" aria-pressed="true" title="원본 변경 시 자동 갱신 · 미리보기와 발송 직전에 다시 확인" onclick="setCardNoticeSource('snapshot')">스냅샷</button><button type="button" data-notice-source="live" aria-pressed="false" title="원본 시트를 조회해 발송" onclick="setCardNoticeSource('live')">실시간</button></div><div class="notice-date-nav" id="noticeDateNav" role="group" aria-label="시간표 발송 수업일">
           <button type="button" data-offset="-1" onclick="quickNoticeDay(-1)"><span>어제</span><small></small></button>
           <button type="button" data-offset="0" aria-haspopup="dialog" aria-controls="noticeCalendar" onclick="quickNoticeDay(0)"><span>오늘 <i aria-hidden="true">▾</i></span><small></small></button>
           <button type="button" data-offset="1" onclick="quickNoticeDay(1)"><span>내일</span><small></small></button>
@@ -9956,12 +9987,17 @@ root.TimetableNoticeContactsUI={mount};
             if (!current()) return;
             if (version == null || version === '' || version === 'ERROR') throw new Error('시간표 버전 조회 실패');
             if (String(version) === currentVersion) {
+              if (signedIn && isStudentImageModalOpen() && noticeGridVersion() && noticeGridVersion()!==currentVersion)refreshOpenNotice(currentVersion);
               deferredScheduleCheck = null;
               setScheduleUpdateNotice('');
               globalThis.teacherScheduleChanges?.sync();
               return;
             }
-            if (signedIn) return reloadGrid();
+            if (signedIn) {
+              // An open review defers redrawing the desk grid, not checking the notice.
+              if (scheduleWorkflowOpen())refreshOpenNotice(String(version));
+              return reloadGrid();
+            }
             setScheduleUpdateNotice('업데이트 확인됨!');
           });
         var pending = check.catch(function(error) {
@@ -11163,7 +11199,7 @@ function applyNoticeDay(){
         var matching=cardRosterScope===rosterKey()?(cardRosterRows||[]).filter(r=>r.name===selectedStudentForImage):[];
         const row=matching.length===1?matching[0]:null;
         if(!matching.length&&cardNoticeSource==='snapshot'&&cardRosterCache.get(rosterKey())?.snapshotDiffers){
-          out.textContent='저장된 명단에 없습니다. 실시간으로 확인해 주세요.';return;
+          out.textContent='원본이 바뀌었습니다. 최신 명단을 확인해 주세요.';return;
         }
         if(row?.schoolChoices?.length){renderDayStudentChoices(out,row);return;}
         if(row?.repair){out.textContent='학생 정보가 일치하는지 먼저 확인해 주세요.';return;}
@@ -11215,12 +11251,28 @@ function displayedNoticeVersion(){
  return typeof version==='string'?version.split('_T_')[0]:'';
 }
 function rememberNoticeOrigin(version){
- if(cardNoticeSource!=='live'||typeof version!=='string'||!version)return;
+ if(typeof version!=='string'||!version)return;
  lastNoticeOrigin={session:cardBatchContext().session,sheet:currentSheetName,displayed:displayedNoticeVersion(),version};
 }
 function noticeGridVersion(){
  const displayed=displayedNoticeVersion(),live=lastNoticeOrigin;
  return live&&live.session===cardBatchContext().session&&live.sheet===currentSheetName&&live.displayed===displayed?live.version:displayed;
+}
+// Bind the verified response to the displayed revision that started the read.
+// A later timetable update supersedes this hint, even without closing the modal.
+function adoptNoticeRevision(key,version){
+ if(key!==rosterKey()||cardNoticeSource!=='snapshot'||!version||version===noticeGridVersion())return false;
+ rememberNoticeOrigin(version);
+ invalidateNoticeReads();
+ return true;
+}
+function refreshOpenNotice(version){
+ if(!version||cardNoticeSource!=='snapshot'||!isStudentImageModalOpen()||studentCardMode!=='message'||
+    cardSheetLoading||cardBulkUI?.isSending()||version===noticeGridVersion())return;
+ // No send or contact operation is replayed. Active previews discard their
+ // old confirmation and are rebuilt by their own scoped read handlers.
+ if(cardBulkUI?.refreshPreview?.()||cardAlimtalkController?.refreshPreview?.())return;
+ if(!cardRosterCache.get(rosterKey())?.promise)void reloadCardRoster({background:true,verify:true});
 }
 function rosterKey(){
  const ctx=cardBatchContext();
@@ -11242,7 +11294,7 @@ function usableNoticeSnapshot(entry){
  return Number.isFinite(entry?.snapshotAt)&&age>=-60000&&age<=86400000&&
   typeof entry.snapshotGridVersion==='string'&&entry.snapshotGridVersion.length>0&&Array.isArray(entry.rows);
 }
-function acceptCardRoster(rows,key,studentIds,snapshotAt,snapshotDiffers){
+function acceptCardRoster(rows,key,studentIds,snapshotAt,snapshotDiffers,origin={}){
  if(key!==rosterKey()||!isStudentImageModalOpen()||studentCardMode!=='message'||!Array.isArray(rows))return;
  if(studentIds){
   if(!Array.isArray(cardRosterRows)||cardRosterScope!==key)return;
@@ -11250,7 +11302,11 @@ function acceptCardRoster(rows,key,studentIds,snapshotAt,snapshotDiffers){
   rows=cardRosterRows.map(r=>changed.get(r.studentId)||r);
  }
  const previous=cardRosterCache.get(key);
- cardRosterCache.set(key,{rows,at:studentIds?(previous?.at??0):Date.now(),snapshotAt:studentIds?previous?.snapshotAt:snapshotAt,snapshotDiffers:studentIds?previous?.snapshotDiffers:snapshotDiffers,sourceProblem:previous?.sourceProblem});
+ const metadata=studentIds?previous:{
+  at:Date.now(),snapshotAt,snapshotDiffers,snapshotGridVersion:origin.snapshotGridVersion,
+  verifiedVersion:origin.originChecked&&origin.snapshotGridVersion,liveFallback:!!origin.liveGridVersion
+ };
+ cardRosterCache.set(key,{...metadata,rows,at:metadata?.at??0,sourceProblem:previous?.sourceProblem});
  // A completed preview supersedes older in-flight roster reads.
  cardRosterRead++;cardRosterScope=key;cardRosterRows=rows;cardRosterError='';cardRosterSourceBlocked=false;
  filterStudentImageList({background:true});
@@ -11269,12 +11325,17 @@ async function reloadCardRosterStudents(options){
   const response=await cardAlimtalkApi('batchRoster',{date:cardBatchContext().date,audience:cardAudience,studentIds:ids},true);
   if(!Array.isArray(response.rows))throw Object.assign(Error(),{code:'INVALID_RESPONSE'});
   const fresh=ids.filter(id=>cardRosterStudentReads.get(key+'|'+id)===read);
+  if(!fresh.length||key!==rosterKey())return;
+  if(response.snapshotDiffers)return reloadCardRoster({background:true,verify:true});
+  if(adoptNoticeRevision(key,response.originChecked?response.snapshotGridVersion:response.liveGridVersion)){
+   return reloadCardRoster({background:true});
+  }
   const received=new Set(response.rows.map(r=>r.studentId));
   if(fresh.some(id=>!received.has(id)))throw Object.assign(Error(),{code:'INVALID_RESPONSE'});
   if(fresh.length)acceptCardRoster(response.rows,key,fresh);
  }catch(e){
   if(key===rosterKey()){
-   if(e.code==='SOURCE_INCOMPLETE'&&ids.some(id=>cardRosterStudentReads.get(key+'|'+id)===read))return reloadCardRoster();
+   if(['SOURCE_INCOMPLETE','SNAPSHOT_REQUIRED','SNAPSHOT_OUTDATED'].includes(e.code)&&ids.some(id=>cardRosterStudentReads.get(key+'|'+id)===read))return reloadCardRoster({verify:true});
    const fresh=ids.filter(id=>cardRosterStudentReads.get(key+'|'+id)===read);
    if(fresh.length)acceptCardRoster((cardRosterRows||[]).filter(r=>fresh.includes(r.studentId)).map(r=>({...r,localStatus:'목록 갱신 지연 · 결과 확인'})),key,fresh);
   }
@@ -11292,7 +11353,9 @@ async function reloadCardRoster(options={}){
  let entry=cardRosterCache.get(key);
  if(entry?.rows){
   const age=Date.now()-entry.at;
-  if(age<0||age>=60000||(options.reopen&&(!version||age>=20000||!usableNoticeSnapshot(entry)||entry.snapshotDiffers||entry.snapshotGridVersion!==version))){
+  if(age<0||age>=60000||entry.snapshotDiffers||entry.liveFallback||
+     (version&&entry.snapshotGridVersion&&version!==entry.snapshotGridVersion)||
+     (options.reopen&&(!version||age>=20000||!usableNoticeSnapshot(entry)||entry.snapshotGridVersion!==version))){
    cardRosterCache.delete(key);entry=null;
   }else if(options.reopen)entry.reused=true;
  }
@@ -11300,32 +11363,42 @@ async function reloadCardRoster(options={}){
  // Reconcile the server's saved revision locally once the grid is available.
  if(!entry&&version){
   const earlyKey=JSON.stringify({...ctx,gridVersion:''}),early=cardRosterCache.get(earlyKey);
-  if(usableNoticeSnapshot(early)&&Date.now()>=early.at&&Date.now()-early.at<20000){
-   entry={...early,snapshotDiffers:!!early.snapshotDiffers||early.snapshotGridVersion!==version};
-   cardRosterCache.delete(earlyKey);cardRosterCache.set(key,entry);
+  if(early?.rows)cardRosterCache.delete(earlyKey);
+  if(!options.verify&&usableNoticeSnapshot(early)&&!early.snapshotDiffers&&early.snapshotGridVersion===version&&Date.now()>=early.at&&Date.now()-early.at<20000){
+   entry=early;cardRosterCache.set(key,entry);
   }
  }
  if(!entry){
   entry={};cardRosterCache.set(key,entry);
-  const read=()=>cardAlimtalkApi('batchRoster',{date:ctx.date,audience:ctx.audience},true);
+  const read=(verify=options.verify)=>cardAlimtalkApi('batchRoster',{date:ctx.date,audience:ctx.audience},verify?'origin':true);
+  const outdated=r=>ctx.sourceMode==='snapshot'&&(r.snapshotDiffers||
+    !r.originChecked&&version&&r.snapshotGridVersion&&version!==r.snapshotGridVersion);
   const transferred=options.calendarRoster&&ctx.sourceMode==='snapshot';
   const fromCalendar=async()=>{
    const result=await options.calendarRoster.catch(()=>null);
    if(JSON.stringify(ctx)!==JSON.stringify(cardBatchContext())||cardRosterCache.get(key)!==entry||!isStudentImageModalOpen())throw {code:'SESSION_CHANGED'};
-   if(!usableNoticeSnapshot(result)||result.snapshotDiffers||result.items||result.previewId)return read();
+   if(!usableNoticeSnapshot(result)||result.snapshotDiffers||result.items||result.previewId||
+      (version&&result.snapshotGridVersion!==version))return read();
    entry.reused=true;
-   return {...result,snapshotDiffers:!!version&&result.snapshotGridVersion!==version};
+   return result;
   };
-  entry.promise=(transferred?fromCalendar():read()).catch(error=>{
-   if(ctx.sourceMode==='live'||!['SOURCE_TIMEOUT','SOURCE_UNAVAILABLE','NETWORK_UNAVAILABLE','TIMEOUT'].includes(error.code)||
+  entry.promise=(transferred?fromCalendar():read()).then(r=>{
+   if(outdated(r))throw {code:'SNAPSHOT_OUTDATED'};
+   return r;
+  }).catch(error=>{
+   const stale=['SNAPSHOT_REQUIRED','SNAPSHOT_OUTDATED'].includes(error.code);
+   if(ctx.sourceMode==='live'||(!stale&&!['SOURCE_TIMEOUT','SOURCE_UNAVAILABLE','NETWORK_UNAVAILABLE','TIMEOUT'].includes(error.code))||
       key!==rosterKey()||cardRosterCache.get(key)!==entry||!isStudentImageModalOpen()||studentCardMode!=='message')throw error;
-   entry.retrying=true;filterStudentImageList({background:true});
-   return read();
+   entry.retrying=stale?'origin':'network';filterStudentImageList({background:true});
+   return read(true);
   }).then(r=>{
+   if(outdated(r))throw {code:'SNAPSHOT_OUTDATED'};
    if(!Array.isArray(r.rows))throw Object.assign(Error(),{code:'INVALID_RESPONSE'});
    if(cardRosterCache.get(key)===entry){
     entry.rows=r.rows;entry.snapshotAt=r.snapshotAt;entry.snapshotGridVersion=r.snapshotGridVersion;
-    entry.snapshotDiffers=!!r.snapshotDiffers||!!(version&&r.snapshotGridVersion&&version!==r.snapshotGridVersion);
+    entry.verifiedVersion=r.originChecked?r.snapshotGridVersion:r.liveGridVersion;
+    entry.liveFallback=ctx.sourceMode==='snapshot'&&!!r.liveGridVersion;
+    entry.snapshotDiffers=false;
     entry.sourceProblem=r.sourceProblem;entry.at=Date.now();delete entry.promise;
    }
    return r.rows;
@@ -11340,6 +11413,9 @@ async function reloadCardRoster(options={}){
   if(key!==rosterKey()){
    if(JSON.stringify(ctx)!==JSON.stringify(cardBatchContext()))return;
    return reloadCardRoster({reuse:true,background:true});
+  }
+  if(entry.verifiedVersion&&adoptNoticeRevision(key,entry.verifiedVersion)){
+   cardRosterScope=rosterKey();cardRosterCache.set(cardRosterScope,entry);
   }
   cardRosterRows=rows;
  }catch(e){
@@ -11642,18 +11718,20 @@ function updateNoticeSnapshotInfo(entry){
  if(!info)return;
  const key=JSON.stringify(cardBatchContext()),task=noticeSnapshotSave?.key===key?noticeSnapshotSave:null;
  const stale=!!entry?.snapshotDiffers;
- info.hidden=cardNoticeSource!=='snapshot'||!(entry?.snapshotAt||stale||task?.pending);
+ info.hidden=cardNoticeSource!=='snapshot'||!(entry?.snapshotAt||entry?.liveFallback||stale||task?.pending);
  if(info.hidden)return;
  const label=info.querySelector('span'),save=info.querySelector('button');
  const time=entry?.snapshotAt?snapshotHistoryTime(entry.snapshotAt):'';
  info.title=time?'스냅샷 저장 시각 '+time:'';
  info.classList.toggle('needs-update',stale);
- if(task?.pending)label.textContent='저장 중…';
+ if(entry?.liveFallback){label.textContent='최신 원본 사용 중';info.title='스냅샷 저장이 지연되어 확인한 원본으로 안내합니다.';}
+ else if(task?.pending)label.textContent='저장 중…';
  else if(stale)label.textContent=task?.failed?'저장 실패':'원본 변경';
  else{
   const at=new Date(entry.snapshotAt),day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(at);
   const prefix=day===noticeToday()?'':Number(day.slice(5,7))+'/'+Number(day.slice(8))+' ';
   label.textContent=prefix+new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at)+' 저장';
+  if(entry.verifiedVersion)info.title+=' · 최신 원본 확인 완료';
  }
  save.hidden=!stale;save.disabled=!!noticeSnapshotSave?.pending;
 }
@@ -11753,7 +11831,7 @@ function drawAlimtalkRoster(list,keyword,options={}){
  if(!ready){
   const activePanel=document.getElementById('cardAlimtalkPanel');
   const reviewError=cardRosterError&&activePanel?.hidden===false&&activePanel.dataset.bulk==='true';
-  const notice=make('span',reviewError?'명단 확인 필요':cardRosterError||(cardRosterCache.get(rosterKey())?.retrying?'시간표 서버 응답이 늦어 한 번 더 확인하고 있습니다.':'')||((cardAudience==='student'?'학생':'학부모')+' 발송 기록 확인 중…'));notice.style.whiteSpace='pre-line';msg.append(notice);
+  const notice=make('span',reviewError?'명단 확인 필요':cardRosterError||(cardRosterCache.get(rosterKey())?.retrying==='origin'?'변경된 원본과 발송 명단을 갱신하고 있습니다.':cardRosterCache.get(rosterKey())?.retrying?'시간표 서버 응답이 늦어 한 번 더 확인하고 있습니다.':'')||((cardAudience==='student'?'학생':'학부모')+' 발송 기록 확인 중…'));notice.style.whiteSpace='pre-line';msg.append(notice);
   if(cardRosterError&&!reviewError){
    const retry=make('button','다시 확인');retry.type='button';retry.onclick=()=>reloadCardRoster();msg.append(retry);
    if(cardNoticeSource==='snapshot'&&['SNAPSHOT_REQUIRED','SNAPSHOT_OUTDATED'].includes(cardRosterErrorCode)){
@@ -11919,9 +11997,9 @@ function drawAlimtalkRoster(list,keyword,options={}){
         if(changesRoster&&typeof invalidateNoticeReads==='function')invalidateNoticeReads();
         if(action==='batchRoster'&&rosterRead==='calendar'){
           // This read describes the sheet picked inside the calendar, independently of the open workday.
-          input={date:input.date,audience:input.audience,sheetHint:input.sheetHint,...(cardNoticeSource==='live'?{sourceMode:'live'}:{})};
+          input={date:input.date,audience:input.audience,sheetHint:input.sheetHint,sourceMode:cardNoticeSource};
         }else if(['batchRoster','batchPreview','batchSend','batchCheck','preview','studentPreview','send','studentSend'].includes(action)&&typeof currentSheetName==='string'){
-          const version=cardNoticeSource==='snapshot'?noticeGridVersion():'';
+          const version=cardNoticeSource==='snapshot'&&rosterRead!=='origin'?noticeGridVersion():'';
           input={...input,sourceMode:cardNoticeSource,sheetHint:currentSheetName,...(version?{gridVersion:version}:{})};
         }
         var work=(async function(){
@@ -11938,8 +12016,18 @@ function drawAlimtalkRoster(list,keyword,options={}){
           }
           if(!result||typeof result!=='object'||Array.isArray(result))throw failure('INVALID_RESPONSE');
           if(['saveMapping','saveNoticeContacts'].includes(action))cardAlimtalkSelections[context]=result.studentId;
-          if(result.liveGridVersion&&rosterRead!=='calendar'&&rosterScope===rosterKey()&&['batchRoster','batchPreview'].includes(action))rememberNoticeOrigin(result.liveGridVersion);
-          if(action==='batchPreview'&&input.date===result.date&&input.audience===result.audience)acceptCardRoster(result.rows,rosterScope,input.studentIds,result.snapshotAt,result.snapshotDiffers);
+          if(result.liveGridVersion&&cardNoticeSource==='live'&&rosterRead!=='calendar'&&rosterScope===rosterKey()&&['batchRoster','batchPreview'].includes(action))rememberNoticeOrigin(result.liveGridVersion);
+          const bulkPreview=action==='batchPreview'&&input.date===result.date&&input.audience===result.audience;
+          const onePreview=['preview','studentPreview'].includes(action)&&input.date===result.date;
+          if((bulkPreview||onePreview)&&rosterScope===rosterKey()&&!result.snapshotDiffers){
+            const verified=onePreview?result.snapshotRef?.version:result.originChecked?result.snapshotGridVersion:result.liveGridVersion;
+            if(verified&&adoptNoticeRevision(rosterScope,verified)){
+              rosterScope=rosterKey();
+              // Never combine one updated pupil with a different revision of the class list.
+              if(onePreview||input.studentIds)void reloadCardRoster({background:true});
+            }
+            if(bulkPreview)acceptCardRoster(result.rows,rosterScope,input.studentIds,result.snapshotAt,result.snapshotDiffers,result);
+          }
           if(rosterScope===rosterKey()){
             if(['send','studentSend'].includes(action)&&Array.isArray(result.results)){
               var sentIds=[...new Set(result.results.map(function(r){return r.studentId;}).filter(Boolean))];
