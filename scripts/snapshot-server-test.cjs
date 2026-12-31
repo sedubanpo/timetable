@@ -44,12 +44,12 @@ console.log('PASS signed POST export, forced origin reads, today/tomorrow, expir
     gas.getSheetNames = () => names;
     const response = gas.doPost(request(JSON.stringify({action:'snapshot_export', issuedAt:at, sheet})));
     if (!response.ok) return response.error;
-    assert.deepEqual(response.sheets, names, 'preserve the full review catalog');
+    assert.deepEqual(response.sheets, names.filter(gas.isOperatingSheet_), 'return operating tabs only');
     return Array.from(response.snapshots, item => core.validate(item, at).date);
   }
 
   const dec = '12/31(목)', jan = '1/1(금)', next = '1/2(토)';
-  const names = [dec, jan, '참고용 1/1(금) 이전', next, '1/2(토) 복사', '1/10(일)'];
+  const names = [dec, jan, '참고용 1/1(금) 이전', next, '1/2(토) 복사', '1/10(일)', '1/2(토)_직보'];
   assert.deepEqual(run(names), ['2026-12-31', '2027-01-01']);
   assert.deepEqual(opened, [dec, jan]);
   at = Date.parse('2027-01-01T00:00:00+09:00');
@@ -57,11 +57,17 @@ console.log('PASS signed POST export, forced origin reads, today/tomorrow, expir
   assert.deepEqual(opened, [jan]);
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /AMBIGUOUS_SHEET 1\/2$/);
-  assert.deepEqual(run([jan, '01/01(금) 복사', next]), ['2027-01-02']);
+  assert.deepEqual(run([jan, '01/01(금)', next]), ['2027-01-02']);
   assert.deepEqual(opened, [next]);
-  assert.equal(run([...names, '1/1(금) 복사']), 'AMBIGUOUS_SHEET');
+  assert.equal(run([...names, '1/1(금) 직보']), 'AMBIGUOUS_SHEET');
   assert.deepEqual(opened, []);
-  assert.equal(run([next, '1/2(토) 복사']), 'AMBIGUOUS_SHEET');
+  assert.equal(run([next, '1/2(토)_직보']), 'AMBIGUOUS_SHEET');
+  assert.deepEqual(opened, []);
+  const mixed=[jan,'1/1(금)_참고용',next,'1/2(토) 지난주복사','1/2(토) 지난주','1/2(토) 복사'];
+  assert.deepEqual(run(mixed), ['2027-01-01','2027-01-02']);
+  assert.deepEqual(opened,[jan,next]);
+  assert.equal(run(mixed, '1/1(금)_참고용'), 'INVALID_SHEET');
+  assert.equal(run(['1/1(금)_참고용','1/2(토) 지난주']), 'NO_SHEETS');
   assert.deepEqual(opened, []);
   assert.equal(run([dec]), 'NO_SHEETS');
   assert.deepEqual(run([jan, next]), ['2027-01-01', '2027-01-02']);

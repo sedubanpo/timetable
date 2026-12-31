@@ -50,7 +50,7 @@ for (const file of ['Index.html', 'docs/index.html']) {
 }
 
 for (const file of ['Index.html','docs/index.html']) {
-  test(file + ' calendars filter backups only when a visible replacement exists', t => {
+  test(file + ' calendars never promote backups or unsupported suffixes', t => {
     const { window, document, evaluate } = openTimetablePage(file,t);
     window.TimetableAlimtalk = require('../assets/alimtalk-contract');
     evaluate(`authState={loggedIn:true,isMaster:true}; accessMode='all';
@@ -58,18 +58,18 @@ for (const file of ['Index.html','docs/index.html']) {
     const loads=[];
     window.loadData = name => loads.push(name);
     const names = Array.from(window.populateMainSheetSelector());
-    assert.deepEqual(names,['12/12(토)_직보','12/13(일)의 원본','12/14(월)','12/14(월)_특강']);
+    assert.deepEqual(names,['12/12(토)_직보','12/14(월)']);
     window.handleDateClick('12-12');
     window.handleDateClick('12-13');
-    assert.deepEqual(loads,['12/12(토)_직보','12/13(일)의 원본']);
+    assert.deepEqual(loads,['12/12(토)_직보']);
     window.handleDateClick('12-14');
-    assert.deepEqual([...document.querySelectorAll('#versionList .version-btn')].map(el=>el.textContent),['12/14(월)','특강']);
+    assert.deepEqual(loads,['12/12(토)_직보','12/14(월)']);
     assert.equal(evaluate('availableSheets.length'),7);
     evaluate(`teacherCalendarReady=true;authState.isMaster=false;
       teacherCalendarSheets=['12/12(토)_원본','12/12(토)_사본','12/14(월)_직보의 원본','12/14(월)_특강'];`);
-    assert.deepEqual(Array.from(window.getNavigableSheetNames()),['12/12(토)_원본','12/14(월)_특강']);
+    assert.deepEqual(Array.from(window.getNavigableSheetNames()),[]);
     window.handleDateClick('12-12');
-    assert.equal(loads.at(-1),'12/12(토)_원본');
+    assert.deepEqual(loads,['12/12(토)_직보','12/14(월)']);
     evaluate('authState.isLookup=true');
     assert(!window.getSheetSelectorNames().some(name=>/원본|사본/.test(name)));
   });
@@ -88,7 +88,7 @@ for (const file of ['Index.html','docs/index.html']) {
     window.loadData=n=>loads.push(n);
     window.alert=m=>alerts.push(m);
     const names=window.populateMainSheetSelector('12/15(화)_직보');
-    assert.deepEqual([...names],['12/15(화)_직보','12/15(화)_특강','1/2(토)','12/14(월)','12/17(목)']);
+    assert.deepEqual([...names],['12/15(화)_직보','1/2(토)','12/14(월)','12/17(목)']);
     window.calendarRender();
     assert.equal(document.getElementById('calendarAux').childElementCount,0);
     for (const offset of [-1,0,-1,1]) window.navigateDay(offset);

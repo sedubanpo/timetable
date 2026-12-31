@@ -78,7 +78,8 @@ test('dates and auth errors never scan grid rows or return another sheet year',(
   assert.equal(f.read({date:'2026-02-30'}).error,'INVALID_DATE');
   assert.equal(f.read({date:'2025-12-02'}).sheetAvailable,false);
   assert.equal(f.read({date:'2026-12-03'}).sheetAvailable,false);
-  f.sheets.set('12/2 (복사본)',sample());assert.equal(f.read().error,'AMBIGUOUS_SHEET');
+  f.sheets.set('12/2 (복사본)',sample());
+  f.sheets.set('12/2(수)_직보',sample());assert.equal(f.read().error,'AMBIGUOUS_SHEET');
   assert.equal(f.reads(),0);
 });
 test('unrecognized packed teacher headers close a section, while a teacher in a student memo preserves it',()=>{
@@ -90,7 +91,7 @@ test('unrecognized packed teacher headers close a section, while a teacher in a 
 });
 test('year rollover and weekday validation use the actual Korean calendar',()=>{
   const {gas}=fixture();const now=Date.parse('2026-12-31T14:55:00Z');
-  assert.equal(gas.attendanceSheetForDate_('2027-01-01',['1/1(금)'],now),'1/1(금)');
+  assert.equal(gas.attendanceSheetForDate_('2027-01-01',['1/1(금)_참고용','1/1(금) 지난주','1/1(금)'],now),'1/1(금)');
   assert.equal(gas.attendanceSheetForDate_('2026-01-01',['1/1(금)'],now),'');
   assert.equal(gas.attendanceSheetForDate_('2027-01-01',['1/1(화)'],now),'');
 });

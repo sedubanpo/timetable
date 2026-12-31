@@ -21,8 +21,8 @@ function setup(){
 }
 test('staff calendar collects date tabs only, omitting renamed references and administration',()=>{
  const {gas}=setup();
- const days=['12/31(목)','1/2(토)','01/03(일)_직보','1/5(화) 특강','1/5(화)의 원본'];
- const names=[...days,'참고용 1/2(토) 지난주복사','1/2(토) 학교 일정','1/2 상담 명단','1/3(일)@업무','1/3-엑세스','학생별 검수 115명','업무'];
+ const days=['12/31(목)','1/2(토)','01/03(일)_직보'];
+ const names=[...days,'1/5(화) 특강','1/5(화)의 원본','1/2(토)_참고용','1/2(토) 지난주','참고용 1/2(토) 지난주복사','1/2(토) 학교 일정','1/2 상담 명단','1/3(일)@업무','1/3-엑세스','학생별 검수 115명','업무'];
  assert.deepEqual([...gas.tqCalendarSheets_(names)],days);
 });
 test('active Banpo lookup excludes ambiguous, inactive, merged, out-of-scope and incomplete identities',()=>{

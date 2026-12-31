@@ -79,7 +79,7 @@ test('actual staff page drops a renamed copy from the timetable, message calenda
     schoolLookup:{intranet:0,legacy:0,manual:0,missing:0,matched:0},issues:[],slots:[]})};}});
  evaluate(`authState={loggedIn:true,isMaster:true,isLookup:false,loginId:'qa'};accessMode='all';currentSheetName='${active}';
   availableSheets=['${active}','${next}','${old}'];populateMainSheetSelector(currentSheetName);`);
- assert.equal(w.getCalendarSheetMap()['1-2'].length,2);
+ assert.deepEqual([...w.getCalendarSheetMap()['1-2']],[next]);
  evaluate(code);await wait();
  assert.deepEqual([...w.getCalendarSheetMap()['1-2']],[next]);
  assert.deepEqual([...w.noticeSheetDays().get(w.attendanceDateKey(next))],[next]);

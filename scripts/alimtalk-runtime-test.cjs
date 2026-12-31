@@ -85,11 +85,11 @@ for(const [runtimeRole,changed] of [['ADMIN',false],['STAFF',false],['DESK',fals
 });
 test('provider hard lock remains even when HTTP handler bypassed',async()=>{let calls=0;const p=templateProvider({apiKey:'synthetic',apiSecret:'synthetic',request:async()=>{calls++;}});await assert.rejects(p.sendOne({}),{code:'SENDING_DISABLED'});assert.equal(calls,0);});
 
-test('November 19 notices use the confirmed exam timetable only',()=>{
- const now=Date.UTC(2026,10,18),date='2026-11-19',sheet='11/19(목) 수능',draft=sheet+'_가안';
- assert.equal(selectSourceSheet([draft,sheet],date,now),sheet);
- for(const names of [[draft],['11/19(목)'],[]])assert.throws(()=>selectSourceSheet(names,date,now),{code:'SOURCE_SHEET_UNCONFIRMED'});
- assert.throws(()=>selectSourceSheet(['11/20(금)','11/20(금) 가안'],'2026-11-20',now),{code:'SOURCE_SHEET_UNCONFIRMED'});
+test('only a bare timetable date or 직보 can be an operating tab, including older exam dates',()=>{
+ const now=Date.UTC(2026,10,18),date='2026-11-19',main='11/19(목)',other=main+' 수능',draft=other+'_가안';
+ assert.equal(selectSourceSheet([draft,other,main],date,now),main);
+ for(const names of [[draft],[other],[]])assert.throws(()=>selectSourceSheet(names,date,now),{code:'SOURCE_SHEET_UNCONFIRMED'});
+ assert.equal(selectSourceSheet(['11/20(금)','11/20(금) 가안'],'2026-11-20',now),'11/20(금)');
 });
 
 test('December 7 notices require the selected exam-prep sheet',()=>{
@@ -102,7 +102,7 @@ test('exam-prep notices use the unique weekday-matched sheet beside its source c
  const now=Date.UTC(2026,11,7),date='2026-12-08',sheet='12/8(화)_직보',copy='12/8(화)의 원본';
  for(const names of [[sheet],[copy,sheet],[sheet,copy],['12/08(화)_원본','13/99(월)',sheet]])
   assert.equal(selectSourceSheet(names,date,now),sheet);
- for(const names of [[copy],[sheet,copy,sheet+'_가안'],[sheet,'12/08(화)_직보'],['12/8(월)_직보'],[]])
+ for(const names of [[copy],[copy,sheet+'_가안'],[sheet,'12/08(화)_직보'],['12/8(월)_직보'],[]])
   assert.throws(()=>selectSourceSheet(names,date,now),{code:'SOURCE_SHEET_UNCONFIRMED'});
  assert.equal(selectSourceSheet(['12/09(수)_원본','12/09(수)_직보'],'2026-12-09',now),'12/09(수)_직보');
  assert.equal(selectSourceSheet(['12/9(수)'],'2026-12-09',now),'12/9(수)');
@@ -127,6 +127,8 @@ test('live catalog discovers new days and revalidates cached choices with each f
  assert.equal((await reader(date)).sheet,ordinary);
  assert.equal(gets,2);
  names=[ordinary,ordinary+'_가안'];
+ assert.equal((await reader(date)).sheet,ordinary);
+ names=[ordinary,sheet];
  await assert.rejects(reader(date),{code:'SOURCE_SHEET_UNCONFIRMED'});
 });
 
@@ -189,7 +191,8 @@ test('notice preparation uses only the valid saved operating sheet and falls bac
  for(const rows of [[],[{name:backup}],[{name:sheet,at:now-86400001}],[{name:sheet,json:'{}'}],[{name:sheet},{name:'12/08(화)'}]])
   assert.deepEqual(await read(rows),[undefined,1]);
  assert.deepEqual(await read([{name:sheet}],{version:'v2'}),[now,0]);
- assert.deepEqual(await read([{name:sheet}],{},[sheet,'12/8(화) 가안']),[undefined,1]);
+ assert.deepEqual(await read([{name:sheet}],{},[sheet,'12/8(화) 가안','12/8(화)_참고용']),[now,0]);
+ assert.deepEqual(await read([{name:sheet}],{},[sheet,'12/8(화)']),[undefined,1]);
 });
 
 test('live preflight re-reads the signed source and refuses a revision changed since preview',async()=>{
