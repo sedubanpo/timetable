@@ -36,6 +36,16 @@ for(const file of ['Index.html','docs/index.html']){
  scope.buildStudentImageMap();
  const makeup=scope.buildStudentCardViewModel('검증학생').timelineRows[0];
  assert.equal(makeup.status,'결석보강');assert.equal(makeup.end,16.5);assert.match(makeup.timeNote,/16:30까지 보강/);
+ // A scheduled meal must not merge with the previous clinic or become a student.
+ Object.assign(scope,{SCHEDULE_START_HOUR:16,SCHEDULE_END_HOUR:19,lastData:{headers:['1관-3강의실'],grid:{
+  16:[['클리닉','검증학생 가상중1 자습']],17:[['클리닉','검증학생 가상중1 자습']],
+  18:[['식사','검증학생 가상중1 자습']],19:[['자기주도학습','검증학생 가상중1 자습']]
+ }}});
+ scope.buildStudentImageMap();
+ assert.deepEqual(Object.keys(scope.studentImageScheduleMap),['검증학생']);
+ assert.deepEqual(Array.from(scope.buildStudentCardViewModel('검증학생').timelineRows,r=>[r.title,r.start,r.end,r.room]),[
+  ['클리닉',16,18,'1관-3강의실'],['식사',18,19,'1관-3강의실'],['자기주도학습',19,20,'1관-3강의실']
+ ]);
  // The real frontend parser retains attendance details but schedule grouping uses the source status.
  for(const status of ['정규','지각','보충','첫수업','신규생']){
   Object.assign(scope,{SCHEDULE_START_HOUR:10,SCHEDULE_END_HOUR:11,lastData:{headers:['1강의실'],grid:{

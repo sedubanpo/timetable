@@ -470,3 +470,94 @@ test('separated name suffix is scoped to the school field and cannot inherit an 
  const old=hash(['source-parser-v2',raw,[header],s.data.headers[0]]);
  assert.notEqual(parseSnapshot(s,now,{[hash(entries[0].id)]:{fingerprint:old}}).entries[0].fingerprint,old);
 });
+
+test('merged meal and clinic headings coexist with real classes and cancelled overlaps',()=>{
+ const s=fixture(),rules=require('../snapshot-functions/alimtalk-contract');
+ s.date='2027-01-02';s.sheet='1/2(토)';s.capturedAt=Date.parse(s.date+'T03:00Z');
+ const rows=[['','1관-1강의실','','','','1관-2강의실','','','','1관-3강의실','','','']];
+ const student=status=>['가학생','가상고1',status,status==='자습'?'1/2(토) 자습':''];
+ for(let h=10;h<22;h++){
+  const header=Array(13).fill(''),row=Array(13).fill('');header[0]=h+':00';
+  function block(col,subject,status,teacher){
+   header[col]=subject;
+   if(teacher){header[col+1]='개별';header[col+2]=teacher;}
+   row.splice(col,4,...student(status));
+  }
+  if(h<13||h===14||h===15)block(1,'수학',h<13?'정규':'오늘만','검증T');
+  if(h===13)block(5,'식사','자습');
+  if(h>=16&&h<19){
+   block(5,'수학','결석예고','별도T');
+   block(9,h===18?'식사':'클리닉','자습');
+  }
+  if(h===19)block(5,'클리닉','자습');
+  if(h>=20)block(5,'국어','첫수업','국어강사T');
+  rows.push(header,row);
+ }
+ const untouched=JSON.stringify(rows);
+ importRows(s,rows);
+ assert.equal(JSON.stringify(rows),untouched);
+ for(const h of Object.keys(s.owners))s.owners[h]=s.data.headers.map(()=>[]);
+ s.rooms.rooms=s.data.headers;
+ const parsed=parseSnapshot(s,s.capturedAt);
+ assert.deepEqual(parsed.issues,[]);
+ assert.equal(parsed.entries.length,15);
+ assert(parsed.entries.every(e=>e.sourceName==='가학생'));
+ const lessons=parsed.entries.map(e=>({...e.lesson,studentId:'s'}));
+ const body=rules.compose({id:'s',name:'가학생',mappingVerified:true},s.date,lessons);
+ assert.deepEqual(body.reasons,[]);
+ assert.deepEqual(body.excluded.map(x=>x.reason),Array(3).fill('결석예고'));
+ assert.equal(body.variables['#{등원시각}'],'10:00');
+ const list=body.variables['#{수업목록}'];
+ assert.deepEqual(list.split('\n\n').map(b=>b.split('\n')[0]),[
+  '① 수학 정규 10:00–13:00','② 식사 13:00–14:00','③ 수학 오늘만 14:00–16:00',
+  '④ 클리닉 16:00–18:00','⑤ 식사 18:00–19:00','⑥ 클리닉 19:00–20:00','⑦ 국어 첫수업 20:00–22:00'
+ ]);
+ assert.match(list,/클리닉 16:00–18:00\n1관\(덕성빌딩\) 3강의실/);
+ assert.match(list,/클리닉 19:00–20:00\n1관\(덕성빌딩\) 2강의실/);
+ assert.doesNotMatch(body.text,/강사 확인|별도T|식사T|클리닉T|결석예고/);
+ const fallback=require('../snapshot-functions/alimtalk-fallback').fallbackText(body.variables);
+ assert.match(fallback,/4\. 클리닉 16:00 ~ 18:00/);assert.match(fallback,/5\. 식사 18:00 ~ 19:00/);
+ const {sentLessons}=require('../snapshot-functions/teacher-changes');
+ assert.deepEqual(sentLessons(list,'검증').map(x=>x.time),['10:00–13:00','14:00–16:00']);
+ assert.equal(sentLessons(list,'별도').length,0);
+ assert.equal(sentLessons('① 클리닉 16:00–18:00\n불명','검증'),null);
+ const {buildScheduleHoursRows}=require('../snapshot-functions/hours-grid');
+ const hours=buildScheduleHoursRows(s.data,s.sheet,true,s.date);
+ assert(hours.length>=2 && hours.every(r=>['검증','별도','국어강사'].includes(r.TR)));
+ assert.equal(hours.filter(r=>r.TR==='검증').reduce((a,r)=>a+r['시간'],0),5);
+});
+
+test('only explicitly named activities can omit a teacher, with normal source checks intact',()=>{
+ const rules=require('../snapshot-functions/alimtalk-contract');
+ const compose=(heading,extra={})=>{
+  const s=fixture();s.data.grid[16][0]=[heading,'가학생 가상중2 자습'];
+  const row={...parseSnapshot(s,now).entries.at(-1).lesson,studentId:'s',...extra};
+  return rules.compose({id:'s',name:'가학생',mappingVerified:true},s.date,[row]);
+ };
+ for(const label of ['자습','자기주도 학습','자율학습','자기주도학습 자습 자기주도학습','클리닉 자습','식사']){
+  const b=compose(label);
+  assert.deepEqual(b.reasons,[],label);
+  assert.match(b.text,/자기주도학습\(자습\)|식사|클리닉/);
+  assert.deepEqual(require('../snapshot-functions/hours-grid').buildScheduleHoursRows(
+   {headers:['1관-2강의실'],grid:{16:[[label,'가학생 가상중2']]}},'11/7(토)',true,'2026-11-07'),[]);
+ }
+ for(const label of ['수학 개별','식사 확인','클리닉 개별','과학','자습 가능','정규 클리닉']){
+  assert(compose(label).reasons.includes('필수 수업 정보 누락'),label);
+ }
+ for(const extra of [{room:''},{building:''},{sourceId:''},{subject:'수학'},{type:'개별'}]){
+  assert(compose('클리닉',extra).reasons.includes('필수 수업 정보 누락'));
+ }
+ assert(compose('식사',{end:'16:00'}).reasons.includes('수업 시각 확인 필요'));
+ assert.equal(compose('식사',{status:'당일취소'}).lessons.length,0);
+ assert.equal(compose('자습',{generated:true}).lessons.length,0);
+ const s=fixture();
+ importRows(s,[['','1관-1강의실','','',''],['16:00','클리닉','개별','검증T',''],['','가학생','가상중2','정규','식사 후 클리닉'],['','','식사','','']]);
+ const parsed=parseSnapshot(s,now);
+ assert.equal(parsed.entries.length,1);
+ const lesson=parsed.entries[0].lesson;
+ assert.deepEqual([lesson.subject,lesson.type,lesson.teacher],['클리닉','개별','검증']);
+ const b=rules.compose({id:'s',name:'가학생',mappingVerified:true},s.date,[{...lesson,studentId:'s'}]);
+ assert.match(b.text,/클리닉 정규 16:00–17:00\n검증T · 개별/);
+ assert.equal(require('../snapshot-functions/teacher-changes').sentLessons(b.variables['#{수업목록}'],'검증').length,1);
+ assert.equal(require('../snapshot-functions/hours-grid').buildScheduleHoursRows(s.data,s.sheet,true,s.date)[0].TR,'검증');
+});

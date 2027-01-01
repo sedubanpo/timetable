@@ -206,3 +206,15 @@ test('school lookup retries a temporary outage once and does not cache failed re
  assert.throws(()=>gas.TT_SCHOOL('예시생'),/SCHOOL_UNAVAILABLE/);assert.equal(calls,4);
  status=403;assert.throws(()=>gas.TT_SCHOOL('예시생'),/SCHOOL_UNAVAILABLE/);assert.equal(calls,5);assert.equal(writes.length,1);
 });
+
+test('only complete standalone activity headings skip type and teacher review',()=>{
+ for(const label of ['식사','클리닉','자기주도학습','자습','자율 학습','수학','클리닉 개별','식사 후 수업']){
+  const {gas,rows}=setup();
+  rows[2].splice(1,4,label,'','','');
+  rows[3][3]='자습';
+  const out=gas.tqAudit_(day,rows,rows.map(r=>r.map(()=>'')),rows.map(r=>r.map(()=>true)),{}, {},{},null);
+  const warnings=out.issues.filter(v=>['C3','D3'].includes(v.cell)).map(v=>v.title);
+  assert.equal(warnings.length===0,['식사','클리닉','자기주도학습','자습','자율 학습'].includes(label),label);
+  assert(out.issues.some(v=>v.title.includes('같은 학생의 시간 중복 확인')));
+ }
+});
