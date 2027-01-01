@@ -202,8 +202,8 @@ function tqAudit_(date,v,f,dv,overrides,unused,legacy,previous) {
       var a=row.slice(c,c+4).map(function(v){return String(v||"").trim();});
       if(top===r){
         var t=a[2]||a[3],on=a.some(Boolean);
-        classes[c]={subject:a[0],type:a[1],teacher:t};
-        if(col.closed||!on||/자습/.test(a.join("")))return;
+        classes[c]={subject:a[0],type:a[1],teacher:t,activity:scheduleActivitySubject_(a)};
+        if(col.closed||!on||classes[c].activity)return;
         if(!a[0])add(addr(0),"과목 확인","check",ctx);
         if(!a[1])add(addr(1),"수업 방식 확인","check",ctx);
         if(!t)add(addr(2),"강사 확인","check",ctx);
@@ -233,8 +233,8 @@ function tqAudit_(date,v,f,dv,overrides,unused,legacy,previous) {
       if(old&&old.duplicate&&!tt)add(addr(1),"업무 탭에 같은 이름이 여러 건 있습니다.","check",details);
       if(!closed){
         if(!cls.subject)add(tqCol_(c)+(top+1),"학생이 있는 수업의 과목 누락","check",ctx,cell);
-        if(!cls.type&&!/자습/.test(cls.subject))add(tqCol_(c+1)+(top+1),"학생이 있는 수업의 방식 누락","check",ctx,cell);
-        if(!cls.teacher&&!/자습/.test(cls.subject))add(tqCol_(c+2)+(top+1),"학생이 있는 수업의 강사 누락","check",ctx,cell);
+        if(!cls.type&&!cls.activity)add(tqCol_(c+1)+(top+1),"학생이 있는 수업의 방식 누락","check",ctx,cell);
+        if(!cls.teacher&&!cls.activity)add(tqCol_(c+2)+(top+1),"학생이 있는 수업의 강사 누락","check",ctx,cell);
         conflict(pupils,hour+"|"+name,cell,details,"같은 학생의 시간 중복 확인",cell);
         conflict(seen,"room|"+hour+"|"+col.id,cell,ctx,"같은 강의실이 여러 열에서 사용됩니다.",c);
       }

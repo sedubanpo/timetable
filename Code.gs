@@ -1408,7 +1408,7 @@ function getSheetNames(fresh) {
 }
 
 function scheduleRevisionCacheKey_(sheetName) {
-  return "SCHEDULE_REVISION_V2_" + sheetName;
+  return "SCHEDULE_REVISION_V3_" + sheetName;
 }
 
 function scheduleContentRevision_(values) {
@@ -1419,7 +1419,7 @@ function scheduleContentRevision_(values) {
     while (end && row[end - 1] === "") end--;
     return end === row.length ? row : row.slice(0, end);
   });
-  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, "grid-v69\n" + JSON.stringify(rows), Utilities.Charset.UTF_8);
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, "grid-v70\n" + JSON.stringify(rows), Utilities.Charset.UTF_8);
   return "content-v1-" + bytes.map(function(value) {
     return ("0" + ((value + 256) % 256).toString(16)).slice(-2);
   }).join("");
@@ -1444,7 +1444,7 @@ function scheduleRevisionSnapshot_(sheetName) {
 }
 
 function scheduleGridCacheKey_(sheetName) {
-  return "SHEET_DATA_V69_" + sheetName;
+  return "SHEET_DATA_V70_" + sheetName;
 }
 
 function checkDataVersion(sheetName, knownVersion) {
@@ -1543,6 +1543,15 @@ function getFixedGridData(sheetName, forceRefresh) {
   } catch (e) { return { error: "SERVER_ERR: " + e.message }; }
 }
 
+// Only a dedicated heading can designate a teacherless period. A student
+// memo, an attendance dropdown or a partially filled class is not a heading.
+function scheduleActivitySubject_(fields) {
+  if (!fields[0]) return "";
+  var match = fields.join(" ").trim().match(/^(클리닉|식사|자습|자기주도(?:\s*학습)?|자율\s*학습)(?:\s+자습(?:\s+(?:자습|자기주도(?:\s*학습)?|자율\s*학습))?)?$/);
+  if (!match) return "";
+  return /^(클리닉|식사)$/.test(match[1]) ? match[1] : "자기주도학습";
+}
+
 function parseScheduleGrid_(values, capturedAt, version, visitSourceRow) {
     values = scheduleTableRows_(values);
     if (!values.length) throw new Error("INCOMPLETE_GRID");
@@ -1573,11 +1582,9 @@ function parseScheduleGrid_(values, capturedAt, version, visitSourceRow) {
     for (var i = 1; i < values.length; i++) {
       var row = values[i];
       var timeText = row[0] ? row[0].trim() : "";
-      if (timeText.includes(":")) {
-        var rawHour = parseScheduleStartHour_(timeText);
-        if (rawHour !== null) {
-          currentHour = rawHour >= SCHEDULE_START_HOUR && rawHour <= SCHEDULE_END_HOUR ? rawHour : -1;
-        }
+      var rawHour = parseScheduleStartHour_(timeText);
+      if (rawHour !== null) {
+        currentHour = rawHour >= SCHEDULE_START_HOUR && rawHour <= SCHEDULE_END_HOUR ? rawHour : -1;
       }
       if (currentHour >= SCHEDULE_START_HOUR && currentHour <= SCHEDULE_END_HOUR) {
         classrooms.forEach(function(room, roomIndex) {
@@ -1589,7 +1596,12 @@ function parseScheduleGrid_(values, capturedAt, version, visitSourceRow) {
             return String(field || "").trim().replace(/\t/g, " ");
           });
           var header = rawFields.join("\t").trimEnd();
-          if (sheetLessonFields_(header) && getSubjectName_(rawFields[0]) !== rawFields[0]) {
+          var activity = rawHour !== null && scheduleActivitySubject_(rawFields);
+          // Keep the merged heading before filtering notes containing "클리닉".
+          // Preserve a staffed clinic as an ordinary lesson with its own type.
+          if (activity) header = activity;
+          if (activity || (rawHour !== null && header.includes("클리닉") && isTeacherHeader_(header)) ||
+              (sheetLessonFields_(header) && getSubjectName_(rawFields[0]) !== rawFields[0])) {
             if (visitSourceRow) visitSourceRow(currentHour, roomIndex, room.name, header, rawFields);
             if (!gridData[currentHour][roomIndex].includes(header)) gridData[currentHour][roomIndex].push(header);
             return;
@@ -1634,6 +1646,7 @@ function parseScheduleGrid_(values, capturedAt, version, visitSourceRow) {
           }
           if (parts.length > 0) {
             var combinedText = parts.join(" ");
+            if (scheduleActivitySubject_([combinedText])) return;
             if (visitSourceRow) visitSourceRow(currentHour, roomIndex, room.name, combinedText, rawFields);
             if (!gridData[currentHour][roomIndex].includes(combinedText)) {
               gridData[currentHour][roomIndex].push(combinedText);
