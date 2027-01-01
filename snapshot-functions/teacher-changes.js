@@ -27,7 +27,9 @@ function sentLessons(text, owner) {
   const lessons = [];
   for (const block of text.trim().split(/\n\s*\n/)) {
     const [head,staff,place,arrival,...rest] = block.split(/\r?\n/);
-    if (/^(?:[①-⑳]|\d+\.) 자기주도학습\(자습\) /.test(head)) continue;
+    // Teacherless periods use two lines. A staffed clinic still has a tutor and a place.
+    if (staff && place===undefined && /^(?:[①-⑳]|\d+\.) (?:자기주도학습\(자습\)|클리닉|식사) (?:\d\d:\d\d–\d\d:\d\d|10:00 또는 11:00 시작 · \d\d:\d\d 종료)$/.test(head) &&
+        /^(?:본관|[123]관)(?:\([^()]+\))? (?:\d+강의실|스터디카페)$/.test(staff)) continue;
     const tutor = staff?.match(/^([가-힣A-Za-z]+)T · (.+?)(?: \d+(?:시간|분)(?: \d+분)?)?$/);
     if (!tutor) return null;
     if (key(tutor[1]) !== owner) continue;

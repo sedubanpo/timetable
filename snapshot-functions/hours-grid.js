@@ -3,6 +3,7 @@
 const TimetableAlimtalk=require('./alimtalk-contract');
 const SCHEDULE_START_HOUR=8, SCHEDULE_END_HOUR=23;
 function extractTeacherName(text) {
+  if (TimetableAlimtalk.parseLessonHeader(text)?.type === "자습") return "";
   if (String(text || "").includes("\t") || TimetableAlimtalk.isRemoteType(text)) {
     var parsed = TimetableAlimtalk.parseLessonHeader(text);
     if (parsed?.teacher) return parsed.teacher;
@@ -259,6 +260,7 @@ function buildScheduleHoursRows(sourceData, sheetName, forIntranet, lessonDate) 
       var teacherName = teacherItem ? extractTeacherName(teacherItem) : "";
       var subjectName = teacherItem ? getSubjectName(teacherItem) : "";
       var ambiguousHeader = forIntranet && items.filter(isTeacherHeader).length > 1;
+      if (forIntranet && !ambiguousHeader && !teacherName && /^(클리닉|식사)$/.test(subjectName)) continue;
       var typeInfo = normalizeExportClassType(teacherItem ? getTypeBadgeText(teacherItem) : "", subjectName);
       if (!subjectName && /자습|자기주도/.test(items.join(" "))) subjectName = "자습";
 
