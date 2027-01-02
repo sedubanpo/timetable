@@ -10,6 +10,7 @@ const INBOX='liveTimetableHoursInbox';
 // KST teaching dates before rollout remain available for voluntary entry.
 const dueFrom='2027-01-02';
 const commands={
+  hoursActivity:['since'],hoursDeskDay:['date'],
   hoursRequestPreview:['date','teacherKeys'],hoursRequest:['date','teacherKeys','confirmed','expires','proofs'],
   hoursInspect:['view','teacherKey','month','before','date'],
   hoursProfile:[],hoursAudit:['date'],hoursMatch:['name'],hoursOverview:['month'],hoursDue:['before'],
@@ -294,6 +295,12 @@ async function boardRequests(db,byUid,dates){
 async function submissionBoard(db,source,end,last,key){
   const dates=Array.from({length:7},(_,i)=>new Date(Date.parse(end)-(6-i)*86400000).toISOString().slice(0,10))
     .filter(d=>d>='2000-01-01');
+  const {days,byUid}=await submissionPeriod(db,source,dates,key);
+  await boardRequests(db,byUid,dates);
+  return {today:last,days,items:[...byUid.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko'))};
+}
+async function submissionPeriod(db,source,dates,key,unknown){
+  const end=dates.at(-1);
   const [assignments,receipts]=await Promise.all([
     source.assignmentCounts(dates[0],end),
     db.collection(INBOX).where('date','>=',dates[0]).where('date','<=',end)
@@ -307,17 +314,17 @@ async function submissionBoard(db,source,end,last,key){
   const byName=new Map(),byUid=new Map();
   for(const p of accounts)byName.set(p.name,byName.has(p.name)?null:p);
   for(const p of people)byUid.set(p.uid,{
-    key:key(p),name:p.label.replace(/선생님$|T$/i,'').trim(),ambiguous:!byName.get(p.name),days:{}
+    key:key?.(p),name:p.label.replace(/선생님$|T$/i,'').trim(),ambiguous:!byName.get(p.name),days:{}
   });
   const days=dates.map(date=>{
     const snapshot=assignments.get(date);
     const day={date,issue:snapshot?snapshot.issue||'':'missing',unmatched:0,staff:0,unlinked:0};
     if(snapshot?.assigned)for(const [name,assigned] of snapshot.assigned){
       const owner=byName.get(name);
-      if(!owner){day.unmatched+=assigned;continue;}
+      if(!owner){day.unmatched+=assigned;unknown?.add(name);continue;}
       if(owner.full){day.staff+=assigned;continue;}
       const person=byUid.get(owner.uid);
-      if(!person){day.unmatched+=assigned;continue;}
+      if(!person){day.unmatched+=assigned;unknown?.add(name);continue;}
       person.days[date]={state:date<dueFrom?'before':'empty',assigned};
     }
     return day;
@@ -332,8 +339,46 @@ async function submissionBoard(db,source,end,last,key){
     person.days[r.date]={state:r.state,assigned:person.days[r.date]?.assigned||0,
       count:r.stats?.count||0,submittedAt:r.submittedAt||null};
   }
-  await boardRequests(db,byUid,dates);
-  return {today:last,days,items:[...byUid.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko'))};
+  return {days,byUid};
+}
+// Visible desks use a server clock, not the device clock. Overlap reads so a
+// transaction committing during a poll isn't lost. A version keeps its own id.
+async function deskActivity(db,since,clock,last){
+  if(!Number.isSafeInteger(since)||since<0||since>clock+60000)fail('INVALID_DATA');
+  const start=Math.max(clock-3600000,since-30000);
+  const entries=await Promise.all([INBOX,'liveTimetableScheduleInbox'].map(async (path,i)=>{
+    const list=await db.collection(path).where('submittedAt','>=',start)
+      .orderBy('submittedAt','desc').select('teacher','date','number','submittedAt').limit(501).get();
+    if(list.size>500)fail('SOURCE_INCOMPLETE');
+    const events=[];
+    for(const doc of list.docs){
+      const {date,teacher,number,submittedAt}=doc.data();
+      if(!Number.isSafeInteger(submittedAt)||submittedAt>clock||typeof teacher!=='string'||
+        !teacher.trim()||!Number.isSafeInteger(number)||number<1)continue;
+      try{checkDate(date);}catch{continue;}
+      if(i?date<last:date>last)continue;
+      const kind=i?'schedule':'hours';
+      events.push({id:hash([kind,doc.id,number,submittedAt]),kind,date,teacher,number,submittedAt});
+    }
+    return events;
+  }));
+  return entries.flat().sort((a,b)=>a.submittedAt-b.submittedAt||a.id.localeCompare(b.id));
+}
+// The desk strip uses the same verified assignments and receipt states as the
+// board, but never requests preview handles or a teacher's notification inbox.
+async function deskDay(db,source,date,last){
+  const unknown=new Set();
+  const {days,byUid}=await submissionPeriod(db,source,[date],null,unknown);
+  const info=days[0],groups={delivered:[],missing:[],returned:[],planned:[],separate:[],unknown:[...unknown]};
+  for(const person of byUid.values()){
+    const item=person.days[date];
+    if(!item||person.ambiguous)continue;
+    const group=!item.assigned?'separate':item.state==='before'?null:date>last?'planned':
+      item.state==='empty'?'missing':item.state==='returned'?'returned':'delivered';
+    if(group)groups[group].push(person.name);
+  }
+  for(const values of Object.values(groups))values.sort((a,b)=>a.localeCompare(b,'ko'));
+  return {date,today:last,issue:info.issue,unlinked:info.unlinked,before:date<dueFrom,groups};
 }
 // The caller always remains the administrator. No impersonated session or write dispatcher.
 async function inspect(db,source,secret,who,b,last){
@@ -401,9 +446,18 @@ function service({db,source,client,secret,withDayLock,now=Date.now}){
     const canReview=['ADMIN','STAFF','DESK'].includes(who.role);
     const canSubmit=['TEACHER','INSTRUCTOR'].includes(who.role)&&!who.full;
     const canApply=who.full===true&&['ADMIN','STAFF'].includes(who.role)&&who.intranetHours===true;
-    const last=today(now());
+    const clock=now(),last=today(clock);
     // Match core.identity and the live timetable's isMaster flag, not general inbox access.
     const canInspect=who.full===true&&['ADMIN','STAFF'].includes(who.role);
+    if(b.action==='hoursActivity'){
+      if(b.since!==undefined&&!canReview)fail('FORBIDDEN');
+      const events=b.since===undefined?[]:await deskActivity(db,b.since,clock,last);
+      return {today:last,clock,canReview,canSubmit,canInspect,events,guideKey:sign(secret,['guide',who.uid]).slice(-24)};
+    }
+    if(b.action==='hoursDeskDay'){
+      if(!canReview)fail('FORBIDDEN');
+      return deskDay(db,source,checkDate(b.date),last);
+    }
     if(b.action==='hoursRequestPreview'||b.action==='hoursRequest'){
       if(!canInspect)fail('FORBIDDEN');
       return requestHours(db,source,secret,who,b,now);
