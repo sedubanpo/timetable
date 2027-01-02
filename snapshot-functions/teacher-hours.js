@@ -190,14 +190,60 @@ async function pendingAssignments(db,source,teacher,uid,before,last){
     revisions:assigned.filter(d=>d.state==='returned'),before:month+'-01'>dueFrom?month+'-01':'',
     skipped:page.skipped.filter(date=>date>=dueFrom)};
 }
+// Return a rolling week of counts and receipt states. Only a signed preview
+// key crosses the boundary, never a UID, draft, student, note or receipt key.
+async function submissionBoard(db,source,end,last,key){
+  const dates=Array.from({length:7},(_,i)=>new Date(Date.parse(end)-(6-i)*86400000).toISOString().slice(0,10))
+    .filter(d=>d>='2000-01-01');
+  const [assignments,receipts]=await Promise.all([
+    source.assignmentCounts(dates[0],end),
+    db.collection(INBOX).where('date','>=',dates[0]).where('date','<=',end)
+      .select('uid','date','state','submittedAt','stats.count').limit(2001).get()
+  ]);
+  if(receipts.size>2000)fail('SOURCE_INCOMPLETE');
+  const names=new Set();
+  for(const day of assignments.values())day.assigned?.forEach((_,name)=>names.add(name));
+  const accounts=await roster(db,names);
+  const people=accounts.filter(p=>!p.full&&['TEACHER','INSTRUCTOR'].includes(p.role));
+  const byName=new Map(),byUid=new Map();
+  for(const p of accounts)byName.set(p.name,byName.has(p.name)?null:p);
+  for(const p of people)byUid.set(p.uid,{
+    key:key(p),name:p.label.replace(/선생님$|T$/i,'').trim(),ambiguous:!byName.get(p.name),days:{}
+  });
+  const days=dates.map(date=>{
+    const snapshot=assignments.get(date);
+    const day={date,issue:snapshot?snapshot.issue||'':'missing',unmatched:0,staff:0,unlinked:0};
+    if(snapshot?.assigned)for(const [name,assigned] of snapshot.assigned){
+      const owner=byName.get(name);
+      if(!owner){day.unmatched+=assigned;continue;}
+      if(owner.full){day.staff+=assigned;continue;}
+      const person=byUid.get(owner.uid);
+      if(!person){day.unmatched+=assigned;continue;}
+      person.days[date]={state:date<dueFrom?'before':'empty',assigned};
+    }
+    return day;
+  });
+  for(const doc of receipts.docs){
+    const r=doc.data(),day=days.find(d=>d.date===r.date);
+    if(!day||!r.uid||doc.id!==receiptKey(r.uid,r.date)||!['submitted','returned','checking','applied'].includes(r.state))fail('CONFLICT');
+    const person=byUid.get(r.uid);
+    if(!person||person.ambiguous){day.unlinked++;continue;}
+    // A real submission is visible even when entered manually or when the
+    // snapshot changed after submission. A draft alone is never a receipt.
+    person.days[r.date]={state:r.state,assigned:person.days[r.date]?.assigned||0,
+      count:r.stats?.count||0,submittedAt:r.submittedAt||null};
+  }
+  return {today:last,days,items:[...byUid.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko'))};
+}
 // The caller always remains the administrator. No impersonated session or write dispatcher.
 async function inspect(db,source,secret,who,b,last){
-  const fields={list:[],overview:['teacherKey','month'],due:['teacherKey','before'],
+  const fields={list:[],board:['date'],overview:['teacherKey','month'],due:['teacherKey','before'],
     day:['teacherKey','date'],schedule:['teacherKey','date'],attendance:['teacherKey','date']};
   if(typeof b.view!=='string'||!Object.hasOwn(fields,b.view))fail('INVALID_DATA');
   checkFields(b,['action','view',...fields[b.view]]);
-  const people=(await roster(db,new Set())).filter(p=>!p.full&&['TEACHER','INSTRUCTOR'].includes(p.role));
   const key=p=>sign(secret,['hours-inspect-v1',who.uid,p.uid,p.name]);
+  if(b.view==='board')return submissionBoard(db,source,checkDate(b.date,last),last,key);
+  const people=(await roster(db,new Set())).filter(p=>!p.full&&['TEACHER','INSTRUCTOR'].includes(p.role));
   if(b.view==='list'){
     const items=people.map(p=>({key:key(p),name:p.label.replace(/선생님$|T$/i,'').trim()}));
     return {items:items.sort((a,b)=>a.name.localeCompare(b.name,'ko'))};

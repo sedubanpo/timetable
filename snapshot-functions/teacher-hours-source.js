@@ -203,6 +203,31 @@ function makeSource(db,secret,now=Date.now){
     const result=await archive.where('date','<',day).orderBy('date','desc').select('date').limit(1).get();
     return result.docs[0]?.data().date||'';
   }
+  // Read each day's archive once for the entire staff. Never persist a dashboard
+  // or turn a missing, changed or ambiguous snapshot into zero expected classes.
+  async function assignmentCounts(start,end){
+    const {metas,skipped}=await metadata(start,end);
+    const days=new Map(skipped.map(day=>[day,{issue:'ambiguous'}]));
+    for(let i=0;i<metas.length;i+=3){
+      await Promise.all(metas.slice(i,i+3).map(async meta=>{
+        let snapshot;
+        try{snapshot=await read(meta);}
+        catch(e){
+          if(!['SNAPSHOT_CHANGED','SNAPSHOT_INVALID','INVALID_SNAPSHOT'].includes(e.code))throw e;
+          days.set(meta.date,{issue:'invalid'});return;
+        }
+        const all=buildScheduleHoursRows(snapshot.data,meta.sheet,true,meta.date);
+        const names=new Set(all.filter(r=>!isNonStudent(r['이름'])).map(r=>keyName(r.TR)).filter(Boolean));
+        const assigned=new Map();
+        for(const name of names){
+          const count=rowsForOwner(snapshot,name).map(r=>toRow(r,meta)).filter(Boolean).length;
+          if(count)assigned.set(name,count);
+        }
+        days.set(meta.date,{assigned,capturedAt:meta.capturedAt});
+      }));
+    }
+    return days;
+  }
   async function checkAssignments(date){
     const {metas,skipped}=await metadata(date,date);
     if(skipped.length)fail('SNAPSHOT_AMBIGUOUS');
@@ -221,7 +246,7 @@ function makeSource(db,secret,now=Date.now){
     }
     return {date,sheet:meta.sheet,capturedAt:meta.capturedAt,groups,rawCount:rows.length};
   }
-  return {load,assignments,lastBefore,checkAssignments,logos:()=>schoolLogos(db,now),lookup:(uid,names)=>directory(db,uid,secret,names),
+  return {load,assignments,lastBefore,checkAssignments,assignmentCounts,logos:()=>schoolLogos(db,now),lookup:(uid,names)=>directory(db,uid,secret,names),
     teacher:account=>verifyTeacher(db,account)};
 }
 // No memo, student key, private attendance, contact or token on the calendar.
