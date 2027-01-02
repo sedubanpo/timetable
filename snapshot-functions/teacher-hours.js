@@ -2,6 +2,7 @@
 const {fail,hash,sign,today,keyName,safeName,checkDate,checkMonth,checkFields,field,choices,
   validateRows,totals,makePlan}=require('./teacher-hours-domain');
 const {calendarEntry}=require('./teacher-hours-source');
+const {roster}=require('./teacher-confirmations');
 const {auditDay}=require('./teacher-hours-audit');
 
 const TEACHERS='liveTimetableHoursTeachers';
@@ -9,6 +10,7 @@ const INBOX='liveTimetableHoursInbox';
 // KST teaching dates before rollout remain available for voluntary entry.
 const dueFrom='2027-01-02';
 const commands={
+  hoursInspect:['view','teacherKey','month','before','date'],
   hoursProfile:[],hoursAudit:['date'],hoursMatch:['name'],hoursOverview:['month'],hoursDue:['before'],
   hoursDay:['date'],hoursImport:['date'],hoursSave:['date','revision','operationId','rows'],
   hoursSubmit:['date','revision','operationId','rows'],hoursInbox:['month','pending'],
@@ -175,6 +177,76 @@ async function planFor(target,who,client,source,secret,expires){
     expires,plan.digest,plan.items]);
   return {ready:plan.ready,public:{items:plan.items,ready:plan.ready.length,held:plan.held,same:plan.same,expires,proof}};
 }
+const emptyDue=last=>({today:last,dates:[],revisions:[],before:'',skipped:[]});
+async function pendingAssignments(db,source,teacher,uid,before,last){
+  if(before<=dueFrom)return emptyDue(last);
+  const mostRecent=await source.lastBefore(before);
+  if(!mostRecent||mostRecent<dueFrom)return emptyDue(last);
+  const month=mostRecent.slice(0,7);
+  const page=await monthly(db,source,teacher,uid,month,mostRecent,false);
+  const assigned=page.days.filter(d=>d.date>=dueFrom&&d.date<last&&d.assigned).map(({date,assigned,state})=>({date,assigned,state}));
+  // A returned version has already been submitted. Only the dashboard lists it for revision.
+  return {today:last,dates:assigned.filter(d=>d.state==='empty'||d.state==='draft'),
+    revisions:assigned.filter(d=>d.state==='returned'),before:month+'-01'>dueFrom?month+'-01':'',
+    skipped:page.skipped.filter(date=>date>=dueFrom)};
+}
+// The caller always remains the administrator. No impersonated session or write dispatcher.
+async function inspect(db,source,secret,who,b,last){
+  const fields={list:[],overview:['teacherKey','month'],due:['teacherKey','before'],
+    day:['teacherKey','date'],schedule:['teacherKey','date'],attendance:['teacherKey','date']};
+  if(typeof b.view!=='string'||!Object.hasOwn(fields,b.view))fail('INVALID_DATA');
+  checkFields(b,['action','view',...fields[b.view]]);
+  const people=(await roster(db,new Set())).filter(p=>!p.full&&['TEACHER','INSTRUCTOR'].includes(p.role));
+  const key=p=>sign(secret,['hours-inspect-v1',who.uid,p.uid,p.name]);
+  if(b.view==='list'){
+    const items=people.map(p=>({key:key(p),name:p.label.replace(/선생님$|T$/i,'').trim()}));
+    return {items:items.sort((a,b)=>a.name.localeCompare(b.name,'ko'))};
+  }
+  const person=people.find(p=>key(p)===b.teacherKey);
+  if(!person)fail('TEACHER_CHANGED');
+  // Recheck uniqueness, employment and timetable access just as for the teacher's own import.
+  const teacher=await source.teacher(person),uid=person.uid;
+  if(b.view==='overview'){
+    const month=checkMonth(b.month);
+    if(month>last.slice(0,7))fail('INVALID_DATE');
+    const result=await monthly(db,source,teacher,uid,month,last,true);
+    result.days=result.days.map(({date,assigned,state,students,entered,stats})=>({date,assigned,state,students,entered,stats}));
+    return {today:last,...result};
+  }
+  if(b.view==='due')return pendingAssignments(db,source,teacher,uid,checkDate(b.before,last),last);
+  const date=checkDate(b.date,b.view==='schedule'?undefined:last);
+  if(b.view==='attendance'){
+    const saved=await db.collection('liveTimetableAttendanceTeachers').doc(uid).collection('days')
+      .doc(date).collection('lessons').limit(1501).get();
+    if(saved.size>1500)fail('SOURCE_INCOMPLETE');
+    const rows=saved.docs.map(d=>d.data()).filter(r=>r.lesson&&(r.status||r.note)).map(r=>({
+      ...calendarEntry(r.lesson),label:r.status||'메모만 기록',note:r.note||'',originalDate:r.link?.date||''
+    })).sort((a,b)=>a.start.localeCompare(b.start)||a.name.localeCompare(b.name,'ko'));
+    return {date,rows};
+  }
+  const [snapshot,record]=await Promise.all([source.load(uid,teacher,date),
+    b.view==='schedule'?submittedSchedule(db,uid,date):ownDay(db,uid,date)]);
+  const assigned=snapshot.rows.map(r=>({...calendarEntry(r),label:r.sourceStatus||'확인 필요'}));
+  const base={date,assigned,available:snapshot.available,capturedAt:snapshot.capturedAt||null};
+  if(b.view==='schedule')return {...base,schedule:record};
+  const {state,number,submittedAt,rows}=record;
+  return {...base,state,number,submittedAt,rows:rows.map(r=>({...calendarEntry(r),
+    kind:r.kind,originalDate:r.originalDate,note:state==='draft'?'':r.note}))};
+}
+async function submittedSchedule(db,uid,date){
+  const ref=db.collection('liveTimetableHandoffDays').doc(date).collection('teachers').doc(uid);
+  const meta=(await ref.get()).data()?.latest;
+  if(!meta)return null;
+  const doc=(await ref.collection('versions').doc(meta.operationId).get()).data();
+  if(!doc||doc.uid!==uid||doc.date!==date||doc.operationId!==meta.operationId||doc.number!==meta.number)fail('CONFLICT');
+  const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+  const rows=doc.rows.map(({name,schoolGrade,type,start,end,note})=>{
+    const subjects=new Set();
+    for(let h=Math.floor(start/60);h*60<end;h++)if(doc.subjects[h])subjects.add(doc.subjects[h]);
+    return {name,schoolGrade,type,subject:[...subjects].join(' · '),start:clock(start),end:clock(end),note};
+  });
+  return {number:doc.number,time:doc.time,state:doc.state,rows:rows.sort((a,b)=>a.start.localeCompare(b.start))};
+}
 function service({db,source,client,secret,withDayLock,now=Date.now}){
   return async function handle(who,b){
     if(!who?.uid||!['TEACHER','INSTRUCTOR','ADMIN','STAFF','DESK'].includes(who.role)||who.disabled)fail('FORBIDDEN');
@@ -184,7 +256,12 @@ function service({db,source,client,secret,withDayLock,now=Date.now}){
     const canSubmit=['TEACHER','INSTRUCTOR'].includes(who.role)&&!who.full;
     const canApply=who.full===true&&['ADMIN','STAFF'].includes(who.role)&&who.intranetHours===true;
     const last=today(now());
-    if(b.action==='hoursProfile')return {canReview,canApply,canSubmit,today:last,
+    const canInspect=who.role==='ADMIN'&&who.full===true;
+    if(b.action==='hoursInspect'){
+      if(!canInspect)fail('FORBIDDEN');
+      return inspect(db,source,secret,who,b,last);
+    }
+    if(b.action==='hoursProfile')return {...(canInspect?{canInspect}:{}),canReview,canApply,canSubmit,today:last,
       dueFrom,guideKey:sign(secret,['guide',who.uid]).slice(-24),schoolLogos:await source.logos()};
     if(b.action==='hoursMatch'){
       if(!canSubmit)fail('FORBIDDEN');
@@ -196,8 +273,7 @@ function service({db,source,client,secret,withDayLock,now=Date.now}){
     if(['hoursDue','hoursOverview','hoursDay','hoursImport','hoursSave','hoursSubmit'].includes(b.action)){
       if(!canSubmit)fail('FORBIDDEN');
       const before=b.action==='hoursDue'&&b.before!==undefined?checkDate(b.before,last):last;
-      const emptyPage={today:last,dates:[],revisions:[],before:'',skipped:[]};
-      if(b.action==='hoursDue'&&before<=dueFrom)return emptyPage;
+      if(b.action==='hoursDue'&&before<=dueFrom)return emptyDue(last);
       if(b.action==='hoursDay')return ownDay(db,who.uid,checkDate(b.date,last));
       const teacher=await source.teacher(who);
       if(b.action==='hoursOverview'){
@@ -205,17 +281,7 @@ function service({db,source,client,secret,withDayLock,now=Date.now}){
         if(month>last.slice(0,7))fail('INVALID_DATE');
         return {today:last,...await monthly(db,source,teacher,who.uid,month,last,true)};
       }
-      if(b.action==='hoursDue'){
-        const mostRecent=await source.lastBefore(before);
-        if(!mostRecent||mostRecent<dueFrom)return emptyPage;
-        const month=mostRecent.slice(0,7);
-        const page=await monthly(db,source,teacher,who.uid,month,mostRecent,false);
-        const assigned=page.days.filter(d=>d.date>=dueFrom&&d.date<last&&d.assigned).map(({date,assigned,state})=>({date,assigned,state}));
-        // A returned version has already been submitted. Only the dashboard lists it for revision.
-        return {today:last,dates:assigned.filter(d=>d.state==='empty'||d.state==='draft'),
-          revisions:assigned.filter(d=>d.state==='returned'),before:month+'-01'>dueFrom?month+'-01':'',
-          skipped:page.skipped.filter(date=>date>=dueFrom)};
-      }
+      if(b.action==='hoursDue')return pendingAssignments(db,source,teacher,who.uid,before,last);
       const date=checkDate(b.date,last);
       if(b.action==='hoursImport')return source.load(who.uid,teacher,date);
       return save(db,source,who,b,teacher,date,b.action==='hoursSubmit',now);
