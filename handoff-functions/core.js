@@ -180,6 +180,11 @@ async function handle(db,who,b,services={}){const action=b.action;if(action==='i
    version={...payload,number:(doc.latest?.number||0)+1,operationId,fingerprint,time:now,state:'미확인',statusRevision:0,draftRevision:revision,teacher:who.name,uid:who.uid,date:day};
    tx.create(ver,version);
    update.latest=metadata(version);
+   // One pointer per teacher/day. Only actual submissions reach the desk pulse;
+   // editing a draft, changing review state and replaying a write do not.
+   tx.set(db.collection('liveTimetableScheduleInbox').doc(hash([who.uid,day])),{
+     date:day,teacher:who.name,submittedAt:now,number:version.number
+   });
   }
   const changes=scheduleChanges(doc.draft||empty(),payload);
   if(changes.length||version){
