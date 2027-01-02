@@ -82,7 +82,13 @@ async function authenticate(req) {
   const docs=await Promise.all(['users','userProfiles','userAppAccess'].map(c=>db.collection(c).doc(user.uid).get()));
   const account=docs[0].data()||{}, profile=docs[1].data()||{}, access=docs[2].data()||{};
   const who=core.identity(account,profile,access);
-  if(confirmations.actions.includes(req.body?.action) && confirmations.unavailable(account))coreFail('FORBIDDEN');
+  if((confirmations.actions.includes(req.body?.action)||String(req.body?.action||'').startsWith('hours')) &&
+      confirmations.unavailable(account))coreFail('FORBIDDEN');
+  if(who.full&&['hoursProfile','hoursAudit','hoursPreview','hoursApply'].includes(req.body?.action)){
+    const scope=(await db.collection('intranetStaffScopes').doc(user.uid).get()).data();
+    who.intranetHours=access.apps?.deskPortal===true&&scope?.enabled===true&&
+      scope.campusId==='banpo'&&scope.sendHours===true;
+  }
   const name=String(account.name||profile.displayName||access.instructorName||'').trim();
   let loginId=String(account.loginId||profile.instructorId||String(user.email||'').split('@')[0]||user.uid).trim();
   if (/^\d[\d -]+$/.test(loginId)) { loginId=loginId.replace(/\D/g,''); if(loginId.length===8)loginId='010'+loginId; else if(loginId.length===10 && loginId.startsWith('10'))loginId='0'+loginId; }
@@ -163,4 +169,13 @@ exports.timetableHoursApi=onRequest({
 },async(req,res)=>{
   const {createHoursApi}=require('./hours-api');
   return createHoursApi({authenticate,db:getFirestore(),sourceUrl:source,secret:secret.value()})(req,res);
+});
+
+// Isolated teacher submissions. Only an authorized desk comparison can reach daily-save.
+exports.timetableTeacherHoursApi=onRequest({
+  region:'asia-northeast3',timeoutSeconds:300,memory:'512MiB',maxInstances:3,
+  concurrency:4,cors:false,secrets:[secret]
+},async(req,res)=>{
+  const {createTeacherHoursApi}=require('./teacher-hours-api');
+  return createTeacherHoursApi({db:getFirestore(),authenticate,secret:secret.value()})(req,res);
 });

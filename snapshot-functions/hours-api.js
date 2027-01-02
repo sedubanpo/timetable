@@ -50,6 +50,14 @@ function intranetClient(request,authorization) {
       if(!Array.isArray(data?.lessons))fail('INTRANET_UNAVAILABLE');
       return data.lessons;
     },
+    async makeupMonth(month){
+      if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(month))fail('BAD_REQUEST');
+      const data=await call('/makeup-links?month='+month+'&includeLessons=1');
+      if(!Array.isArray(data?.lessons)||!Array.isArray(data?.links)||
+         data.links.some(l=>!l?.studentId||!l?.originalId||!l?.makeupId||
+           l.makeup?.id!==l.makeupId||l.makeup.studentId!==l.studentId))fail('INTRANET_UNAVAILABLE');
+      return {lessons:data.lessons,links:data.links};
+    },
     async save(lessons) {
       const data=await call('/daily-save',{lessons});
       if(data?.ok!==true)fail('INTRANET_UNAVAILABLE');
@@ -241,4 +249,4 @@ function createHoursApi({authenticate,db,sourceUrl,secret,request=fetch,now=Date
     }
   };
 }
-module.exports={createHoursApi,saveReady};
+module.exports={createHoursApi,saveReady,intranetClient,withDayLock};

@@ -218,4 +218,4 @@ async function handle(db,who,input,url,secret,reader=changes.readDay) {
   if(input.action==='teacher_confirmation_read')return read(db,who,schoolDay(input.sheet),input.revision,secret);
   fail('INVALID_ACTION');
 }
-module.exports={handle,actions,unavailable};
+module.exports={handle,actions,unavailable,roster};
