@@ -113,7 +113,7 @@ async function save(db,source,who,b,teacher,date,submitting,now){
     if(submitting){
       const alert=requestRef(db,uid,date),existing=(await tx.get(alert)).data();
       if(existing?.kind==='hours-request'&&existing.date===date){
-        tx.update(alert,{read:true,resolved:true,request:false,state:existing.state==='deleted'?'deleted':'archived',
+        tx.update(alert,{requestRead:requestRead(existing),read:true,resolved:true,request:false,state:existing.state==='deleted'?'deleted':'archived',
           summary:date+' 시수 제출을 완료했습니다.',changedAt:new Date(updatedAt).toISOString()});
       }
       Object.assign(current,{state:'submitted',feedback:'',submittedAt:updatedAt,
@@ -242,11 +242,52 @@ async function requestHours(db,source,secret,who,b,now){
       if(reason)return {key,reason,...(sentAt?{sentAt}:{})};
       if(!sending)return {key,assigned,proof};
       tx.set(ref,{kind:'hours-request',appId:'timetable',id:'timetable:hours-request:'+date,date,
-        requestedOn:last,title,summary,createdAt,receivedAt:createdAt,state:'active',request:true,read:false,resolved:false});
+        requestedOn:last,title,summary,createdAt,receivedAt:createdAt,state:'active',request:true,read:false,requestRead:false,resolved:false});
       return {key,sentAt:createdAt};
     });
     return {date,items,...(sending?{sent:items.filter(i=>!i.reason).length}:{title,summary,expires})};
   },{readOnly:!sending});
+}
+// A prior version also set read=true when filing, deleting or submitting.
+// Preserve an unknown result if the legacy flag cannot prove a user read.
+function requestRead(row){
+  if(typeof row.requestRead==='boolean')return row.requestRead;
+  if(row.read===false)return false;
+  return row.read===true&&row.state==='active'&&!row.resolved&&!row.changedAt?true:null;
+}
+// Fetch only deterministic request documents for active, uniquely identified
+// teachers. Keep a sent request visible even when an assignment is removed.
+async function boardRequests(db,byUid,dates){
+  const mask=['kind','appId','id','date','createdAt','requestRead','read','state','resolved','changedAt'];
+  const lookups=[];
+  for(const [uid,person] of byUid){
+    if(person.ambiguous)continue;
+    person.requests={};
+    for(const date of dates)if(date>=dueFrom)lookups.push({person,date,ref:requestRef(db,uid,date)});
+  }
+  for(let start=0;start<lookups.length;start+=200){
+    const batch=lookups.slice(start,start+200);
+    let docs;
+    try{
+      docs=await db.getAll(...batch.map(x=>x.ref),{fieldMask:mask});
+    }catch{
+      // A temporary inbox read problem must not disable the submission board.
+      for(const {person,date} of batch)person.requests[date]={unavailable:true};
+      continue;
+    }
+    const records=new Map(docs.map(doc=>[doc.id,doc]));
+    for(const {person,date,ref} of batch){
+      const doc=records.get(ref.id);
+      if(doc?.exists===false)continue;
+      const row=doc?.data();
+      if(!row||row.kind!=='hours-request'||row.appId!=='timetable'||row.date!==date||
+        row.id!=='timetable:hours-request:'+date||typeof row.createdAt!=='string'||!Number.isFinite(Date.parse(row.createdAt))){
+        person.requests[date]={unavailable:true};
+        continue;
+      }
+      person.requests[date]={sentAt:new Date(row.createdAt).toISOString(),read:requestRead(row)};
+    }
+  }
 }
 // Return a rolling week of counts and receipt states. Only a signed preview
 // key crosses the boundary, never a UID, draft, student, note or receipt key.
@@ -291,6 +332,7 @@ async function submissionBoard(db,source,end,last,key){
     person.days[r.date]={state:r.state,assigned:person.days[r.date]?.assigned||0,
       count:r.stats?.count||0,submittedAt:r.submittedAt||null};
   }
+  await boardRequests(db,byUid,dates);
   return {today:last,days,items:[...byUid.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko'))};
 }
 // The caller always remains the administrator. No impersonated session or write dispatcher.
