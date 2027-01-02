@@ -577,12 +577,23 @@ test('new snapshot parsing accepts remote class headers without mistaking notes 
 test('inspection is administrator-only, read-only, bound to this viewer and revalidates every selection',async()=>{
   const f=fixture(),admin={...desk,role:'ADMIN'};
   const read=(view,params={},u=admin)=>act(f,{action:'hoursInspect',view,...params},u);
-  for(const who of [teacher,other,desk,{...desk,role:'DESK'},{...admin,full:false}]){
+  for(const who of [teacher,other,{...desk,full:false},{...desk,role:'DESK'},{...admin,full:false}]){
     assert.ok(!(await act(f,{action:'hoursProfile'},who)).canInspect);
     await reject(read('list',{},who),'FORBIDDEN');
   }
   assert.equal((await act(f,{action:'hoursProfile'},admin)).canInspect,true);
   const {items}=await read('list');
+  for(const permissions of [{canManageSchedules:true},{canManageAccounts:true},{canManageSchedules:true,canManageAccounts:true},{}]){
+    const staff={...core.identity({role:'STAFF',status:'ACTIVE',name:desk.name},{},{permissions}),uid:desk.uid};
+    const profile=await act(f,{action:'hoursProfile'},staff);
+    assert.equal(!!profile.canInspect,staff.full);
+    if(!staff.full){await reject(read('list',{},staff),'FORBIDDEN');continue;}
+    const roster=await read('list',{},staff);
+    assert.equal(roster.items.length,2);
+    const data=await read('day',{date:current,teacherKey:roster.items[0].key},staff);
+    assert.equal(data.state,'empty');
+    await reject(act(f,send(),staff),'FORBIDDEN');
+  }
   assert.deepEqual(items.map(x=>x.name),[teacher.name,other.name]);
   assert.ok(items.every(x=>Object.keys(x).sort().join()==='key,name'));
   const teacherKey=items[0].key,params={teacherKey,date:current};
