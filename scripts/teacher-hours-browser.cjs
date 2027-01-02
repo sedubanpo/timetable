@@ -30,7 +30,11 @@ async function open(browser,width,height){
   };
   const select=async role=>{
     await page.locator('#'+role).click();
-    if(role==='teacher')await dashboard();else await f('#hrReceiptTitle').waitFor();
+    if(role==='teacher')await dashboard();
+    else{
+      await f('#hrBoardTable').waitFor();
+      await click('#hoursDeskNav');await f('#hrReceiptTitle').waitFor();
+    }
   };
   const load=async()=>{
     await btn('import').click();
@@ -40,7 +44,7 @@ async function open(browser,width,height){
   const size=async stage=>{
     const state=await f('body').evaluate(el=>{
       const w=el.ownerDocument.defaultView.innerWidth;
-      return [el,el.ownerDocument.documentElement,...el.querySelectorAll('.appbar, .manager-menu, #hrInspect, .hr-inspect-inner, #hoursShell, #hoursScroll, #hoursBody, #hoursFooter, .hr-edit, .hr-row,.hr-read-row,.hr-breakdown,.hr-kind,.hr-chart,.mgr-tip-inner,.mgr-name,.hr-calendar,.hr-mini,.hr-cal-day,.hr-cal-person,.hr-cal-names,.hr-audit,.hr-key button,.hr-read-table,.hr-tasks,.hr-day-title,.hr-statline,.hr-schedule-bridge,.hr-key li,.hr-tools, #hrDetail,.hr-home-grid')]
+      return [el,el.ownerDocument.documentElement,...el.querySelectorAll('.appbar, .manager-menu, #hrInspect, .hr-inspect-inner, #hoursShell, #hoursScroll, #hoursBody, #hoursFooter, .hr-edit, .hr-row,.hr-read-row,.hr-breakdown,.hr-kind,.hr-chart,.mgr-tip-inner,.mgr-name,.hr-calendar,.hr-mini,.hr-cal-day,.hr-cal-person,.hr-cal-names,.hr-audit,.hr-key button,.hr-read-table,.hr-tasks,.hr-day-title,.hr-statline,.hr-schedule-bridge,.hr-key li,.hr-tools, #hrDetail,.hr-home-grid,#hrBoardGrid,#hrBoardTable,#hrBoardFilters,#hrBoardStrip,.hr-board-picker,#hrBoardTable td,.hr-board button')]
         .filter(n=>n.clientWidth>0&&(n.scrollWidth-n.clientWidth>2||n.getBoundingClientRect().right>w+2))
         .map(n=>[n.id||n.className||n.tagName,n.clientWidth,n.scrollWidth,w]).slice(0,6);
     });
@@ -324,6 +328,7 @@ async function viewport(browser,width,height,name){
   await click('#hrSubmit');await firm();await wait('.hr-receipt-time','1차 제출');
   await size('submitted');
   assert.equal(await f('#hrInspect').isVisible(),false);
+  assert.equal(await f('#hoursBoardNav').isVisible(),false);
   await select('desk');
   if(width<=740){
     await click('#hrNextReceipt');await wait('#hrReceiptTitle','장하람');
@@ -366,6 +371,38 @@ async function viewport(browser,width,height,name){
   assert.deepEqual(await page.evaluate(()=>[...new Set(window.inspectRequests)]),['hoursInspect']);
   await click('#hrExitInspect');await f('#hrReceiptTitle').waitFor();await size('desk restored');
   assert.equal(await f('#hoursHomeNav').isVisible(),false);
+  await page.evaluate(()=>{window.inspectRequests=[];});
+  await click('#hoursBoardNav');await f('#hrBoardTable').waitFor();await size('submission board');
+  assert.equal(await f('#hrInspect').isVisible(),false);
+  assert.equal(await f('[data-act="boardName"]:visible').count(),2);
+  const choose=async date=>click('[data-act="boardDay"][data-day="'+date+'"]:visible'+(width<=800?':not(th button)':''));
+  const filter=s=>f('#hrBoardFilters [data-filter="'+s+'"]');
+  await choose('2027-01-16');
+  assert.equal(await filter('returned').locator('strong').textContent(),'1');
+  assert.equal(await filter('empty').locator('strong').textContent(),'1');
+  await filter('returned').click();
+  assert.equal(await f('[data-act="boardName"]:visible').count(),1);
+  await f('#hrBoardSearch').fill('장하람');await wait('.hr-board-empty','검색 결과');
+  await f('#hrBoardSearch').fill('윤');await f('[data-act="boardName"]').click();
+  await wait('.hr-preview-section','수정 요청');await safe();await size('selected day');
+  assert.equal(await f('[data-date-picker]').inputValue(),'2027-01-16');
+  await click('#hrExitInspect');await f('#hrBoardTable').waitFor();
+  assert.equal(await filter('returned').getAttribute('aria-pressed'),'true');
+  assert.equal(await f('#hrBoardSearch').inputValue(),'윤');
+  await f('#hrBoardSearch').fill('');
+  await choose('2027-01-12');assert.equal(await filter('applied').locator('strong').textContent(),'1');
+  await choose('2027-01-17');assert.equal(await filter('submitted').locator('strong').textContent(),'1');
+  await filter('empty').click();
+  await f('[data-act="boardCell"][data-day="2027-01-17"]:visible').click();
+  await wait('.hr-preview-section','유푸름');await safe();
+  assert.equal(await f('[data-date-picker]').inputValue(),'2027-01-17');
+  await click('#hrExitInspect');await f('#hrBoardTable').waitFor();
+  await btn('weekBack').click();await wait('#hrBoardTitle','1월 11일');
+  await btn('boardToday').click();await wait('#hrBoardTitle','오늘');
+  await f('#hrBoardDate').fill('2027-01-02');await wait('#hrBoardTitle','1월 2일');
+  await choose('2026-12-29');assert.equal(await filter('empty').locator('strong').textContent(),'0');
+  await wait('#hrBoardNotes','도입 전');await size('year boundary');
+  assert.deepEqual(await page.evaluate(()=>[...new Set(window.inspectRequests)]),['hoursInspect']);
   await page.close();
   console.log(`PASS ${width}x${height} dashboard, original date, submit, desk comparison`);
 }

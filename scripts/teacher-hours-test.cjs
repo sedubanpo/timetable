@@ -642,3 +642,50 @@ test('preview matches teacher overview, dates, saved attendance and latest timet
   assert.deepEqual(f.db.data,before);assert.equal(f.calls.length,0);
   ver.uid=other.uid;await reject(read('schedule',params),'CONFLICT');
 });
+
+test('admin week joins assignments with real receipts including manual, returned and checking records',async()=>{
+  const f=demo(),date=f.activeDate;
+  const request={action:'hoursInspect',view:'board',date};
+  const before=structuredClone(f.db.data);
+  const {items,days}=await deskAct(f,request);
+  assert.deepEqual(days.map(d=>d.date),['12','13','14','15','16','17','18'].map(d=>'2027-01-'+d));
+  const [a,b]=items;
+  assert.deepEqual(items.map(p=>p.name),[teacher.name,other.name]);
+  assert.deepEqual(days.map(d=>a.days[d.date]?.state),['applied','submitted','submitted',undefined,'returned','empty','empty']);
+  assert.equal(a.days['2027-01-14'].assigned,4);
+  assert.equal(a.days['2027-01-14'].count,3);
+  assert.equal(days[3].issue,'missing');
+  assert.equal(b.days['2027-01-15'].state,'submitted');
+  assert.equal(b.days['2027-01-15'].assigned,0);
+  assert.equal(b.days[date].assigned,1);
+  assert.doesNotMatch(JSON.stringify(items),/"(?:uid|studentId|note|schoolGrade|phone|token|versionId|feedback|rows)"|강하늘/);
+  for(const p of items){
+    const result=await deskAct(f,{action:'hoursInspect',view:'day',teacherKey:p.key,date});
+    assert.equal(result.assigned.length,p.days[date].assigned);
+  }
+  assert.deepEqual(f.db.data,before);
+  assert.equal(f.calls.length,0);
+  f.db.data.get(INBOX+'/'+receiptKey(teacher.uid,'2027-01-14')).state='checking';
+  assert.equal((await deskAct(f,request)).items[0].days['2027-01-14'].state,'checking');
+});
+test('board rejects insufficient roles, forged parameters and future weeks and never counts pre-launch assignments or unverified dates as missing',async()=>{
+  const f=fixture(),q={action:'hoursInspect',view:'board',date:current};
+  for(const u of [teacher,other,{...desk,full:false},{...desk,role:'DESK'}])await reject(act(f,q,u),'FORBIDDEN');
+  for(const k of ['uid','teacherKey','operationId','rows','month'])await reject(deskAct(f,{...q,[k]:'x'}),'INVALID_DATA');
+  await reject(deskAct(f,{...q,date:'2027-01-03'}),'INVALID_DATE');
+  for(const d of [current,past,'2026-12-31'])seedSnapshot(f.db,snapshot(d,assigned));
+  seedSnapshot(f.db,snapshot(past,assigned,'1/1(금)_직보'));
+  const broken=snapshot('2026-12-30',assigned);
+  delete broken.owners[10];seedSnapshot(f.db,broken);
+  await act(f,send('hoursSave',[noteRow(0,'private')],current));
+  const before=structuredClone(f.db.data);
+  const {items,days}=await act(f,q,{...desk,role:'ADMIN'});
+  assert.deepEqual(days.map(d=>d.issue),['missing','missing','missing','invalid','','ambiguous','']);
+  assert.deepEqual(items[0].days,{'2026-12-31':{assigned:4,state:'before'},[current]:{assigned:4,state:'empty'}});
+  assert.deepEqual(f.db.data,before);
+  f.db.data.get('users/'+other.uid).name=teacher.name;
+  const ambiguous=await deskAct(f,q);
+  assert.ok(ambiguous.items.every(t=>t.ambiguous&&!t.days[current]));
+  assert.equal(ambiguous.days.at(-1).unmatched,5);
+  assert.equal(f.calls.length,0);
+});
