@@ -193,6 +193,7 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
     $('hrBoardStrip').innerHTML=days.map(d=>dateButton(d,true)).join('');
     const notes=[];
     if(boardDate===today)notes.push('오늘 수업도 지금 제출 요청을 보낼 수 있습니다. 강사 접속 시 미제출 안내는 내일부터 표시됩니다.');
+    if(items.some(p=>p.requests?.[boardDate]?.unavailable))notes.push('일부 알림을 조회하지 못했습니다. 새로고침해 주세요.');
     if(boardDate<profile.dueFrom)notes.push('도입 전 배정은 미제출 집계에서 제외합니다.');
     if(cells.some(c=>c.state==='checking'))notes.push('반영 확인 중인 건은 검토 대기에 포함합니다.');
     const meta=days.find(d=>d.date===boardDate);
@@ -208,18 +209,32 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
     return action('boardDay',text+(boardNote(d)?'<small>확인</small>':''),
       'data-day="'+d.date+'" aria-pressed="'+(d.date===boardDate)+'" aria-label="'+esc(dateLabel(d.date,true)+' '+boardNote(d))+'"');
   }
+  // The teaching day selects the request. Its actual send date can be later.
+  function boardRequest(person,cell){
+    const record=person.requests?.[boardDate];
+    if(person.ambiguous||boardDate<profile.dueFrom)return '<span class="hr-no-entry">–</span>';
+    if(!person.requests||record?.unavailable)return '<span class="hr-delivery-unknown">조회 불가</span>';
+    if(!record)return '<span class="hr-no-entry">'+(cell?'미발송':'–')+'</span>';
+    const local=new Date(Date.parse(record.sentAt)+9*3600000).toISOString();
+    const time=Number(local.slice(5,7))+'/'+Number(local.slice(8,10))+' '+local.slice(11,16);
+    const [style,label]=record.read===true?['read','읽음']:record.read===false?['unread','안 읽음']:['unknown','확인 불가'];
+    return '<div class="hr-delivery" title="'+local.slice(0,10)+' '+local.slice(11,19)+' 발송 (한국 시간) · '+label+'">'+
+      '<time datetime="'+esc(record.sentAt)+'" aria-label="'+local.slice(0,10)+' '+local.slice(11,19)+' 발송">'+time+'</time>'+
+      '<span class="hr-delivery-'+style+'">'+label+'</span></div>';
+  }
   function boardRows(){
     const {days,items}=boardData;
     const needle=nameKey(boardSearch.trim());
+    const sent=p=>!!p.requests?.[boardDate]?.sentAt;
     const list=items.map((p,i)=>({p,i,cell:p.days[boardDate]}))
-      .filter(({p,cell})=>(needle?nameKey(p.name).includes(needle):Object.keys(p.days).length)&&
+      .filter(({p,cell})=>(needle?nameKey(p.name).includes(needle):Object.keys(p.days).length||sent(p))&&
         (boardFilter==='all'||boardGroup(cell)===boardFilter))
-      .sort((a,b)=>Number(!!b.cell)-Number(!!a.cell));
+      .sort((a,b)=>Number(!!b.cell||sent(b.p))-Number(!!a.cell||sent(a.p)));
     requestList=list.filter(({p,cell})=>!p.ambiguous&&cell?.state==='empty').map(r=>r.p);
     $('hrRequest').disabled=!requestList.length;
     $('hrRequest').title=requestList.length?'화면에 표시된 미제출 강사 중 요청할 대상을 선택합니다.':'선택한 날짜와 검색 조건에 해당하는 미제출 강사가 없습니다.';
     const col=d=>d.date===boardDate?' class="is-selected"':'';
-    const row=({p,i})=>{
+    const row=({p,i,cell})=>{
       const who=esc(p.name);
       const name=p.ambiguous?who+' · 계정 확인':action('boardName',who+icon('chevron'),
         'data-index="'+i+'" aria-label="'+who+' '+shortDay(boardDate)+' 미리보기"');
@@ -235,13 +250,15 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
           '<span class="hr-cell-count">'+(c.count==null?'배정 '+c.assigned:'제출 '+c.count)+'건</span>',attrs)+'</td>';
       }).join('');
       const request=requestList.includes(p)?action('requestOne','요청','data-index="'+i+'" aria-label="'+who+' 시수 제출 요청"'):'';
-      return '<tr'+(!p.days[boardDate]&&!needle?' class="hr-other-day"':'')+'><th scope="row"><div class="hr-board-person">'+name+request+'</div></th>'+cells+'</tr>';
+      return '<tr'+(!cell&&!sent(p)&&!needle?' class="hr-other-day"':'')+'><th scope="row"><div class="hr-board-person">'+name+request+'</div></th>'+
+        '<td class="hr-delivery-cell">'+boardRequest(p,cell)+'</td>'+cells+'</tr>';
     };
-    const active=list.filter(r=>r.cell).length;
+    const active=list.filter(r=>r.cell||sent(r.p)).length;
     const empty=action('boardClear','필터 초기화');
     const title=needle?'검색 결과가 없습니다.':boardFilter!=='all'?'해당 상태의 강사가 없습니다.':'이 기간에 배정이나 제출 기록이 없습니다.';
     $('hrBoardGrid').innerHTML='<table id="hrBoardTable" aria-label="날짜별 강사 시수 제출 현황">'+
-      '<thead><tr><th scope="col">강사명</th>'+days.map(d=>'<th scope="col"'+col(d)+'>'+dateButton(d,false)+'</th>').join('')+
+      '<thead><tr><th scope="col">강사명</th><th scope="col" class="hr-delivery-cell">'+
+      '<span>'+shortDay(boardDate).split(' ')[0]+' 제출 요청</span><span>발송 시각 · 읽음</span></th>'+days.map(d=>'<th scope="col"'+col(d)+'>'+dateButton(d,false)+'</th>').join('')+
       '</tr></thead><tbody>'+list.map(row).join('')+'</tbody></table>'+
       (!list.length?'<div class="hr-board-empty">'+title+(needle||boardFilter!=='all'?empty:'')+'</div>':
        !active&&!needle?'<div class="hr-board-empty hr-compact-only">선택한 날의 기록이 없습니다.</div>':'');

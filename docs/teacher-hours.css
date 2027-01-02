@@ -477,7 +477,7 @@
   #hoursShell #hrBoardStrip:has(small) button {justify-content:flex-start}
   #hoursShell #hrBoardStrip [aria-pressed="true"] {background:#194f7b; color:white}
   #hrBoardStrip [aria-pressed="true"] small {color:inherit}
-  #hrBoardTable .hr-other-day,#hrBoardTable tr>:not(.is-selected):not(:first-child) {display:none}
+  #hrBoardTable .hr-other-day,#hrBoardTable tr>:not(.is-selected):not(.hr-delivery-cell):not(:first-child) {display:none}
   #hrBoardTable th:first-child {width:42%}
   #hrBoardTable td.is-selected {background:none}
   #hrBoardTable thead .is-selected {background:var(--soft)}
@@ -530,7 +530,7 @@
 .hr-recipients label span {margin-left:auto; font-size:13px; color:#50667b; font-weight:500}
 .hr-skipped {list-style:none; padding:0; font-size:14px; color:#526679; line-height:1.9}
 #hoursDialog .hr-request-limit {font-size:13px; margin-bottom:0}
-@media(min-width:801px){#hrBoardTable th:first-child {width:max(136px,14%)}}
+@media(min-width:801px) and (max-width:1100px){#hrBoardTable th:first-child {width:136px}}
 @media(max-width:800px){
   .hr-board-actions {width:100%}
   #hoursShell #hrBoardSearch {width:0; min-width:0; flex:1}
@@ -543,4 +543,32 @@
   .hr-board-person {padding-right:3px}
   #hoursDialog.hr-request .actions {gap:6px}
   #hoursDialog.hr-request .actions button {padding-inline:10px}
+}
+
+/* Latest Hub request for the selected teaching day. */
+#hrBoardTable th.hr-delivery-cell {width:116px; font-size:12px; line-height:1.45}
+#hrBoardTable th.hr-delivery-cell span {display:block}
+#hrBoardTable th.hr-delivery-cell span+span {color:#52697e; font-size:11px; font-weight:500}
+#hrBoardTable .hr-delivery-cell {border-right:1px solid var(--rule); font-size:12px; font-weight:500; vertical-align:middle}
+.hr-delivery {display:grid; gap:1px; padding:6px 0; justify-items:center; line-height:1.4}
+.hr-delivery time {font-variant-numeric:tabular-nums; color:#304b63; white-space:nowrap}
+.hr-delivery span {font-weight:700}
+.hr-delivery-read {color:#126652}
+.hr-delivery-unread {color:#97500b}
+.hr-delivery-unknown {color:#66546f}
+#hrBoardTable .hr-delivery-cell .hr-no-entry {color:#647487; font-size:12px}
+@media(min-width:801px) and (max-width:1040px){
+  #hrBoardTable th.hr-delivery-cell {width:88px}
+  #hoursShell #hrBoardTable [data-act="boardCell"] .hr-state {white-space:normal; word-break:keep-all}
+}
+@media(max-width:800px){
+  #hrBoardTable th:first-child {width:41%}
+  #hrBoardTable th.hr-delivery-cell {width:28%}
+  #hoursShell #hrBoardTable [data-act="boardCell"] {flex-direction:column; gap:2px; min-height:54px}
+  #hrBoardTable .hr-delivery {padding:6px 0}
+}
+@media(max-width:365px){
+  #hrBoardTable th.hr-delivery-cell,#hrBoardTable .hr-delivery-cell {font-size:11px}
+  #hoursShell #hrBoardTable [data-act="boardName"] {font-size:13px}
+  #hoursShell #hrBoardTable [data-act="requestOne"] {min-width:38px; padding-inline:4px}
 }

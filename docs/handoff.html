@@ -6,7 +6,7 @@
   <title>시간표 매니저</title>
   <link rel="stylesheet" href="./timetable-manager.css?v=20261202-1">
   <link rel="stylesheet" href="./attendance-manager.css?v=20261202-1">
-  <link rel="stylesheet" href="./teacher-hours.css?v=20270102-5">
+  <link rel="stylesheet" href="./teacher-hours.css?v=20270102-6">
   <link rel="stylesheet" href="./manager-visuals.css?v=20270102-2">
 </head>
 <body>
@@ -152,9 +152,9 @@
 </dialog>
 <dialog id="leave" aria-labelledby="leaveTitle"><h2 id="leaveTitle">아직 전송하지 않은 내용이 있습니다.</h2><p>임시 보관하면 다음에 이어서 작성할 수 있습니다.</p><div class="actions"><button id="stay" class="primary">계속 작성</button><button id="keep">임시 보관 후 이동</button><button id="discard">변경사항 버리기</button></div></dialog>
 <dialog id="subjectDialog" aria-labelledby="subjectTitle"><form id="subjectForm"><h2 id="subjectTitle">과목 입력</h2><label>과목<input id="subjectText" maxlength="60" placeholder="예: 수학 · 미적분 보강" autocomplete="off"></label><div class="actions"><button type="button" id="subjectCancel">취소</button><button class="primary">적용</button></div></form></dialog>
-<script src="./manager-visuals.js?v=20270102-5"></script>
+<script src="./manager-visuals.js?v=20270102-6"></script>
 <script src="./attendance-manager.js?v=20270102-2"></script>
-<script src="./teacher-hours.js?v=20270102-5"></script>
+<script src="./teacher-hours.js?v=20270102-6"></script>
 <script>
 const $=id=>document.getElementById(id),copy=v=>JSON.parse(JSON.stringify(v)),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let subjects={},savedSubjects={},subjectHour=null;
