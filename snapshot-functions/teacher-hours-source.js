@@ -122,9 +122,10 @@ function makeSource(db,secret,now=Date.now){
   const archive=db.collection(core.COLLECTION);
   if(!countCaches.has(db))countCaches.set(db,new Map());
   const counts=countCaches.get(db);
-  async function metadata(start,end,limit=180){
-    const snap=await archive.where('date','>=',start).where('date','<=',end).orderBy('date','desc')
-      .select('date','sheet','capturedAt').limit(limit+1).get();
+  async function metadata(start,end,limit=180,tx){
+    const query=archive.where('date','>=',start).where('date','<=',end).orderBy('date','desc')
+      .select('date','sheet','capturedAt').limit(limit+1);
+    const snap=await (tx?tx.get(query):query.get());
     if(snap.size>limit)fail('SOURCE_INCOMPLETE');
     const byDate=new Map();
     for(const s of snap.docs){
@@ -143,8 +144,9 @@ function makeSource(db,secret,now=Date.now){
     }
     return {metas,skipped};
   }
-  async function read(meta){
-    const raw=(await archive.doc(meta.id).get()).data();
+  async function read(meta,tx){
+    const ref=archive.doc(meta.id);
+    const raw=(await (tx?tx.get(ref):ref.get())).data();
     if(!raw||raw.capturedAt!==meta.capturedAt)fail('SNAPSHOT_CHANGED');
     let snapshot;
     try{
@@ -205,13 +207,13 @@ function makeSource(db,secret,now=Date.now){
   }
   // Read each day's archive once for the entire staff. Never persist a dashboard
   // or turn a missing, changed or ambiguous snapshot into zero expected classes.
-  async function assignmentCounts(start,end){
-    const {metas,skipped}=await metadata(start,end);
+  async function assignmentCounts(start,end,tx){
+    const {metas,skipped}=await metadata(start,end,180,tx);
     const days=new Map(skipped.map(day=>[day,{issue:'ambiguous'}]));
     for(let i=0;i<metas.length;i+=3){
       await Promise.all(metas.slice(i,i+3).map(async meta=>{
         let snapshot;
-        try{snapshot=await read(meta);}
+        try{snapshot=await read(meta,tx);}
         catch(e){
           if(!['SNAPSHOT_CHANGED','SNAPSHOT_INVALID','INVALID_SNAPSHOT'].includes(e.code))throw e;
           days.set(meta.date,{issue:'invalid'});return;

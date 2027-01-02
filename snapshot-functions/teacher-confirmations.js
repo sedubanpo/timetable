@@ -71,18 +71,19 @@ async function confirm(db,who,input,url,secret,reader) {
   });
 }
 
-async function fields(db,collection,ids,mask) {
+async function fields(db,collection,ids,mask,tx) {
   const result=new Map();
   for(let i=0;i<ids.length;i+=100) {
     const refs=ids.slice(i,i+100).map(id=>db.collection(collection).doc(id));
-    for(const doc of await db.getAll(...refs,{fieldMask:mask}))result.set(doc.id,doc.data()||{});
+    for(const doc of await (tx||db).getAll(...refs,{fieldMask:mask}))result.set(doc.id,doc.data()||{});
   }
   return result;
 }
-async function roster(db,names) {
+async function roster(db,names,tx) {
   // Use the same account fields, name precedence and permissions as bootstrap.
-  const users=await db.collection('users').where('status','==','ACTIVE')
-    .select('role','status','name','disabled','active','isActive','employmentStatus').limit(2001).get();
+  const query=db.collection('users').where('status','==','ACTIVE')
+    .select('role','status','name','disabled','active','isActive','employmentStatus').limit(2001);
+  const users=await (tx?tx.get(query):query.get());
   if(users.size>2000)fail('UNAVAILABLE');
   const people=users.docs.map(doc=>({uid:doc.id,user:doc.data()}))
     .filter(({user})=>{
@@ -92,9 +93,9 @@ async function roster(db,names) {
         (!user.name || names.has(changes.key(user.name))));
     });
   const [profiles,accesses]=await Promise.all([
-    fields(db,'userProfiles',people.filter(p=>!p.user.name).map(p=>p.uid),['displayName']),
+    fields(db,'userProfiles',people.filter(p=>!p.user.name).map(p=>p.uid),['displayName'],tx),
     fields(db,'userAppAccess',people.map(p=>p.uid),['apps.liveTimetable','instructorName',
-      'permissions.canManageSchedules','permissions.canManageAccounts'])
+      'permissions.canManageSchedules','permissions.canManageAccounts'],tx)
   ]);
   const result=[];
   for(const {uid,user} of people) {

@@ -10,6 +10,7 @@ const INBOX='liveTimetableHoursInbox';
 // KST teaching dates before rollout remain available for voluntary entry.
 const dueFrom='2027-01-02';
 const commands={
+  hoursRequestPreview:['date','teacherKeys'],hoursRequest:['date','teacherKeys','confirmed','expires','proofs'],
   hoursInspect:['view','teacherKey','month','before','date'],
   hoursProfile:[],hoursAudit:['date'],hoursMatch:['name'],hoursOverview:['month'],hoursDue:['before'],
   hoursDay:['date'],hoursImport:['date'],hoursSave:['date','revision','operationId','rows'],
@@ -110,6 +111,11 @@ async function save(db,source,who,b,teacher,date,submitting,now){
     const updatedAt=now(),uid=who.uid;
     const current={...old,uid,teacher,date,rows,updatedAt,stats:totals(rows),revision:b.revision+1};
     if(submitting){
+      const alert=requestRef(db,uid,date),existing=(await tx.get(alert)).data();
+      if(existing?.kind==='hours-request'&&existing.date===date){
+        tx.update(alert,{read:true,resolved:true,request:false,state:existing.state==='deleted'?'deleted':'archived',
+          summary:date+' 시수 제출을 완료했습니다.',changedAt:new Date(updatedAt).toISOString()});
+      }
       Object.assign(current,{state:'submitted',feedback:'',submittedAt:updatedAt,
         number:(old.number||0)+1,versionId:b.operationId});
       tx.create(ref.collection('versions').doc(b.operationId),current);
@@ -190,6 +196,58 @@ async function pendingAssignments(db,source,teacher,uid,before,last){
     revisions:assigned.filter(d=>d.state==='returned'),before:month+'-01'>dueFrom?month+'-01':'',
     skipped:page.skipped.filter(date=>date>=dueFrom)};
 }
+// A single, server-authored Hub item per instructor and class day. The client
+// only receives viewer-bound handles. A retry cannot create another copy.
+const requestRef=(db,uid,date)=>db.collection('_hubInbox').doc(uid).collection('items')
+  .doc(hash(['timetable-hours-request-v1',uid,date]));
+const previewKey=(secret,who,p)=>sign(secret,['hours-inspect-v1',who.uid,p.uid,p.name]);
+async function requestHours(db,source,secret,who,b,now){
+  const sending=b.action==='hoursRequest';
+  const last=today(now()),date=checkDate(b.date,last);
+  if(date<dueFrom)fail('INVALID_DATE');
+  const keys=b.teacherKeys;
+  if(!Array.isArray(keys)||!keys.length||keys.length>100||new Set(keys).size!==keys.length||
+      keys.some(k=>typeof k!=='string'||!/^[a-f0-9]{64}$/.test(k)))fail('INVALID_DATA');
+  const expires=sending?b.expires:now()+300000;
+  const proof=k=>sign(secret,['request-hours-v1',who.uid,last,date,k,expires]);
+  if(sending&&(b.confirmed!==true||!Number.isSafeInteger(expires)||expires>now()+300000||
+      !Array.isArray(b.proofs)||b.proofs.length!==keys.length||keys.some((k,i)=>b.proofs[i]!==proof(k))))fail('PLAN_CHANGED');
+  const title=Number(date.slice(5,7))+'월 '+Number(date.slice(8))+'일 시수 제출 요청';
+  const summary=date+' 수업의 출결과 비고를 확인하고 데스크에 시수를 제출해 주세요.';
+  return db.runTransaction(async tx=>{
+    const day=(await source.assignmentCounts(date,date,tx)).get(date);
+    if(!day||!day.assigned)fail('SNAPSHOT_CHANGED');
+    const people=await roster(db,new Set(day.assigned.keys()),tx);
+    const byKey=new Map(people.filter(p=>!p.full&&['TEACHER','INSTRUCTOR'].includes(p.role))
+      .map(p=>[previewKey(secret,who,p),p]));
+    const rows=await Promise.all(keys.map(async key=>{
+      const p=byKey.get(key);
+      if(!p||people.filter(t=>t.name===p.name).length!==1||!day.assigned.has(p.name))return {key,reason:'changed'};
+      const {uid}=p,ref=requestRef(db,uid,date);
+      const [receipt,record,previous,access,profile]=await tx.getAll(
+        db.collection(INBOX).doc(receiptKey(uid,date)),daysOf(db,uid).doc(date),ref,
+        db.collection('userAppAccess').doc(uid),db.collection('userProfiles').doc(uid));
+      if(receipt.exists||(record.exists&&record.data().state!=='draft'))return {key,reason:'submitted'};
+      const grants=access.data()?.hubApps;
+      if((grants&&grants.timetable!==true)||profile.data()?.active===false)return {key,reason:'noHub'};
+      const prior=previous.data();
+      if(prior&&(prior.kind!=='hours-request'||prior.date!==date||prior.appId!=='timetable'))fail('CONFLICT');
+      if(prior?.requestedOn===last)return {key,reason:'duplicate',sentAt:prior.createdAt};
+      return {key,uid,ref,assigned:day.assigned.get(p.name),proof:proof(key)};
+    }));
+    const issued=now();
+    if(issued>=expires||today(issued)!==last)fail('PLAN_CHANGED');
+    const createdAt=new Date(issued).toISOString();
+    const items=rows.map(({key,reason,sentAt,ref,assigned,proof})=>{
+      if(reason)return {key,reason,...(sentAt?{sentAt}:{})};
+      if(!sending)return {key,assigned,proof};
+      tx.set(ref,{kind:'hours-request',appId:'timetable',id:'timetable:hours-request:'+date,date,
+        requestedOn:last,title,summary,createdAt,receivedAt:createdAt,state:'active',request:true,read:false,resolved:false});
+      return {key,sentAt:createdAt};
+    });
+    return {date,items,...(sending?{sent:items.filter(i=>!i.reason).length}:{title,summary,expires})};
+  },{readOnly:!sending});
+}
 // Return a rolling week of counts and receipt states. Only a signed preview
 // key crosses the boundary, never a UID, draft, student, note or receipt key.
 async function submissionBoard(db,source,end,last,key){
@@ -241,7 +299,7 @@ async function inspect(db,source,secret,who,b,last){
     day:['teacherKey','date'],schedule:['teacherKey','date'],attendance:['teacherKey','date']};
   if(typeof b.view!=='string'||!Object.hasOwn(fields,b.view))fail('INVALID_DATA');
   checkFields(b,['action','view',...fields[b.view]]);
-  const key=p=>sign(secret,['hours-inspect-v1',who.uid,p.uid,p.name]);
+  const key=p=>previewKey(secret,who,p);
   if(b.view==='board')return submissionBoard(db,source,checkDate(b.date,last),last,key);
   const people=(await roster(db,new Set())).filter(p=>!p.full&&['TEACHER','INSTRUCTOR'].includes(p.role));
   if(b.view==='list'){
@@ -304,6 +362,10 @@ function service({db,source,client,secret,withDayLock,now=Date.now}){
     const last=today(now());
     // Match core.identity and the live timetable's isMaster flag, not general inbox access.
     const canInspect=who.full===true&&['ADMIN','STAFF'].includes(who.role);
+    if(b.action==='hoursRequestPreview'||b.action==='hoursRequest'){
+      if(!canInspect)fail('FORBIDDEN');
+      return requestHours(db,source,secret,who,b,now);
+    }
     if(b.action==='hoursInspect'){
       if(!canInspect)fail('FORBIDDEN');
       return inspect(db,source,secret,who,b,last);
