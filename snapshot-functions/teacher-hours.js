@@ -256,7 +256,8 @@ function service({db,source,client,secret,withDayLock,now=Date.now}){
     const canSubmit=['TEACHER','INSTRUCTOR'].includes(who.role)&&!who.full;
     const canApply=who.full===true&&['ADMIN','STAFF'].includes(who.role)&&who.intranetHours===true;
     const last=today(now());
-    const canInspect=who.role==='ADMIN'&&who.full===true;
+    // Match core.identity and the live timetable's isMaster flag, not general inbox access.
+    const canInspect=who.full===true&&['ADMIN','STAFF'].includes(who.role);
     if(b.action==='hoursInspect'){
       if(!canInspect)fail('FORBIDDEN');
       return inspect(db,source,secret,who,b,last);
