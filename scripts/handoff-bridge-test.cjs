@@ -76,7 +76,7 @@ test('validation and transport errors are distinguishable even for non-JSON auth
     assert.equal(messages.at(-1).error,expected);
   }
 });
-const day='2026-12-07',hoursApi='https://asia-northeast3-fir-lms-prod.cloudfunctions.net/timetableTeacherHoursApi';
+const day='2027-01-02',hoursApi='https://asia-northeast3-fir-lms-prod.cloudfunctions.net/timetableTeacherHoursApi';
 const row={date:day,assigned:2,state:'empty'};
 function reminders(){
   const {ctx,auth,send,messages}=fixture(),shown=[],calls=[];
@@ -87,9 +87,9 @@ function reminders(){
     assert.equal(url,hoursApi);assert.equal(opts.headers.Authorization,'Bearer test-token');
     assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');
     const b=JSON.parse(opts.body);calls.push(b);
-    const today='2026-12-08';
+    const today='2027-01-03';
     const result=b.action==='hoursDue'?{ok:true,today,dates:[row,
-      {date:today,assigned:1,state:'draft'}, {...row,date:'2026-12-05',assigned:0},{...row,state:'applied'},
+      {date:today,assigned:1,state:'draft'}, {...row,date:'2027-01-01'},{...row,assigned:0},{...row,state:'applied'},
       {...row,state:'submitted'},{...row,state:'checking'},{...row,state:'returned'}]}:{ok:true};
     return {ok:true,status:200,json:async()=>result};
   };
@@ -118,11 +118,12 @@ test('empty months do not hide older assignments and malformed cursors cannot lo
   let reads=0;
   const actual=await ctx.collectHoursDue(async b=>{
     reads++;assert(reads<=3);
-    return {today:'2027-01-02',dates:b?[row]:[],before:'2027-01-01'};
+    return {today:'2027-03-02',dates:b?[row]:[],before:'2027-02-01'};
   });
   assert.equal(reads,2);assert.deepEqual(Array.from(actual),[row]);
   assert.equal((await ctx.collectHoursDue(async()=>({today:'2027-01-02',dates:[],before:'2027-01-01'}))).length,0);
-  assert.equal((await ctx.collectHoursDue(async()=>({today:'2027-01-02',dates:Array.from({length:7},()=>row)}))).length,5);
+  assert.equal((await ctx.collectHoursDue(async()=>({today:'2027-01-02',dates:[row,{...row,date:'2027-01-01'}]}))).length,0);
+  assert.equal((await ctx.collectHoursDue(async()=>({today:'2027-01-03',dates:Array.from({length:7},()=>row)}))).length,5);
 });
 
 test('a delayed reminder cannot survive sign-out, an account change or a missing service',async()=>{
@@ -140,7 +141,7 @@ test('a delayed reminder cannot survive sign-out, an account change or a missing
   assert.equal(shown.length,0);
   ctx.fetch=async()=>{
     auth.currentUser={uid:'replacement'};
-    return {ok:true,json:async()=>({ok:true,today:'2026-12-08',dates:[row]})};
+    return {ok:true,json:async()=>({ok:true,today:'2027-01-03',dates:[row]})};
   };
   await ctx.checkHoursOnEntry();assert.equal(shown.length,0);
 });
