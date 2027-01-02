@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; img-src data:; frame-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>시간표 매니저 미리보기 · 가상 데이터</title>
+<style>
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;background:#e8eef4;color:#192f45;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;height:100vh;height:100dvh;display:flex;align-items:center;flex-direction:column;gap:8px;padding:0 16px 14px}
+header {width:100%;max-width:1400px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0 2px}
+.headline {display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;line-height:1.5}
+header strong {font-size:16px}
+header small {font-size:13px;color:#475f75}
+nav {display:flex;align-items:center;gap:5px}
+button {font:inherit;font-weight:600;background:transparent;border:1px solid transparent;color:#284763;min-height:36px;border-radius:7px;cursor:pointer;padding:6px 12px}
+button:hover {background:#d4e2ee}
+button:focus-visible {outline:3px solid #146aa4;outline-offset:1px}
+nav button[aria-pressed] {border-color:#b8cadd}
+nav button[aria-pressed=true],#reopen {background:#185484;border-color:#185484;color:white}
+#app {display:block;width:100%;max-width:1400px;flex:1;min-height:0;border:none;border-radius:10px;background:white}
+#empty {margin:auto;text-align:center}
+#empty h1 {font-size:21px}
+dialog {border:none;border-radius:12px;color:#192f45;width:min(440px,calc(100vw - 24px));padding:24px;font:inherit}
+dialog::backdrop {background:rgba(18,38,57,.48)}
+dialog h2 {font-size:21px;margin:0 0 6px}
+dialog p {margin:7px 0 14px;color:#506275}
+dialog ol {padding-left:22px;line-height:1.7}
+dialog li {margin:8px 0}
+dialog form {display:flex;justify-content:flex-end;gap:8px}
+dialog form button {border:1px solid #c5d2dd}
+dialog form button[value=ok] {background:#185484;color:#fff}
+@media (max-width:990px) {
+ body {padding:0;gap:0}
+ header {padding:6px 10px;gap:5px;flex-wrap:wrap}
+ .headline {width:100%;justify-content:space-between;gap:5px}
+ header strong {font-size:14px}
+ header small {font-size:12px}
+ #app {border-radius:0}
+ nav {width:100%;gap:3px;justify-content:space-between}
+ nav button {flex:auto;padding:5px 4px;font-size:13px;min-height:38px}
+}
+@media (max-width:480px) {header small span {display:none}}
+/* reminder */
+</style>
+</head>
+<body>
+<header>
+  <div class="headline"><strong>미리보기 · 가상 데이터</strong><small>기준일 2027. 1. 18. <span>· 새로고침하면 초기화됩니다</span></small></div>
+  <nav aria-label="미리보기 도구">
+    <button id="teacher" aria-pressed="true">강사</button>
+    <button id="desk" aria-pressed="false">데스크</button>
+    <button id="reminder">접속 알림</button>
+    <button id="guide">체험 안내</button>
+    <button id="reset">초기화</button>
+  </nav>
+</header>
+<section id="empty" hidden><h1>미리보기를 닫았습니다</h1><button id="reopen">시간표 매니저 다시 열기</button></section>
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">이렇게 확인해 보세요</h2>
+  <p>모든 이름과 수업은 예시입니다. 제출과 반영은 이 창 안에서만 동작합니다. 실제 학생 정보는 입력하지 마세요.</p>
+  <ol>
+    <li><b>접속 알림</b>에서 1월 17일을 선택하고 <b>스냅샷 불러오기</b>를 누르세요. 배정된 네 건 중 한 건은 출결 메모가 있습니다.</li>
+    <li><b>강하늘</b>의 결석보강은 1월 5일, <b>이별하</b>의 당취보충은 1월 7일을 원수업일로 지정해 볼 수 있습니다. 직접 추가할 때는 <b>서이든</b>을 입력해 동명이인을 확인해 보세요.</li>
+    <li>출결과 비고를 입력한 뒤 <b>데스크에 제출</b>하세요. 위의 <b>데스크</b>에서 제출본을 대조하거나 수정 요청을 보낼 수 있습니다.</li>
+    <li><b>강사</b>로 돌아가 결과를 확인하세요. 수업 일정은 <b>수업 시간표</b>에서 별도로 제출합니다.</li>
+  </ol>
+  <form method="dialog"><button value="ok">확인</button></form>
+</dialog>
+<dialog id="clear" aria-labelledby="clearTitle">
+  <h2 id="clearTitle">예시를 처음 상태로 돌릴까요?</h2><p>이 창에서 입력한 모든 기록이 사라집니다.</p>
+  <form method="dialog"><button value="cancel">취소</button><button value="ok">초기화</button></form>
+</dialog>
+<dialog id="nothing"><h2>미제출한 수업이 없습니다</h2><p>어제까지 배정된 수업을 모두 제출했습니다.</p><form method="dialog"><button>닫기</button></form></dialog>
+<noscript>미리보기를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+<!-- app -->
+</body>
+</html>

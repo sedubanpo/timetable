@@ -48,7 +48,7 @@ const build=esbuild.buildSync({
     "export {reimportTarget,importChanged} from './src/reimport';",
     "export {mergeCourse,mergeTeacher} from './functions/feeMerge.js';",
     "export {dailySavePayload} from './src/daily';",
-    "export {fingerprint,timeSpan} from './src/domain';",
+    "export {fingerprint,timeSpan,policy} from './src/domain';",
     "export {attendanceLabels} from './src/attendanceFilters';",
     "export {isNonStudent} from './src/importMatching';",
     "export {reviewIssues} from './src/bulkReview';",

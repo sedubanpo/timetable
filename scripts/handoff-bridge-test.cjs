@@ -14,7 +14,7 @@ function fixture() {
     window:{addEventListener:(_,fn) => {listener = fn;}},
     authState:{loggedIn:true,isLookup:false},getScheduleSessionKey:() => 'session',
     currentSheetName:'12/7(월)',attendanceDateKey:sheet => {assert.equal(sheet,'12/7(월)'); return '2026-12-07';},
-    getLiveFirebaseAuth:async () => auth, AbortController, setTimeout, clearTimeout, clearInterval,
+    getLiveFirebaseAuth:async () => auth, AbortController, AbortSignal, setTimeout, clearTimeout, clearInterval,
     fetch:async (url, options) => {
       requests.push(JSON.parse(options.body));
       assert.equal(url,'https://asia-northeast3-fir-lms-prod.cloudfunctions.net/timetableHandoffApi');
@@ -75,4 +75,87 @@ test('validation and transport errors are distinguishable even for non-JSON auth
     await send();
     assert.equal(messages.at(-1).error,expected);
   }
+});
+const day='2026-12-07',hoursApi='https://asia-northeast3-fir-lms-prod.cloudfunctions.net/timetableTeacherHoursApi';
+const row={date:day,assigned:2,state:'empty'};
+function reminders(){
+  const {ctx,auth,send,messages}=fixture(),shown=[],calls=[];
+  ctx.showHoursReminder=(dates,choose)=>shown.push({dates:Array.from(dates),choose});
+  const started=[];
+  ctx.openTimetableHandoff=date=>started.push(date);
+  ctx.fetch=async(url,opts)=>{
+    assert.equal(url,hoursApi);assert.equal(opts.headers.Authorization,'Bearer test-token');
+    assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');
+    const b=JSON.parse(opts.body);calls.push(b);
+    const today='2026-12-08';
+    const result=b.action==='hoursDue'?{ok:true,today,dates:[row,
+      {date:today,assigned:1,state:'draft'}, {...row,date:'2026-12-05',assigned:0},{...row,state:'applied'},
+      {...row,state:'submitted'},{...row,state:'checking'},{...row,state:'returned'}]}:{ok:true};
+    return {ok:true,status:200,json:async()=>result};
+  };
+  return {ctx,auth,send,messages,shown,calls,started};
+}
+
+test('login reminder excludes today, unassigned and submitted days, and reappears on each visit',async()=>{
+  const {ctx,shown,calls,started}=reminders();
+  for(const state of [{loggedIn:false},{loggedIn:true,isLookup:true},{loggedIn:true,isMaster:true}]){
+    ctx.authState=state;
+    await ctx.checkHoursOnEntry();
+  }
+  assert.equal(calls.length,0);
+  ctx.authState={loggedIn:true};
+  await ctx.checkHoursOnEntry();await ctx.checkHoursOnEntry();
+  assert.equal(shown.length,2);assert.deepEqual(shown[1].dates,[row]);
+  shown[0].choose(day);assert.equal(started.length,0);
+  shown[1].choose(day);assert.deepEqual(started,[day]);
+  ctx.handoffDialog={open:true};
+  await ctx.checkHoursOnEntry();
+  assert.equal(shown.length,2);
+});
+
+test('empty months do not hide older assignments and malformed cursors cannot loop',async()=>{
+  const {ctx}=reminders();
+  let reads=0;
+  const actual=await ctx.collectHoursDue(async b=>{
+    reads++;assert(reads<=3);
+    return {today:'2027-01-02',dates:b?[row]:[],before:'2027-01-01'};
+  });
+  assert.equal(reads,2);assert.deepEqual(Array.from(actual),[row]);
+  assert.equal((await ctx.collectHoursDue(async()=>({today:'2027-01-02',dates:[],before:'2027-01-01'}))).length,0);
+  assert.equal((await ctx.collectHoursDue(async()=>({today:'2027-01-02',dates:Array.from({length:7},()=>row)}))).length,5);
+});
+
+test('a delayed reminder cannot survive sign-out, an account change or a missing service',async()=>{
+  const {ctx,auth,calls,shown}=reminders();
+  let release,notify;
+  const started=new Promise(resolve=>notify=resolve);
+  auth.currentUser.getIdToken=()=>new Promise(resolve=>{release=resolve;notify();});
+  const checking=ctx.checkHoursOnEntry();
+  await started;
+  ctx.resetHoursReminder();release('test-token');await checking;
+  assert.equal(calls.length,0);assert.equal(shown.length,0);
+  auth.currentUser.getIdToken=async()=>'test-token';
+  ctx.fetch=async()=>{throw Error('offline');};
+  await ctx.checkHoursOnEntry();
+  assert.equal(shown.length,0);
+  ctx.fetch=async()=>{
+    auth.currentUser={uid:'replacement'};
+    return {ok:true,json:async()=>({ok:true,today:'2026-12-08',dates:[row]})};
+  };
+  await ctx.checkHoursOnEntry();assert.equal(shown.length,0);
+});
+
+test('hours use the separate authenticated endpoint and reminder date without changing the timetable day',async()=>{
+  const {ctx,send,messages,calls}=reminders();
+  ctx.handoffStartDate='2026-12-06';
+  await send({type:'ready'});
+  assert.equal(messages[0].enableTeacherHours,true);assert.equal(messages[0].openHours,true);
+  assert.equal(messages[0].date,'2026-12-06');assert.equal(ctx.currentSheetName,'12/7(월)');
+  for(const action of ['hoursMatch','hoursProfile','hoursDay','hoursImport','hoursSubmit','hoursReview','hoursApply']){
+    await send({id:'r'+calls.length,body:{action}});
+    assert.deepEqual(calls.at(-1),{action});assert.equal(messages.at(-1).result.ok,true);
+  }
+  ctx.fetch=async()=>({status:403,json:async()=>({ok:false,error:'INTRANET_DENIED'})});
+  await send({id:'403',body:{action:'hoursPreview'}});
+  assert.equal(messages.at(-1).error,'INTRANET_DENIED');
 });

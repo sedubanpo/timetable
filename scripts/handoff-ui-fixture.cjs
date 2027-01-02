@@ -15,7 +15,7 @@ function loadAttendanceRoster(date){
   return {ok:true,uid:fixtureUser.uid,teacher:fixtureUser.name,date,sheetAvailable:true,lessons,capturedAt:Date.now(),sourceVersion:'fixture'};
 }
 const server=http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');const pathname=new URL(req.url,'http://127.0.0.1').pathname;
-  const assets={'/handoff.html':'text/html','/timetable-manager.css':'text/css','/attendance-manager.css':'text/css','/attendance-manager.js':'text/javascript'};
+  const assets={'/manager-visuals.js':'text/javascript','/manager-visuals.css':'text/css','/handoff.html':'text/html','/timetable-manager.css':'text/css','/attendance-manager.css':'text/css','/attendance-manager.js':'text/javascript','/teacher-hours.js':'text/javascript','/teacher-hours.css':'text/css'};
   if(Object.hasOwn(assets,pathname)){
     res.setHeader('Content-Type',assets[pathname]+';charset=utf-8');
     return res.end(fs.readFileSync('docs'+pathname));
