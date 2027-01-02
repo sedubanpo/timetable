@@ -8,8 +8,20 @@
   <link rel="stylesheet" href="./attendance-manager.css?v=20261202-1">
   <link rel="stylesheet" href="./teacher-hours.css?v=20270102-6">
   <link rel="stylesheet" href="./manager-visuals.css?v=20270102-2">
+  <style>
+    body.manager-opening :is(.manager-menu,.switches,#managerGuide,#managerHelp,#shell,#hoursShell){display:none!important}
+    #managerOpening:not([hidden]){flex:1;display:grid;place-content:center;text-align:center;justify-items:center;padding:20px;gap:16px;min-height:180px;background:#f7fafd;color:#233d53}
+    #managerOpening p{font-size:15px;line-height:1.65;margin:0;word-break:keep-all}
+    #managerOpening div{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+    #managerOpening button{background:white;border:1px solid #bfd0de;border-radius:8px;color:#234864;padding:10px 16px;min-height:44px;font:inherit;cursor:pointer}
+    #managerOpening #hoursRetry{background:#175985;border-color:#175985;color:white}
+    #managerOpening svg{color:#23698d;width:40px;height:40px;stroke:currentColor;fill:none;stroke-width:1.6}
+    #managerOpening[aria-busy=true] svg{animation:manager-wait 1.5s ease-in-out infinite alternate}
+    @keyframes manager-wait{to{opacity:.42}}
+    @media(prefers-reduced-motion:reduce){#managerOpening[aria-busy=true] svg{animation:none}}
+  </style>
 </head>
-<body>
+<body class="manager-opening">
 <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M10 3a9 9 0 1 0 11 11H10z"/><path d="M14 3v7h7a9 9 0 0 0-7-7z"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
@@ -56,7 +68,11 @@
     <button type="button" id="mgrDone">확인</button>
   </div>
 </aside>
-<div id="hoursWarning" role="status" hidden>시수 기능을 불러오지 못했습니다. <button type="button" id="hoursRetry">다시 시도</button></div>
+<section id="managerOpening" aria-busy="true">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-calendar"/></svg>
+  <p id="openingStatus" role="status">시간표 매니저에 연결하고 있습니다.</p>
+  <div><button type="button" id="openingBack">시간표로 돌아가기</button><button type="button" id="hoursRetry" hidden>다시 시도</button></div>
+</section>
 <main id="hoursShell" hidden aria-label="출결과 시수">
   <aside id="hrInspect" hidden aria-label="관리자 강사 미리보기">
     <div class="hr-inspect-inner">
@@ -154,7 +170,7 @@
 <dialog id="subjectDialog" aria-labelledby="subjectTitle"><form id="subjectForm"><h2 id="subjectTitle">과목 입력</h2><label>과목<input id="subjectText" maxlength="60" placeholder="예: 수학 · 미적분 보강" autocomplete="off"></label><div class="actions"><button type="button" id="subjectCancel">취소</button><button class="primary">적용</button></div></form></dialog>
 <script src="./manager-visuals.js?v=20270102-6"></script>
 <script src="./attendance-manager.js?v=20270102-2"></script>
-<script src="./teacher-hours.js?v=20270102-6"></script>
+<script src="./teacher-hours.js?v=20270102-7"></script>
 <script>
 const $=id=>document.getElementById(id),copy=v=>JSON.parse(JSON.stringify(v)),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let subjects={},savedSubjects={},subjectHour=null;
@@ -307,7 +323,7 @@ window.addEventListener('message',async e=>{if(e.source!==parent)return;const m=
   if(typeof m.date==='string'&&/^20\d{2}-\d{2}-\d{2}$/.test(m.date)&&Number.isFinite(Date.parse(m.date))&&new Date(m.date).toISOString().slice(0,10)===m.date){
     day=m.date;$('date').value=day;
   }
-  try{const r=await rpc({action:'identity'});identity=r.identity;$('accountName').textContent=identity.name;$('adminTab').hidden=!canReviewHandoffs();if(m.enableTeacherHours&&await startHours(m))return;await loadDay(day);}catch(error){notice(error);}return;}if(e.origin!==parentOrigin)return;
+  await connectManager(m);return;}if(e.origin!==parentOrigin)return;
   if(m.type==='openHours'){
     if(typeof m.date!=='string'||!/^20\d\d-\d\d-\d\d$/.test(m.date)||!Number.isFinite(Date.parse(m.date))||new Date(m.date).toISOString().slice(0,10)!==m.date)return;
     if(!hoursManager){requestedHoursDay=m.date;return;}
@@ -603,18 +619,40 @@ function showSchedule(){
 }
 $('scheduleNav').onclick=$('teacherTab').onclick=showSchedule;
 
-async function startHours(init){
+async function connectManager(init){
+  const boot=$('managerOpening'),label=$('openingStatus'),retry=$('hoursRetry');
+  retry.hidden=true;
+  $('accountName').textContent='계정 연결 중';
+  label.textContent='계정에 맞는 메뉴를 준비하고 있습니다.';
+  boot.setAttribute('aria-busy','true');
   try{
-    const profile=await rpc({action:'hoursProfile'});
-    if(!profile.canSubmit&&!profile.canReview)return false;
+    // Load both identities together. Never fall back to the draft editor when
+    // the dashboard is offline or the role is unknown.
+    const [account,profile]=await Promise.all([rpc({action:'identity'}),rpc({action:'hoursProfile'})]);
+    if(!account.identity||(!profile.canSubmit&&!profile.canReview))throw Error('FORBIDDEN');
+    identity=account.identity;
+    $('accountName').textContent=identity.name;
+    $('adminTab').hidden=!canReviewHandoffs();
+    startHours(init,profile);
+    document.body.classList.remove('manager-opening');
+    boot.hidden=true;
+  }catch(error){
+    $('accountName').textContent=error.message==='FORBIDDEN'?'권한 확인 필요':'연결 실패';
+    label.textContent=error.message==='FORBIDDEN'?'이 계정으로 시간표 매니저를 열 수 없습니다.':'매니저에 연결하지 못했습니다. 다시 시도하거나 시간표로 돌아가세요.';
+    retry.hidden=false;
+    retry.onclick=()=>connectManager(init);
+  }finally{boot.setAttribute('aria-busy','false');}
+}
+$('openingBack').onclick=()=>requestClose();
+function startHours(init,profile){
     hoursProfile=profile;
     if(profile.canSubmit&&requestedHoursDay>=profile.dueFrom&&requestedHoursDay<=profile.today){
       day=requestedHoursDay;init.openHours=true;
     }
     requestedHoursDay='';
     managerVisuals.start(profile);
-    hoursManager=createTeacherHours({rpc,profile,selectedDay:day,previewTeacher:init.previewTeacher,onSchedule:date=>leaveHours('teacher',date)});
-    $('hoursWarning').hidden=true;
+    hoursManager=createTeacherHours({rpc,profile,selectedDay:day,previewTeacher:init.previewTeacher,
+      deskTarget:profile.canReview&&init.startView==='desk'?{date:day,teacher:init.receiptTeacher}:null,onSchedule:date=>leaveHours('teacher',date)});
     $('hoursHomeNav').hidden=$('hoursDayNav').hidden=!profile.canSubmit;
     $('hoursBoardNav').hidden=!profile.canInspect;
     $('hoursDeskNav').hidden=!profile.canReview;
@@ -630,13 +668,12 @@ async function startHours(init){
     $('hoursBoardNav').onclick=()=>openHours('board');
     $('hoursDeskNav').onclick=()=>openHours('desk');
     if(!loaded)setLocked(false);
-    openHours(profile.canInspect&&!init.previewTeacher?'board':profile.canReview?'desk':init.openHours?'day':'overview',day);
-    return true;
-  }catch{
-    $('hoursWarning').hidden=false;
-    $('hoursRetry').onclick=async()=>{if(!locked&&!hoursManager)await startHours(init);};
-    return false;
-  }
+    if(profile.canReview&&init.startView==='scheduleInbox'&&canReviewHandoffs()){
+      if(typeof init.receiptTeacher==='string')$('teacherSearch').value=init.receiptTeacher;
+      setMode('admin').catch(notice);
+      return;
+    }
+    openHours(profile.canReview&&init.startView==='desk'?'desk':profile.canInspect&&!init.previewTeacher?'board':profile.canReview?'desk':init.openHours?'day':'overview',day);
 }
 function openHours(view,date){
   if(!hoursManager||sending||pendingSubmit||(locked&&loaded))return;
@@ -826,5 +863,5 @@ $('historyDialog').addEventListener('close',()=>{
 });
 window.addEventListener('beforeunload',e=>{if((mode==='hours'?hoursManager?.hasChanges():(mode==='attendance'&&attendance?.hasChanges())||dirty||pendingWrite||pendingSubmit||unfinished())){e.preventDefault();e.returnValue='';}});
 setLocked(true);render();
-if(parent===window){$('status').textContent='라이브 시간표의 업무 도구에서 시간표 매니저를 열어 주세요.';}else parent.postMessage({channel:'timetable-handoff',type:'ready'},'*');
+if(parent===window){$('accountName').textContent='';$('managerOpening').setAttribute('aria-busy','false');$('openingStatus').textContent='라이브 시간표의 업무 도구에서 시간표 매니저를 열어 주세요.';$('openingBack').hidden=$('close').hidden=true;}else parent.postMessage({channel:'timetable-handoff',type:'ready'},'*');
 </script></html>

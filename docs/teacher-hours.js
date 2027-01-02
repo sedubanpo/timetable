@@ -1,5 +1,5 @@
 'use strict';
-function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedule}){
+function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',deskTarget=null,onSchedule}){
   const visual=globalThis.managerVisuals;
   const $=id=>document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1071,6 +1071,12 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
     }finally{control.disabled=field.disabled=false;}
   }
   async function deskView(sequence){
+    if(deskTarget&&deskTarget.date<=today){
+      month=deskTarget.date.slice(0,7);
+      pendingOnly=false;
+      query=[deskTarget.teacher,deskTarget.date].filter(Boolean).join(' ');
+      deskTarget=null;
+    }
     heading.innerHTML=headingMarkup('데스크 시수 검토','강사가 제출한 출결을 확인한 뒤 인트라넷과 대조하세요.',
       `<label class="hr-scope"><input type="checkbox" id="hrPending" ${pendingOnly?'checked':''}>검토할 시수만</label>`+
       (pendingOnly?'':monthControl())+action('reload',icon('refresh')+' 새로고침'));
