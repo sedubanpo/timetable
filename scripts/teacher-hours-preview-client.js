@@ -1,7 +1,17 @@
 'use strict';
 // This entry is bundled only in preview/teacher-hours.html. Storage lives in this document.
 globalThis.Buffer={byteLength:text=>new TextEncoder().encode(text).length};
-const {demo,teacher,desk:deskUser}=require('./scripts/teacher-hours-fixture.cjs');
+const {demo:fixtureDemo,teacher,other,desk:deskUser}=require('./scripts/teacher-hours-fixture.cjs');
+const {hash}=require('./snapshot-functions/teacher-hours-domain');
+function demo(){
+  const example=fixtureDemo(),date='2027-01-16';
+  for(const [uid,read,createdAt] of [[teacher.uid,true,'2027-01-16T11:04:00.000Z'],[other.uid,false,'2027-01-17T01:25:00.000Z']]){
+    const id=hash(['timetable-hours-request-v1',uid,date]);
+    example.db.data.set('_hubInbox/'+uid+'/items/'+id,{id:'timetable:hours-request:'+date,kind:'hours-request',
+      appId:'timetable',date,createdAt,read,requestRead:read,state:read?'archived':'active'});
+  }
+  return example;
+}
 const desk={...deskUser,role:'ADMIN'};
 const $=id=>document.getElementById(id);
 const channel='timetable-handoff';

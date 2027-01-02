@@ -760,3 +760,51 @@ test('submission, access, assignment and corrections exclude recipients even aft
     assert.equal(plan.items[0].reason,d==='2027-01-02'?undefined:'submitted');
   }
 });
+
+test('board reports last send and explicit read per class date, not an automatic filing',async()=>{
+  const f=demo(),date='2027-01-17';
+  const board=async()=> (await deskAct(f,{action:'hoursInspect',view:'board',date:f.activeDate})).items;
+  assert.deepEqual((await board()).map(p=>p.requests),[{},{}]);
+  const {confirm}=await requestPlan(f,date);
+  await deskAct(f,confirm);
+  const sentAt=new Date(f.now()).toISOString();
+  const [first,second]=alerts(f);
+  const readKey=first[0].startsWith('_hubInbox/'+teacher.uid+'/')?first[0]:second[0];
+  Object.assign(f.db.data.get(readKey),{requestRead:true,read:true,summary:'private text'});
+  const before=structuredClone(f.db.data);
+  assert.deepEqual((await board()).map(p=>p.requests),[{[date]:{sentAt,read:true}},{[date]:{sentAt,read:false}}]);
+  assert.deepEqual(f.db.data,before);
+  assert.doesNotMatch(JSON.stringify(await board()),/private text|teacher-demo|_hubInbox|requestRead|changedAt/);
+  await submit(f,[row(0)],date);
+  await act(f,send('hoursSubmit',[{...row(8,'regular','16:00','18:00','',other),subject:'영어'}],date),other);
+  const result=await board();
+  assert.equal(result[0].days[date].state,'submitted');
+  assert.deepEqual(result.map(p=>p.requests[date].read),[true,false]);
+  assert.ok(alerts(f).every(([,row])=>row.read&&row.state==='archived'));
+  assert.equal(f.saves.length,0);
+});
+test('legacy uncertainty, resend and temporary read errors remain distinct and date-scoped',async()=>{
+  const f=demo(),date=f.activeDate;
+  const board=async()=> (await deskAct(f,{action:'hoursInspect',view:'board',date})).items;
+  await deskAct(f,(await requestPlan(f,date)).confirm);
+  const records=alerts(f);
+  for(const [,r] of records){delete r.requestRead;r.read=true;}
+  assert.deepEqual((await board()).map(p=>p.requests[date].read),[true,true]);
+  for(const [,r] of records){r.changedAt=r.createdAt;r.state='archived';}
+  assert.deepEqual((await board()).map(p=>p.requests[date].read),[null,null]);
+  f.setTime(f.now()+86400000);
+  await deskAct(f,(await requestPlan(f,date)).confirm);
+  const expected={sentAt:new Date(f.now()).toISOString(),read:false};
+  assert.deepEqual((await board()).map(p=>p.requests[date]),[expected,expected]);
+  const getAll=f.db.getAll;
+  f.db.getAll=(...args)=>{
+    if(args[0]?.path.startsWith('_hubInbox/'))throw Error('temporary');
+    return getAll(...args);
+  };
+  const unavailable=await board();
+  assert.ok(unavailable.every(p=>p.requests[date].unavailable&&p.days[date].state==='empty'));
+  f.db.getAll=getAll;
+  for(const [,r] of alerts(f))r.date='2027-01-02';
+  assert.ok((await board()).every(p=>p.requests[date].unavailable));
+  assert.equal(f.saves.length,0);
+});

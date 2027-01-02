@@ -44,7 +44,7 @@ async function open(browser,width,height){
   const size=async stage=>{
     const state=await f('body').evaluate(el=>{
       const w=el.ownerDocument.defaultView.innerWidth;
-      return [el,el.ownerDocument.documentElement,...el.querySelectorAll('.appbar, .manager-menu, #hrInspect, .hr-inspect-inner, #hoursShell, #hoursScroll, #hoursBody, #hoursFooter, .hr-edit, .hr-row,.hr-read-row,.hr-breakdown,.hr-kind,.hr-chart,.mgr-tip-inner,.mgr-name,.hr-calendar,.hr-mini,.hr-cal-day,.hr-cal-person,.hr-cal-names,.hr-audit,.hr-key button,.hr-read-table,.hr-tasks,.hr-day-title,.hr-statline,.hr-schedule-bridge,.hr-key li,.hr-tools, #hrDetail,.hr-home-grid,#hrBoardGrid,#hrBoardTable,#hrBoardFilters,#hrBoardStrip,.hr-board-picker,#hrBoardTable td,.hr-board button,#hoursDialog,.hr-recipients,.hr-board-person')]
+      return [el,el.ownerDocument.documentElement,...el.querySelectorAll('.appbar, .manager-menu, #hrInspect, .hr-inspect-inner, #hoursShell, #hoursScroll, #hoursBody, #hoursFooter, .hr-edit, .hr-row,.hr-read-row,.hr-breakdown,.hr-kind,.hr-chart,.mgr-tip-inner,.mgr-name,.hr-calendar,.hr-mini,.hr-cal-day,.hr-cal-person,.hr-cal-names,.hr-audit,.hr-key button,.hr-read-table,.hr-tasks,.hr-day-title,.hr-statline,.hr-schedule-bridge,.hr-key li,.hr-tools, #hrDetail,.hr-home-grid,#hrBoardGrid,#hrBoardTable,#hrBoardFilters,#hrBoardStrip,.hr-board-picker,#hrBoardTable td,.hr-board button,.hr-delivery,.hr-delivery-cell,#hoursDialog,.hr-recipients,.hr-board-person')]
         .filter(n=>n.clientWidth>0&&(n.scrollWidth-n.clientWidth>2||n.getBoundingClientRect().right>w+2))
         .map(n=>[n.id||n.className||n.tagName,n.clientWidth,n.scrollWidth,w]).slice(0,6);
     });
@@ -386,7 +386,11 @@ async function viewport(browser,width,height,name){
   await page.evaluate(()=>{window.inspectRequests=[];});
   const choose=async date=>click('[data-act="boardDay"][data-day="'+date+'"]:visible'+(width<=800?':not(th button)':''));
   const filter=s=>f('#hrBoardFilters [data-filter="'+s+'"]');
+  const delivery=f('#hrBoardTable tbody .hr-delivery-cell');
+  assert.deepEqual(await delivery.allTextContents(),['미발송','미발송']);
   await choose('2027-01-16');
+  assert.deepEqual(await delivery.allTextContents(),['1/16 20:04읽음','1/17 10:25안 읽음']);
+  await size('request read states');
   assert.equal(await filter('returned').locator('strong').textContent(),'1');
   assert.equal(await filter('empty').locator('strong').textContent(),'1');
   await filter('returned').click();
@@ -400,6 +404,7 @@ async function viewport(browser,width,height,name){
   await click('#hrExitInspect');await f('#hrBoardTable').waitFor();
   assert.equal(await filter('returned').getAttribute('aria-pressed'),'true');
   assert.equal(await f('#hrBoardSearch').inputValue(),'윤');
+  assert.deepEqual(await delivery.allTextContents(),['1/16 20:04읽음']);
   await f('#hrBoardSearch').fill('');
   await choose('2027-01-12');assert.equal(await filter('applied').locator('strong').textContent(),'1');
   await choose('2027-01-17');assert.equal(await filter('submitted').locator('strong').textContent(),'1');
@@ -417,6 +422,9 @@ async function viewport(browser,width,height,name){
   await btn('boardToday').click();await wait('#hrBoardTitle','오늘');
   await click('#hrRequest');await click('#hrRequestAll');await click('#hrRequestSend');
   await wait('#hoursDialog','2명 발송');await click('#hrRequestDone');
+  await wait('#hrBoardTable','안 읽음');
+  assert.equal(await f('#hrBoardTable .hr-delivery-unread').count(),2);
+  await size('request status after confirmation');
   await click('#hrRequest');await wait('#hoursDialog','오늘 요청 완료');await click('#hrRequestDone');
   await select('teacher');
   await page.evaluate(()=>document.getElementById('app').contentWindow.postMessage({
