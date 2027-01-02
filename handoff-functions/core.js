@@ -20,7 +20,7 @@ function validate(value) {
  const rows=value.rows.map(r=>{
   if(!r||!Number.isSafeInteger(r.id)||r.id<1||ids.has(r.id)||!Number.isInteger(r.start)||
      !Number.isInteger(r.end)||r.start<480||r.end>1440||r.end<=r.start||
-     !['개별','1:1','그룹'].includes(r.type))fail('INVALID_DATA');
+     !['개별','1:1','2:1','3:1','그룹','특강','줌'].includes(r.type))fail('INVALID_DATA');
   ids.add(r.id);
   const name=text(r.name,30);
   if(!name)fail('INVALID_DATA');
