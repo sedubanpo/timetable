@@ -1,5 +1,5 @@
 'use strict';
-function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
+function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedule}){
   const visual=globalThis.managerVisuals;
   const $=id=>document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -46,7 +46,7 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
   const needDate=kind=>kind==='absenceMakeup'||kind==='cancelMakeup';
   const selectable=state=>['draft','empty','returned'].includes(state);
   const isDue=d=>d.date>=profile.dueFrom&&d.date<today;
-  const dayStatus=d=>d.state==='empty'&&!isDue(d)?status('available','입력 가능'):status(d.state);
+  const dayStatus=d=>d.state==='empty'&&!isDue(d)?status('available',inspected?'배정':'입력 가능'):status(d.state);
   const status=(s,text=states[s])=>`<span class="hr-state hr-${s}">${esc(text)}</span>`;
   const validName=name=>/^[가-힣A-Za-z]{2,25}$/.test(name.trim());
   const hourText=s=>/^\d{1,2}$/.test(s)?s.padStart(2,'0')+':00':/^\d{3,4}$/.test(s)?s.slice(0,-2).padStart(2,'0')+':'+s.slice(-2):s;
@@ -66,6 +66,98 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
   let inbox=[],picked=null,receipt=null,plan=null,query='',pendingOnly=true,reviewRequest=0;
   let otherDue=[],activeFilter='all',currentHome=null;
   const action=(key,label,attr='')=>`<button type="button" data-act="${key}" ${attr}>${label}</button>`;
+
+  let inspected=null,teachers=null,loadingTeachers=null,deskMonth=month;
+  const inspecting=()=>!!inspected;
+  const inspectRead=(view,fields)=>rpc({action:'hoursInspect',view,teacherKey:inspected.key,...fields});
+  const nameKey=name=>name.replace(/\s|[·ㆍ•]/g,'').replace(/선생님$|T$/i,'').toLowerCase();
+  const hint=$('hrReadOnly'),picker=$('hrTeacher');
+  async function loadTeachers(){
+    if(!profile.canInspect)return;
+    if(loadingTeachers)return loadingTeachers;
+    $('hrInspect').hidden=false;
+    $('hrRetryTeachers').hidden=true;
+    picker.disabled=true;
+    hint.textContent='강사 명단을 불러오고 있습니다.';
+    loadingTeachers=rpc({action:'hoursInspect',view:'list'}).then(({items})=>{
+      teachers=items;
+      const unique=items.filter(p=>items.filter(t=>nameKey(t.name)===nameKey(p.name)).length===1);
+      picker.innerHTML='<option value="" disabled selected>강사 선택</option>'+items.map(p=>unique.includes(p)?
+        option(p.key,p.name,''):'<option disabled>'+esc(p.name)+' · 동명이인</option>').join('');
+      picker.disabled=!unique.length;
+      hint.textContent=unique.length?'강사를 선택하면 읽기 전용으로 열립니다.':'미리 볼 수 있는 강사가 없습니다.';
+      if(!unique.length)$('hrRetryTeachers').hidden=false;
+      const wanted=previewTeacher;
+      previewTeacher='';
+      if(!wanted||view!=='desk'||busy)return;
+      const match=unique.find(p=>nameKey(p.name)===nameKey(wanted));
+      if(match)return switchTeacher(match);
+      hint.textContent='선택한 강사의 계정을 확인할 수 없습니다. 명단에서 다시 선택하세요.';
+    }).catch(()=>{
+      picker.innerHTML='<option>조회 실패</option>';
+      hint.textContent='강사 명단을 불러오지 못했습니다.';
+      $('hrRetryTeachers').hidden=false;
+    }).finally(()=>{loadingTeachers=null;});
+    return loadingTeachers;
+  }
+  function switchTeacher(person){
+    if(busy||!profile.canInspect||(!inspected&&view!=='desk')||$('hoursDialog').open){
+      picker.value=inspected?.key||'';return;
+    }
+    if(!inspected)deskMonth=month;
+    inspected=person;
+    picker.value=person?.key||'';
+    $('hrInspect').classList.toggle('hr-inspecting',!!person);
+    $('hrExitInspect').hidden=!person;
+    $('hoursDeskNav').hidden=$('adminTab').parentElement.hidden=!!person;
+    $('hoursDayNav').hidden=$('hoursHomeNav').hidden=!person;
+    hint.textContent=person?'읽기 전용 · 저장과 제출은 할 수 없습니다.':'강사를 선택하면 읽기 전용으로 열립니다.';
+    currentHome=null;otherDue=[];inbox=[];picked=null;query='';live('');
+    date=selectedDay&&selectedDay<=today?selectedDay:today;
+    month=person?date.slice(0,7):deskMonth;
+    return show(person?'overview':'desk');
+  }
+  if(profile.canInspect){
+    picker.onchange=()=>{
+      const selected=teachers?.find(p=>p.key===picker.value);
+      if(selected)switchTeacher(selected);
+    };
+    $('hrExitInspect').onclick=()=>{switchTeacher(null);picker.focus();};
+    $('hrRetryTeachers').onclick=()=>{teachers=null;loadTeachers();};
+  }
+  async function inspectDate(sequence){
+    const [title,caption]={
+      day:['출결·시수','강사가 기록한 시수와 시간표 배정을 확인하세요.'],
+      attendance:['출결 메모','강사가 저장한 학생별 출결과 비고입니다.'],
+      schedule:['수업 시간표','강사가 제출한 최신 시간표와 배정 내역입니다.']
+    }[view];
+    const max=view==='schedule'?'2099-12-31':today;
+    heading.innerHTML=headingMarkup(title,caption,
+      '<label class="hr-date-input">수업일<input type="date" data-date-picker aria-label="미리보기 수업일" min="2000-01-01" max="'+max+'" value="'+date+'"></label>'+
+      action('today','오늘',date===today?'disabled':'')+action('reload',icon('refresh')+' 새로고침'));
+    const data=await inspectRead(view,{date});
+    if(sequence!==generation)return;
+    if(data.date!==date)throw Error('SNAPSHOT_CHANGED');
+    const section=(title,items,empty,meta='',column='출결')=>
+      '<section class="hr-preview-section"><div class="hr-section-label"><h2>'+esc(title)+' <span>'+items.length+'건</span></h2>'+meta+'</div>'+
+      (items.length?readonlyRows(items,null,column):'<p class="hr-preview-empty">'+esc(empty)+'</p>')+'</section>';
+    const assigned=()=>section('스냅샷 배정',data.assigned,
+      data.available?'이 강사에게 배정된 수업이 없습니다.':'이 날짜에 저장된 스냅샷이 없습니다.',
+      data.capturedAt?'<span>'+esc(stamp(data.capturedAt))+' 저장</span>':'','원본 출결');
+    if(view==='attendance'){
+      body.innerHTML=section('저장된 출결 메모',data.rows,'이 날짜에 저장된 출결 메모가 없습니다.');
+    }else if(view==='schedule'){
+      const plan=data.schedule;
+      body.innerHTML=section('제출한 시간표',plan?.rows||[],'강사가 제출한 시간표가 없습니다.',
+        plan?'<span>'+esc(plan.number)+'차 제출 · '+esc(stamp(plan.time))+' · '+esc(plan.state)+'</span>':'','수업 유형')+assigned();
+    }else{
+      body.innerHTML=section('강사 시수',data.rows,'이 날짜에 강사가 입력한 시수가 없습니다.',
+        '<div class="hr-day-title">'+(data.submittedAt?'<small>'+esc(stamp(data.submittedAt))+' 제출</small>':'')+
+        status(data.state,data.state==='empty'?'입력 전':states[data.state])+'</div>')+
+        (data.state==='draft'?'<p class="hr-footnote">임시저장한 비고는 표시하지 않습니다.</p>':'')+assigned();
+    }
+    live(inspected.name+' 선생님 '+dateLabel(date,true)+' '+title+' 조회 완료');
+  }
 
   const monthControl=()=>`<div class="hr-month">
     ${action('prev',icon('chevron'),`aria-label="이전 달" ${month==='2000-01'?'disabled':''}`)}
@@ -213,8 +305,8 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
         const error=currentHome.skipped.includes(key);
         const blank=`${head}${error?'<small>저장본 확인</small>':''}`;
         cells.push(disabled?`<span class="hr-cal-blank"${current}>${blank}</span>`:
-          `<button type="button" data-act="day" data-empty="${key}" class="hr-cal-blank" aria-label="${when} 시수 직접 입력"${current}>${blank}</button>`);
-        mini.push(disabled?`<span${current}>${n}</span>`:`<button type="button" data-act="day" data-empty="${key}" aria-label="${when} 직접 입력"${current}>${n}</button>`);
+          `<button type="button" data-act="day" data-empty="${key}" class="hr-cal-blank" aria-label="${when} ${inspected?'시수 보기':'시수 직접 입력'}"${current}>${blank}</button>`);
+        mini.push(disabled?`<span${current}>${n}</span>`:`<button type="button" data-act="day" data-empty="${key}" aria-label="${when} ${inspected?'시수 보기':'직접 입력'}"${current}>${n}</button>`);
         continue;
       }
       const people=calendarStudents(d);
@@ -232,7 +324,7 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
       <div class="hr-calendar" aria-label="${monthLabel(month)} 날짜별 기록">${weekdays}${cells.join('')}</div>
       ${hasMissing?'<p class="hr-footnote">‘배정만’은 스냅샷에는 있고 입력한 시수에는 없는 학생입니다.</p>':''}
       ${!days.length?`<div class="hr-empty"><p>${activeFilter==='all'?'이 달에 배정되거나 입력한 수업이 없습니다.':'이 상태의 기록이 없습니다.'}</p>
-        ${activeFilter==='all'?action('newDay','직접 시수 입력'):action('clearFilter','전체 기록 보기')}</div>`:''}`;
+        ${activeFilter==='all'?action('newDay',inspected?'날짜별 시수 보기':'직접 시수 입력'):action('clearFilter','전체 기록 보기')}</div>`:''}`;
   }
   function taskList(){
     const mine=currentHome.days.filter(d=>isDue(d)&&selectable(d.state)&&d.assigned);
@@ -251,7 +343,7 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
     const skip=new Set();
     try{
       while(before>profile.dueFrom&&sequence===generation){
-        const result=await rpc({action:'hoursDue',before});
+        const result=await (inspected?inspectRead('due',{before}):rpc({action:'hoursDue',before}));
         if(sequence!==generation)return;
         otherDue.push(...result.dates,...(result.revisions||[]));result.skipped.forEach(d=>skip.add(d));
         if(!result.before||result.before>=before)break;
@@ -265,9 +357,9 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
     }
   }
   async function overview(sequence){
-    heading.innerHTML=headingMarkup('내 수업 현황','제출한 시수를 기준으로 집계합니다.',
-      monthControl()+action('newDay',icon('plus')+' 시수 입력','class="primary"'));
-    const home=await rpc({action:'hoursOverview',month});
+    heading.innerHTML=headingMarkup(inspected?inspected.name+' 선생님 수업 현황':'내 수업 현황','제출한 시수를 기준으로 집계합니다.',
+      monthControl()+action('newDay',inspected?icon('calendar')+' 시수 보기':icon('plus')+' 시수 입력','class="primary"'));
+    const home=await (inspected?inspectRead('overview',{month}):rpc({action:'hoursOverview',month}));
     if(sequence!==generation)return;
     currentHome=home;otherDue=[];expandedPast=false;activeFilter='all';
     const {stats,schedule}=home;
@@ -284,8 +376,8 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
       </section>
       <section class="hr-todo">
         <div id="hrTasks"></div>
-        <div class="hr-schedule-bridge"><div><h3>오늘의 시간표</h3><p>${schedule?`${schedule.number}차 제출 · ${esc(schedule.state)}`:'알고 있는 수업 일정을 데스크에 제출하세요.'}</p></div>
-          ${action('schedule',schedule?'제출본 보기':'시간표 작성')}</div>
+        <div class="hr-schedule-bridge"><div><h3>오늘의 시간표</h3><p>${schedule?`${schedule.number}차 제출 · ${esc(schedule.state)}`:inspected?'오늘 제출한 시간표가 없습니다.':'알고 있는 수업 일정을 데스크에 제출하세요.'}</p></div>
+          ${action('schedule',schedule?'제출본 보기':inspected?'시간표 보기':'시간표 작성')}</div>
       </section></div>
       ${home.skipped.length?`<p class="hr-alert">저장본을 확인할 수 없는 날짜가 있습니다. ${home.skipped.map(d=>dateLabel(d)).join(', ')} 수업은 직접 확인해 주세요.</p>`:''}
       <section class="hr-history">
@@ -352,14 +444,15 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
       <p class="hr-row-error hr-error" role="alert" hidden></p>
     </section>`;
   }
-  function readonlyRows(items,comparison){
-    return `<div class="hr-read-table${comparison?' hr-checked':''}"><div class="hr-read-head"><span>학생</span><span>수업</span><span>출결</span><span>비고</span>${comparison?'<span class="hr-results-label">대조 결과</span>':''}</div>
+  function readonlyRows(items,comparison,column='출결'){
+    const schedule=column==='수업 유형';
+    return `<div class="hr-read-table${comparison?' hr-checked':''}"><div class="hr-read-head"><span>학생</span><span>수업</span><span>${column}</span><span>비고</span>${comparison?'<span class="hr-results-label">대조 결과</span>':''}</div>
       ${items.map((r,i)=>{
         const check=comparison?.items[i];
         return `<div class="hr-read-row">
           <div><b>${visual.person(r.name,r.schoolGrade)}</b><small>${esc(r.schoolGrade)}</small></div>
-          <div><b>${esc(r.start)}–${esc(r.end)}</b><small>${esc(r.subject)} ${visual.type(r.type)}</small></div>
-          <div><span>${esc(info[r.kind]?.[0]||'미입력')}</span>${r.originalDate?`<small>원수업 ${esc(r.originalDate)}</small>`:''}</div>
+          <div><b>${esc(r.start)}–${esc(r.end)}</b><small>${esc(r.subject)} ${schedule?'':visual.type(r.type)}</small></div>
+          <div><span>${schedule?visual.type(r.type):esc(r.label||info[r.kind]?.[0]||'미입력')}</span>${r.originalDate?`<small>원수업 ${esc(r.originalDate)}</small>`:''}</div>
           <p>${esc(r.note||'–')}</p>
           ${check?`<div class="hr-row-result hr-result-${check.state}"><strong>${({new:'신규',same:'기존 유지',hold:'확인 필요'})[check.state]}</strong> ${esc(check.reason)}</div>`:''}
         </div>`;
@@ -478,6 +571,7 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
 
   function lock(on){
     busy=on;
+    if(profile.canInspect)$('hrInspect').inert=on;
     body.inert=on||!!pendingSubmit;
     heading.inert=on;
     footer.inert=on;
@@ -800,16 +894,23 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
   }
   async function show(next,selected){
     if(busy)return;
-    if(next==='desk'?!profile.canReview:!profile.canSubmit)return;
-    hide();view=next;visual.visit(view);
-    if(next==='day'&&selected)date=selected<=today?selected:today;
+    if(inspected?!['overview','day','schedule','attendance'].includes(next):next==='desk'?!profile.canReview:!profile.canSubmit)return;
+    hide();view=next;
+    if(view==='desk'&&profile.canInspect&&!teachers){
+      const preload=!!previewTeacher,sequence=generation;
+      if(preload){heading.replaceChildren();showProgress();await loadTeachers();if(sequence!==generation)return;}
+      else loadTeachers();
+    }
+    visual.visit(inspected?'inspect'+view[0].toUpperCase()+view.slice(1):view);
+    if(selected&&(next==='day'||inspected))date=selected;
+    if(next!=='schedule'&&date>today)date=today;
     const sequence=generation;
     lock(false);resetMatch();
-    const current={overview:'hoursHomeNav',day:'hoursDayNav',desk:'hoursDeskNav'}[view];
+    const current={overview:'hoursHomeNav',day:'hoursDayNav',desk:'hoursDeskNav',schedule:'scheduleNav',attendance:'attendanceNav'}[view];
     ['hoursHomeNav','hoursDayNav','hoursDeskNav','scheduleNav','attendanceNav'].forEach(id=>$(id).setAttribute('aria-current',id===current?'page':'false'));
     shell.dataset.view=view;scroller.scrollTop=0;window.scrollTo(0,0);
     showProgress();
-    try{await ({overview,day:dayView,desk:deskView})[view](sequence);}
+    try{await (inspected&&view!=='overview'?inspectDate:({overview,day:dayView,desk:deskView})[view])(sequence);}
     catch(e){if(sequence===generation)failView(e);}
   }
   const hasChanges=()=>!!(changed||pendingWrite||saving||pendingSubmit);
@@ -906,7 +1007,7 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
     }
     if(el.hasAttribute('data-date-picker')){
       const selected=el.value;el.value=date;
-      if(selected&&selected!==date&&selected<=today&&selected>='2000-01-01')leave(()=>show('day',selected));
+      if(selected&&selected!==date&&selected<=el.max&&selected>='2000-01-01')leave(()=>show(inspected?view:'day',selected));
       else if(selected>today)message('오늘까지의 시수만 입력할 수 있습니다.',true);
     }
   });
@@ -922,12 +1023,13 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
     }
     if(task==='newDay')return show('day',month===today.slice(0,7)?today:month+'-01');
     if(task==='home')return leave(()=>{month=date.slice(0,7);return show('overview');});
-    if(task==='schedule')return onSchedule(today);
-    if(task==='today')return leave(()=>show('day',today));
+    if(task==='schedule')return inspected?show('schedule',today):onSchedule(today);
+    if(task==='today')return leave(()=>show(inspected?view:'day',today));
     if(task==='moreDue'){expandedPast=!expandedPast;taskList();return;}
     if(task==='retryDue'){otherDue=[];return pastDue(generation);}
     if(task==='clearFilter'){activeFilter='all';$('hrFilter').value='all';homeDays();return;}
     if(task==='reload')return leave(()=>show(view,date));
+    if(inspected)return;
     if(task==='audit')return checkAssignments(control);
     if(task==='review')return openReceipt(control.dataset.key,true);
     if(task==='previousReceipt'||task==='nextReceipt'){
@@ -969,7 +1071,7 @@ function createTeacherHours({rpc,profile,selectedDay,onSchedule}){
       clearTimeout(row.delay);rows.splice(i,1);renderRows();markChanged();
     }
   });
-  return {show,leave,hide,lastDate:()=>date,focusedDate:()=>view==='day'?date:null,
+  return {show,leave,hide,inspecting,lastDate:()=>date,focusedDate:()=>view==='day'?date:null,
     hasChanges,resetMatch,pendingMatch};
 
 }

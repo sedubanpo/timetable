@@ -391,3 +391,39 @@
   .hr-audit-result:not(:empty) {padding:10px}
   .hr-audit th,.hr-audit td {padding:6px 3px; text-align:center; font-size:11px}
 }
+
+/* This strip stays outside the scrolling records so the active instructor is always visible. */
+#hrInspect {background:var(--soft); border-bottom:1px solid var(--rule); color:#314e67}
+#hrInspect.hr-inspecting {background:#eaf6f2; border-color:#bfddd3; color:#11534a}
+.hr-inspect-inner {display:flex; align-items:center; gap:12px; width:min(100%,1320px); margin-inline:auto; padding:10px var(--rail)}
+.hr-inspect-inner label {display:flex; flex-direction:row; align-items:center; gap:7px; font-size:14px; font-weight:700; flex:none}
+#hrTeacher {width:clamp(142px,17vw,220px); font-size:14px; font-weight:650; min-height:38px; cursor:pointer}
+#hrTeacher:disabled {cursor:default}
+.hr-inspecting #hrTeacher {border-color:#75b4a3; color:#124e45}
+#hrReadOnly {font-size:13px}
+#hoursShell .hr-inspect-inner button {margin-left:auto; white-space:nowrap; min-height:38px; font-size:13px; color:inherit; border-color:#a7c8be}
+#hoursShell .hr-inspect-inner button:hover {background:#dbede8; border-color:#76ad9e}
+.hr-preview-section {padding:24px 0}
+.hr-preview-section+.hr-preview-section {border-top:1px solid var(--rule)}
+.hr-preview-section h2 span,.hr-preview-section small {color:var(--muted); font-size:13px; font-weight:550}
+.hr-preview-empty {margin-top:12px; color:var(--muted); padding:18px; background:var(--soft); border-radius:6px}
+@media (max-width:780px){
+  .hr-inspect-inner {display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:5px 10px; padding-block:8px}
+  #hrTeacher {width:100%; min-width:0; font-size:14px}
+  #hrReadOnly {grid-column:1/-1; grid-row:2; font-size:12px}
+  .hr-inspect-inner label {font-size:13px}
+  #hoursShell .hr-inspect-inner button {font-size:12px; padding-inline:9px}
+  .hr-inspect-inner:not(:has(button:not([hidden]))) {grid-template-columns:auto 1fr}
+}
+@media (max-width:480px){
+  #hrInspect .icon {display:none}
+  .hr-inspect-inner {gap:5px 7px}
+  .hr-inspect-inner label {font-size:12px}
+  #hoursShell .hr-inspect-inner button {padding-inline:6px}
+  #hrTeacher {padding-inline:6px}
+}
+@media (max-width:365px){
+  .hr-inspect-inner {grid-template-columns:minmax(0,1fr) auto}
+  .hr-inspect-inner label {grid-column:1/-1}
+  #hrReadOnly {grid-row:3}
+}

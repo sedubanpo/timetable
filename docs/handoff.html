@@ -6,7 +6,7 @@
   <title>시간표 매니저</title>
   <link rel="stylesheet" href="./timetable-manager.css?v=20261202-1">
   <link rel="stylesheet" href="./attendance-manager.css?v=20261202-1">
-  <link rel="stylesheet" href="./teacher-hours.css?v=20270102-2">
+  <link rel="stylesheet" href="./teacher-hours.css?v=20270102-3">
   <link rel="stylesheet" href="./manager-visuals.css?v=20270102-2">
 </head>
 <body>
@@ -57,6 +57,15 @@
 </aside>
 <div id="hoursWarning" role="status" hidden>시수 기능을 불러오지 못했습니다. <button type="button" id="hoursRetry">다시 시도</button></div>
 <main id="hoursShell" hidden aria-label="출결과 시수">
+  <aside id="hrInspect" hidden aria-label="관리자 강사 미리보기">
+    <div class="hr-inspect-inner">
+      <label for="hrTeacher"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>강사 미리보기</label>
+      <select id="hrTeacher" disabled><option>명단 조회 중…</option></select>
+      <span id="hrReadOnly" role="status">강사를 선택하면 해당 강사의 화면을 볼 수 있습니다.</span>
+      <button type="button" id="hrRetryTeachers" hidden>다시 조회</button>
+      <button type="button" id="hrExitInspect" hidden>데스크로 돌아가기</button>
+    </div>
+  </aside>
   <div id="hoursScroll" tabindex="-1">
     <div id="hoursHeading"></div>
     <div id="hoursBody"></div>
@@ -142,9 +151,9 @@
 </dialog>
 <dialog id="leave" aria-labelledby="leaveTitle"><h2 id="leaveTitle">아직 전송하지 않은 내용이 있습니다.</h2><p>임시 보관하면 다음에 이어서 작성할 수 있습니다.</p><div class="actions"><button id="stay" class="primary">계속 작성</button><button id="keep">임시 보관 후 이동</button><button id="discard">변경사항 버리기</button></div></dialog>
 <dialog id="subjectDialog" aria-labelledby="subjectTitle"><form id="subjectForm"><h2 id="subjectTitle">과목 입력</h2><label>과목<input id="subjectText" maxlength="60" placeholder="예: 수학 · 미적분 보강" autocomplete="off"></label><div class="actions"><button type="button" id="subjectCancel">취소</button><button class="primary">적용</button></div></form></dialog>
-<script src="./manager-visuals.js?v=20270102-2"></script>
+<script src="./manager-visuals.js?v=20270102-3"></script>
 <script src="./attendance-manager.js?v=20270102-2"></script>
-<script src="./teacher-hours.js?v=20270102-2"></script>
+<script src="./teacher-hours.js?v=20270102-3"></script>
 <script>
 const $=id=>document.getElementById(id),copy=v=>JSON.parse(JSON.stringify(v)),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let subjects={},savedSubjects={},subjectHour=null;
@@ -289,7 +298,9 @@ function clearUndo(){deleted=null;$('undo').hidden=true;}
 let parentOrigin='',identity=null,revision=0,loaded=false,locked=true,timer=null,inFlight=null,pendingWrite=null,pendingSubmit=null,lastStored='',rpcSerial=0;
 let latestSubmission=null, draftSavedAt=null, loadedDraftDay='', failedDraftDay='', sending=false;
 const waiting=new Map();
-function rpc(body){return new Promise((resolve,reject)=>{if(!parentOrigin)return reject(Error('UNAUTHORIZED'));const id=String(++rpcSerial);const timeout=setTimeout(()=>{waiting.delete(id);reject(Error('TIMEOUT'));},['hoursApply','hoursPreview'].includes(body.action)?300000:body.action.startsWith('hours')?45000:body.action.startsWith('attendance')?34000:25000);waiting.set(id,{resolve,reject,timeout});parent.postMessage({channel:'timetable-handoff',id,body},parentOrigin);});}
+function rpc(body){
+  if(hoursManager?.inspecting()&&body.action!=='hoursInspect')return Promise.reject(Error('FORBIDDEN'));
+  return new Promise((resolve,reject)=>{if(!parentOrigin)return reject(Error('UNAUTHORIZED'));const id=String(++rpcSerial);const timeout=setTimeout(()=>{waiting.delete(id);reject(Error('TIMEOUT'));},['hoursApply','hoursPreview'].includes(body.action)?300000:body.action.startsWith('hours')?45000:body.action.startsWith('attendance')?34000:25000);waiting.set(id,{resolve,reject,timeout});parent.postMessage({channel:'timetable-handoff',id,body},parentOrigin);});}
 window.addEventListener('message',async e=>{if(e.source!==parent)return;const m=e.data;if(!m||m.channel!=='timetable-handoff')return;if(m.type==='init'&&!parentOrigin){parentOrigin=e.origin;
   if(typeof m.date==='string'&&/^20\d{2}-\d{2}-\d{2}$/.test(m.date)&&Number.isFinite(Date.parse(m.date))&&new Date(m.date).toISOString().slice(0,10)===m.date){
     day=m.date;$('date').value=day;
@@ -556,6 +567,7 @@ function configureAttendance(active){
   if(!active)attendance?.stop();
 }
 async function enterAttendance(){
+  if(hoursManager?.inspecting())return hoursManager.show('attendance');
   if(mode==='hours')return leaveHours('attendance');
   if(mode==='attendance'||!identity||sending||pendingSubmit)return;
   const enter=async()=>{
@@ -572,6 +584,7 @@ async function enterAttendance(){
 }
 $('attendanceNav').onclick=enterAttendance;
 function showSchedule(){
+  if(hoursManager?.inspecting())return hoursManager.show('schedule');
   if(mode==='hours')return leaveHours('teacher');
   if(mode==='attendance')return attendance.leave(()=>setMode('teacher').catch(notice));
   return setMode('teacher').catch(notice);
@@ -583,7 +596,7 @@ async function startHours(init){
     const profile=await rpc({action:'hoursProfile'});
     if(!profile.canSubmit&&!profile.canReview)return false;
     managerVisuals.start(profile);
-    hoursManager=createTeacherHours({rpc,profile,selectedDay:day,onSchedule:date=>leaveHours('teacher',date)});
+    hoursManager=createTeacherHours({rpc,profile,selectedDay:day,previewTeacher:init.previewTeacher,onSchedule:date=>leaveHours('teacher',date)});
     $('hoursWarning').hidden=true;
     $('hoursHomeNav').hidden=$('hoursDayNav').hidden=!profile.canSubmit;
     $('hoursDeskNav').hidden=!profile.canReview;
@@ -622,6 +635,7 @@ function openHours(view,date){
   return show();
 }
 function leaveHours(next,date){
+  if(hoursManager?.inspecting())return;
   if(next==='admin'&&!canReviewHandoffs())return;
   return hoursManager.leave(async()=>{
     day=date||hoursManager.focusedDate()||day;
