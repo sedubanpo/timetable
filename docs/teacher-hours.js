@@ -72,6 +72,17 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
   const inspectRead=(view,fields)=>rpc({action:'hoursInspect',view,teacherKey:inspected.key,...fields});
   const nameKey=name=>name.replace(/\s|[·ㆍ•]/g,'').replace(/선생님$|T$/i,'').toLowerCase();
   const hint=$('hrReadOnly'),picker=$('hrTeacher');
+  let boardEnd=date,boardDate=date,boardFilter='all',boardSearch='',boardData=null,returnView='desk',restoreKey='';
+  function fillTeachers(items){
+    teachers=items;
+    const unique=items.filter(p=>!p.ambiguous&&items.filter(t=>nameKey(t.name)===nameKey(p.name)).length===1);
+    picker.innerHTML='<option value="" disabled selected>강사 선택</option>'+items.map(p=>unique.includes(p)?
+      option(p.key,p.name,''):'<option disabled>'+esc(p.name)+' · 동명이인</option>').join('');
+    picker.disabled=!unique.length;
+    hint.textContent=unique.length?'강사를 선택하면 읽기 전용으로 열립니다.':'미리 볼 수 있는 강사가 없습니다.';
+    $('hrRetryTeachers').hidden=!!unique.length;
+    return unique;
+  }
   async function loadTeachers(){
     if(!profile.canInspect)return;
     if(loadingTeachers)return loadingTeachers;
@@ -80,13 +91,8 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
     picker.disabled=true;
     hint.textContent='강사 명단을 불러오고 있습니다.';
     loadingTeachers=rpc({action:'hoursInspect',view:'list'}).then(({items})=>{
-      teachers=items;
-      const unique=items.filter(p=>items.filter(t=>nameKey(t.name)===nameKey(p.name)).length===1);
-      picker.innerHTML='<option value="" disabled selected>강사 선택</option>'+items.map(p=>unique.includes(p)?
-        option(p.key,p.name,''):'<option disabled>'+esc(p.name)+' · 동명이인</option>').join('');
-      picker.disabled=!unique.length;
-      hint.textContent=unique.length?'강사를 선택하면 읽기 전용으로 열립니다.':'미리 볼 수 있는 강사가 없습니다.';
-      if(!unique.length)$('hrRetryTeachers').hidden=false;
+      if(view!=='desk'||inspected)return;
+      const unique=fillTeachers(items);
       const wanted=previewTeacher;
       previewTeacher='';
       if(!wanted||view!=='desk'||busy)return;
@@ -94,17 +100,20 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
       if(match)return switchTeacher(match);
       hint.textContent='선택한 강사의 계정을 확인할 수 없습니다. 명단에서 다시 선택하세요.';
     }).catch(()=>{
+      if(view!=='desk'||inspected)return;
       picker.innerHTML='<option>조회 실패</option>';
       hint.textContent='강사 명단을 불러오지 못했습니다.';
       $('hrRetryTeachers').hidden=false;
     }).finally(()=>{loadingTeachers=null;});
     return loadingTeachers;
   }
-  function switchTeacher(person){
-    if(busy||!profile.canInspect||(!inspected&&view!=='desk')||$('hoursDialog').open){
+  function switchTeacher(person,when){
+    if(busy||!profile.canInspect||(!inspected&&view!=='desk'&&view!=='board')||$('hoursDialog').open){
       picker.value=inspected?.key||'';return;
     }
-    if(!inspected)deskMonth=month;
+    if(!inspected){deskMonth=month;returnView=view;restoreKey=view==='board'?person.key:'';}
+    $('hrExitInspect').textContent=returnView==='board'?'제출 현황으로':'데스크로 돌아가기';
+    $('hoursBoardNav').hidden=!!person;
     inspected=person;
     picker.value=person?.key||'';
     $('hrInspect').classList.toggle('hr-inspecting',!!person);
@@ -113,18 +122,148 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
     $('hoursDayNav').hidden=$('hoursHomeNav').hidden=!person;
     hint.textContent=person?'읽기 전용 · 저장과 제출은 할 수 없습니다.':'강사를 선택하면 읽기 전용으로 열립니다.';
     currentHome=null;otherDue=[];inbox=[];picked=null;query='';live('');
-    date=selectedDay&&selectedDay<=today?selectedDay:today;
+    date=when||(selectedDay&&selectedDay<=today?selectedDay:today);
     month=person?date.slice(0,7):deskMonth;
-    return show(person?'overview':'desk');
+    return show(person?(when?'day':'overview'):returnView,when);
   }
   if(profile.canInspect){
     picker.onchange=()=>{
       const selected=teachers?.find(p=>p.key===picker.value);
       if(selected)switchTeacher(selected);
     };
-    $('hrExitInspect').onclick=()=>{switchTeacher(null);picker.focus();};
+    $('hrExitInspect').onclick=()=>{switchTeacher(null);if(returnView==='desk')picker.focus();};
     $('hrRetryTeachers').onclick=()=>{teachers=null;loadTeachers();};
   }
+  // Keep the selected column, filters and return target local to this manager.
+  const boardStates=['all','empty','submitted','returned','applied'];
+  const boardGroup=cell=>cell?.state==='checking'?'submitted':cell?.state;
+  const boardShift=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10);
+  const shortDay=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8))+' ('+'일월화수목금토'[new Date(d).getUTCDay()]+')';
+  const issues={missing:'스냅샷 없음',ambiguous:'원본 확인 필요',invalid:'배정 확인 불가'};
+  function boardNote(d){
+    return [issues[d.issue],d.unmatched&&'강사 매칭 필요 '+d.unmatched+'건',
+      d.unlinked&&'계정 확인이 필요한 제출 '+d.unlinked+'건'].filter(Boolean).join(' · ');
+  }
+  function changeBoardEnd(value){
+    boardEnd=value< '2000-01-01'?'2000-01-01':value>today?today:value;
+    boardDate=boardEnd;boardFilter='all';
+    return show('board');
+  }
+  async function boardView(sequence){
+    boardData=null;
+    heading.innerHTML=headingMarkup('시수 제출 현황','강사명을 누르면 선택한 날의 출결과 배정을 볼 수 있습니다.',
+      '<div class="hr-board-picker">'+action('weekBack',icon('chevron'),'aria-label="이전 7일" '+(boardEnd==='2000-01-01'?'disabled':''))+
+      '<input type="date" id="hrBoardDate" aria-label="조회 기준일" min="2000-01-01" max="'+today+'" value="'+boardEnd+'">'+
+      action('weekNext',icon('chevron'),'aria-label="다음 7일" '+(boardEnd===today?'disabled':''))+'</div>'+
+      action('boardToday','오늘')+action('reload',icon('refresh')+'<span>새로고침</span>','aria-label="새로고침"'));
+    $('hrBoardDate').onchange=e=>{
+      const field=e.currentTarget;
+      if(field.value&&field.validity.valid)changeBoardEnd(field.value);
+      else field.value=boardEnd;
+    };
+    const data=await rpc({action:'hoursInspect',view:'board',date:boardEnd});
+    if(sequence!==generation)return;
+    if(data.days.at(-1)?.date!==boardEnd||!data.days.some(d=>d.date===boardDate))throw Error('SNAPSHOT_CHANGED');
+    boardData=data;
+    fillTeachers(data.items);
+    body.innerHTML='<section class="hr-board" aria-labelledby="hrBoardTitle">'+
+      '<div class="hr-section-label"><h2 id="hrBoardTitle"></h2>'+
+      '<input type="search" aria-label="강사명 검색" id="hrBoardSearch" placeholder="강사명 검색" value="'+esc(boardSearch)+'"></div>'+
+      '<div id="hrBoardFilters" role="group" aria-label="선택일 제출 상태"></div>'+
+      '<div id="hrBoardStrip" role="group" aria-label="수업일 선택"></div>'+
+      '<div id="hrBoardGrid"></div><div id="hrBoardNotes"></div></section>';
+    $('hrBoardSearch').oninput=e=>{boardSearch=e.target.value;boardRows();};
+    boardSummary();
+    if(restoreKey){
+      const i=data.items.findIndex(p=>p.key===restoreKey);
+      restoreKey='';
+      focusNode(body.querySelector('[data-act="boardName"][data-index="'+i+'"]')||$('hrBoardTitle'));
+    }
+  }
+  function boardSummary(){
+    const {days,items}=boardData;
+    const cells=items.map(p=>p.days[boardDate]).filter(Boolean);
+    $('hrBoardTitle').textContent=dateLabel(boardDate,true)+(boardDate===today?' · 오늘':'');
+    $('hrBoardFilters').innerHTML=boardStates.map(s=>{
+      const count=s==='all'?cells.length:cells.filter(c=>boardGroup(c)===s).length;
+      return action('boardFilter','<span>'+(s==='all'?'전체':states[s])+'</span><strong>'+count+'</strong>',
+        'data-filter="'+s+'" aria-pressed="'+(s===boardFilter)+'"');
+    }).join('');
+    $('hrBoardStrip').innerHTML=days.map(d=>dateButton(d,true)).join('');
+    const notes=[];
+    if(boardDate===today)notes.push('오늘 미제출은 내일부터 알립니다.');
+    if(boardDate<profile.dueFrom)notes.push('도입 전 배정은 미제출 집계에서 제외합니다.');
+    if(cells.some(c=>c.state==='checking'))notes.push('반영 확인 중인 건은 검토 대기에 포함합니다.');
+    const meta=days.find(d=>d.date===boardDate);
+    if(meta.staff)notes.push('관리자 배정 '+meta.staff+'건 제외');
+    const warnings=days.filter(boardNote).map(d=>shortDay(d.date)+' '+boardNote(d));
+    $('hrBoardNotes').innerHTML='<p>'+esc(notes.join(' · '))+'</p>'+
+      (warnings.length?'<p class="hr-board-warning">'+esc(warnings.join(' / '))+'  · 확인되지 않은 배정은 미제출로 집계하지 않습니다.</p>':'');
+    boardRows();
+  }
+  function dateButton(d,compact){
+    const label=shortDay(d.date);
+    const text=compact?'<span>'+label.slice(-2,-1)+'</span><b>'+label.split(' ')[0]+'</b>':label;
+    return action('boardDay',text+(boardNote(d)?'<small>확인</small>':''),
+      'data-day="'+d.date+'" aria-pressed="'+(d.date===boardDate)+'" aria-label="'+esc(dateLabel(d.date,true)+' '+boardNote(d))+'"');
+  }
+  function boardRows(){
+    const {days,items}=boardData;
+    const needle=nameKey(boardSearch.trim());
+    const list=items.map((p,i)=>({p,i,cell:p.days[boardDate]}))
+      .filter(({p,cell})=>(needle?nameKey(p.name).includes(needle):Object.keys(p.days).length)&&
+        (boardFilter==='all'||boardGroup(cell)===boardFilter))
+      .sort((a,b)=>Number(!!b.cell)-Number(!!a.cell));
+    const col=d=>d.date===boardDate?' class="is-selected"':'';
+    const row=({p,i})=>{
+      const who=esc(p.name);
+      const name=p.ambiguous?who+' · 계정 확인':action('boardName',who+icon('chevron'),
+        'data-index="'+i+'" aria-label="'+who+' '+shortDay(boardDate)+' 미리보기"');
+      const cells=days.map(d=>{
+        const c=p.days[d.date];
+        if(!c)return '<td'+col(d)+'><span class="hr-no-entry">'+(d.issue?'미확인':'–')+'</span></td>';
+        const label=c.state==='before'?'배정':states[c.state];
+        if(p.ambiguous)return '<td'+col(d)+'>'+status(c.state,label)+'</td>';
+        const detail=c.count==null?'배정 '+c.assigned+'건':'제출 '+c.count+'건'+(c.submittedAt?' · '+stamp(c.submittedAt):'');
+        const attrs='data-index="'+i+'" data-day="'+d.date+'" title="'+esc(detail)+'" aria-label="'+
+          who+' '+shortDay(d.date)+' '+label+' '+esc(detail)+' 미리보기"';
+        return '<td'+col(d)+'>'+action('boardCell',status(c.state,label)+
+          '<span class="hr-cell-count">'+(c.count==null?'배정 '+c.assigned:'제출 '+c.count)+'건</span>',attrs)+'</td>';
+      }).join('');
+      return '<tr'+(!p.days[boardDate]&&!needle?' class="hr-other-day"':'')+'><th scope="row">'+name+'</th>'+cells+'</tr>';
+    };
+    const active=list.filter(r=>r.cell).length;
+    const empty=action('boardClear','필터 초기화');
+    const title=needle?'검색 결과가 없습니다.':boardFilter!=='all'?'해당 상태의 강사가 없습니다.':'이 기간에 배정이나 제출 기록이 없습니다.';
+    $('hrBoardGrid').innerHTML='<table id="hrBoardTable" aria-label="날짜별 강사 시수 제출 현황">'+
+      '<thead><tr><th scope="col">강사명</th>'+days.map(d=>'<th scope="col"'+col(d)+'>'+dateButton(d,false)+'</th>').join('')+
+      '</tr></thead><tbody>'+list.map(row).join('')+'</tbody></table>'+
+      (!list.length?'<div class="hr-board-empty">'+title+(needle||boardFilter!=='all'?empty:'')+'</div>':
+       !active&&!needle?'<div class="hr-board-empty hr-compact-only">선택한 날의 기록이 없습니다.</div>':'');
+    live(dateLabel(boardDate)+' '+(states[boardFilter]||'전체')+' '+active+'명');
+  }
+  function boardAction(task,control){
+    if(task==='weekBack'||task==='weekNext')return changeBoardEnd(boardShift(boardEnd,task==='weekBack'?-7:7));
+    if(task==='boardToday')return changeBoardEnd(today);
+    if(!boardData)return;
+    const {index,day,filter}=control.dataset;
+    if(task==='boardName'||task==='boardCell'){
+      const p=boardData.items[index];
+      if(p&&!p.ambiguous)return switchTeacher(p,day||boardDate);
+      return;
+    }
+    if(task==='boardClear'){
+      boardSearch=$('hrBoardSearch').value='';boardFilter='all';
+    }else if(task==='boardFilter')boardFilter=filter===boardFilter?'all':filter;
+    else if(task==='boardDay'){boardDate=day;boardFilter='all';}
+    else return;
+    const compact=control.closest('#hrBoardStrip');
+    boardSummary();
+    const target=day?(compact?'#hrBoardStrip':'#hrBoardTable')+' [data-day="'+day+'"]':
+      '#hrBoardFilters [data-filter="'+(filter||'all')+'"]';
+    body.querySelector(target)?.focus({preventScroll:true});
+  }
+
   async function inspectDate(sequence){
     const [title,caption]={
       day:['출결·시수','강사가 기록한 시수와 시간표 배정을 확인하세요.'],
@@ -889,13 +1028,14 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
     generation++;reviewRequest++;clearTimeout(timer);
     rows.forEach(r=>clearTimeout(r.delay));
     rows=[];detail=null;receipt=null;plan=null;view='';
-    for(const id of ['hoursHomeNav','hoursDayNav','hoursDeskNav'])$(id).setAttribute('aria-current','false');
+    for(const id of ['hoursHomeNav','hoursDayNav','hoursBoardNav','hoursDeskNav'])$(id).setAttribute('aria-current','false');
     body.replaceChildren();footer.replaceChildren();
   }
   async function show(next,selected){
     if(busy)return;
-    if(inspected?!['overview','day','schedule','attendance'].includes(next):next==='desk'?!profile.canReview:!profile.canSubmit)return;
+    if(inspected?!['overview','day','schedule','attendance'].includes(next):next==='board'?!profile.canInspect:next==='desk'?!profile.canReview:!profile.canSubmit)return;
     hide();view=next;
+    $('hrInspect').hidden=!profile.canInspect||view==='board';
     if(view==='desk'&&profile.canInspect&&!teachers){
       const preload=!!previewTeacher,sequence=generation;
       if(preload){heading.replaceChildren();showProgress();await loadTeachers();if(sequence!==generation)return;}
@@ -906,11 +1046,11 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
     if(next!=='schedule'&&date>today)date=today;
     const sequence=generation;
     lock(false);resetMatch();
-    const current={overview:'hoursHomeNav',day:'hoursDayNav',desk:'hoursDeskNav',schedule:'scheduleNav',attendance:'attendanceNav'}[view];
-    ['hoursHomeNav','hoursDayNav','hoursDeskNav','scheduleNav','attendanceNav'].forEach(id=>$(id).setAttribute('aria-current',id===current?'page':'false'));
+    const current={overview:'hoursHomeNav',day:'hoursDayNav',board:'hoursBoardNav',desk:'hoursDeskNav',schedule:'scheduleNav',attendance:'attendanceNav'}[view];
+    ['hoursHomeNav','hoursDayNav','hoursBoardNav','hoursDeskNav','scheduleNav','attendanceNav'].forEach(id=>$(id).setAttribute('aria-current',id===current?'page':'false'));
     shell.dataset.view=view;scroller.scrollTop=0;window.scrollTo(0,0);
     showProgress();
-    try{await (inspected&&view!=='overview'?inspectDate:({overview,day:dayView,desk:deskView})[view])(sequence);}
+    try{await (inspected&&view!=='overview'?inspectDate:({overview,day:dayView,board:boardView,desk:deskView})[view])(sequence);}
     catch(e){if(sequence===generation)failView(e);}
   }
   const hasChanges=()=>!!(changed||pendingWrite||saving||pendingSubmit);
@@ -1030,6 +1170,7 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
     if(task==='clearFilter'){activeFilter='all';$('hrFilter').value='all';homeDays();return;}
     if(task==='reload')return leave(()=>show(view,date));
     if(inspected)return;
+    if(view==='board')return boardAction(task,control);
     if(task==='audit')return checkAssignments(control);
     if(task==='review')return openReceipt(control.dataset.key,true);
     if(task==='previousReceipt'||task==='nextReceipt'){

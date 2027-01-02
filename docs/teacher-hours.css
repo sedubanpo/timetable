@@ -427,3 +427,84 @@
   .hr-inspect-inner label {grid-column:1/-1}
   #hrReadOnly {grid-row:3}
 }
+
+/* One column per day on the desk, the same selected date as a list on phones. */
+.hr-board {padding:22px 0 32px}
+.hr-board-picker {display:flex; align-items:center; border:1px solid #bacad7; border-radius:7px}
+#hoursShell .hr-board-picker button {border:0; background:transparent; min-height:40px; padding:0 11px}
+#hoursShell .hr-board-picker button:enabled:hover {background:#edf4fa}
+.hr-board-picker [data-act="weekBack"] svg {transform:rotate(90deg)}
+.hr-board-picker [data-act="weekNext"] svg,[data-act="boardName"] svg {transform:rotate(-90deg)}
+#hoursShell #hrBoardDate {width:145px; min-height:38px; border:0; padding:0 4px; background:transparent; font-size:14px; font-weight:660}
+#hoursShell #hrBoardSearch {width:204px; min-height:38px; font-size:14px}
+#hrBoardFilters {display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin:14px 0 22px; border-bottom:1px solid var(--rule)}
+#hoursShell #hrBoardFilters button {min-height:67px; padding:0 12px; justify-content:space-between; color:var(--muted); border:0; background:none; border-radius:0; border-bottom:3px solid transparent}
+#hrBoardFilters strong {font-size:25px; font-weight:720; color:var(--ink)}
+#hrBoardFilters [data-filter="empty"] strong {color:#985309}
+#hrBoardFilters [data-filter="submitted"] strong {color:#245995}
+#hrBoardFilters [data-filter="returned"] strong {color:#a23954}
+#hrBoardFilters [data-filter="applied"] strong {color:#126652}
+#hoursShell #hrBoardFilters button:hover {background:var(--soft)}
+#hoursShell #hrBoardFilters button[aria-pressed="true"] {background:#edf4fa; color:#144e7b; border-bottom-color:#236496}
+#hrBoardTable {width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; text-align:center}
+#hrBoardTable th,#hrBoardTable td {padding:0; border-bottom:1px solid var(--rule)}
+#hrBoardTable thead th {position:sticky; top:0; z-index:1; background:var(--soft); color:#40556a; font-size:13px}
+#hrBoardTable th:first-child {width:14%; text-align:left; padding-left:12px}
+#hrBoardTable td.is-selected {background:#f2f8fd}
+#hrBoardTable thead .is-selected {background:#dcebf8; color:#194c7a}
+#hrBoardTable tbody tr:hover {background:#f8fafc}
+#hoursShell #hrBoardTable button,#hoursShell #hrBoardStrip button {width:100%; padding:6px 2px; color:inherit; border:none; border-radius:0; font-size:13px; background:transparent; min-height:47px}
+#hoursShell #hrBoardTable button:hover {background:#e5eff8}
+#hoursShell .hr-board button:focus-visible {outline-offset:-3px}
+#hoursShell #hrBoardTable [data-act="boardName"] {justify-content:flex-start; font-size:14px; font-weight:700; color:#165c91}
+#hoursShell [data-act="boardName"] svg {width:14px; color:#537895}
+.hr-no-entry {font-size:12px; color:var(--muted)}
+#hrBoardTable small,#hrBoardStrip small,.hr-board-warning {color:#895009}
+#hrBoardNotes {margin-top:16px; line-height:1.65; color:var(--muted); font-size:13px}
+.hr-board-empty {padding:36px 0; display:flex; align-items:center; gap:12px; justify-content:center; color:var(--muted)}
+#hrBoardStrip,.hr-compact-only,.hr-cell-count {display:none}
+@media(max-width:960px){
+  #hrBoardTable .hr-state {padding-inline:5px; font-size:11px}
+  #hoursShell #hrBoardTable [data-act="boardDay"] {font-size:12px; flex-wrap:wrap; gap:2px}
+  #hoursShell #hrBoardFilters button {padding-inline:8px}
+}
+@media(max-width:800px){
+  #hoursShell[data-view="board"] #hoursHeading {display:block}
+  #hoursShell[data-view="board"] #hoursHeading .hr-tools {margin-top:12px; justify-content:flex-start}
+  #hoursShell[data-view="board"] #hoursHeading p {max-width:none}
+  #hrBoardStrip {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); margin-bottom:14px}
+  #hoursShell #hrBoardStrip button {flex-direction:column; gap:1px; font-size:12px; border-radius:6px; color:var(--muted)}
+  #hoursShell #hrBoardStrip:has(small) button {justify-content:flex-start}
+  #hoursShell #hrBoardStrip [aria-pressed="true"] {background:#194f7b; color:white}
+  #hrBoardStrip [aria-pressed="true"] small {color:inherit}
+  #hrBoardTable .hr-other-day,#hrBoardTable tr>:not(.is-selected):not(:first-child) {display:none}
+  #hrBoardTable th:first-child {width:42%}
+  #hrBoardTable td.is-selected {background:none}
+  #hrBoardTable thead .is-selected {background:var(--soft)}
+  .hr-compact-only {display:flex}
+  .hr-cell-count {display:inline; font-size:12px; color:var(--muted); font-weight:500}
+  #hoursShell #hrBoardTable .hr-state {font-size:12px; padding-inline:7px}
+  .hr-board {padding-top:15px}
+  .hr-board .hr-section-label {flex-wrap:wrap; gap:8px}
+  #hoursShell .hr-board h2 {font-size:16px}
+  #hoursShell #hrBoardSearch {width:130px; font-size:13px}
+  #hrBoardFilters {margin:12px 0}
+  #hoursShell #hrBoardFilters button {min-height:64px; flex-direction:column; gap:1px; font-size:12px; padding:7px 0 4px; white-space:nowrap}
+  #hrBoardFilters strong {font-size:20px}
+  #hrBoardNotes {font-size:12px}
+  .hr-board-empty {flex-wrap:wrap}
+}
+@media(max-width:520px){
+  #hoursShell[data-view="board"] [data-act="reload"] span {display:none}
+  #hoursShell[data-view="board"] #hoursHeading .hr-tools {justify-content:space-between; gap:4px}
+  #hoursShell[data-view="board"] #hoursHeading .hr-tools button {min-width:38px; padding-inline:7px}
+  #hoursShell #hrBoardDate {width:132px; font-size:13px}
+  #hoursShell #hrBoardSearch {width:108px}
+}
+@media(max-width:365px){
+  #hoursShell[data-view="board"] #hoursHeading .hr-tools button {padding-inline:3px; min-width:32px}
+  #hoursShell #hrBoardDate {width:119px}
+  #hoursShell #hrBoardFilters button {font-size:11px}
+  #hoursShell #hrBoardTable .hr-state {padding-inline:4px; font-size:11px}
+  #hoursShell #hrBoardTable [data-act="boardCell"] {gap:4px}
+}
