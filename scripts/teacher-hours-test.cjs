@@ -689,3 +689,74 @@ test('board rejects insufficient roles, forged parameters and future weeks and n
   assert.equal(ambiguous.days.at(-1).unmatched,5);
   assert.equal(f.calls.length,0);
 });
+
+async function requestPlan(f,date=f.activeDate){
+  const {items}=await deskAct(f,{action:'hoursInspect',view:'board',date});
+  const teacherKeys=[teacher,other].map(p=>items.find(i=>i.name===p.name).key);
+  const request={action:'hoursRequestPreview',date,teacherKeys};
+  const plan=await deskAct(f,request);
+  const eligible=plan.items.filter(i=>!i.reason);
+  const confirm={action:'hoursRequest',date,teacherKeys:eligible.map(i=>i.key),proofs:eligible.map(i=>i.proof),expires:plan.expires,confirmed:true};
+  return {plan,request,confirm};
+}
+const alerts=f=>[...f.db.data].filter(([k])=>k.startsWith('_hubInbox/'));
+test('request preview is read-only, admin only, signed for a date, a viewer and each eligible teacher',async()=>{
+  const f=demo(),before=structuredClone(f.db.data);
+  const {request,plan,confirm}=await requestPlan(f);
+  assert.deepEqual(plan.items.map(i=>i.assigned),[4,1]);
+  assert.doesNotMatch(JSON.stringify(plan),/teacher-demo|studentId|phone|uid|배정표/);
+  for(const who of [teacher,other,{...desk,full:false},{...desk,role:'DESK'}]){
+    await reject(act(f,request,who),'FORBIDDEN');
+    await reject(act(f,confirm,who),'FORBIDDEN');
+  }
+  for(const date of ['2027-01-01','2027-01-19','2027-02-30'])await reject(deskAct(f,{...request,date}),'INVALID_DATE');
+  for(const teacherKeys of [[],['bad'],[...request.teacherKeys,request.teacherKeys[0]]])
+    await reject(deskAct(f,{...request,teacherKeys}),'INVALID_DATA');
+  for(const extra of [{confirmed:false},{proofs:[]},{date:'2027-01-17'},{proofs:confirm.proofs.slice().reverse()}])
+    await reject(deskAct(f,{...confirm,...extra}),'PLAN_CHANGED');
+  await reject(act(f,confirm,{...desk,uid:'desk-2'}),'PLAN_CHANGED');
+  f.setTime(plan.expires+1);
+  await reject(deskAct(f,confirm),'PLAN_CHANGED');
+  assert.deepEqual(f.db.data,before);
+});
+test('single and batch requests deduplicate, revalidate submission and resolve only on submit',async()=>{
+  const f=demo(),date='2027-01-17';
+  const {confirm}=await requestPlan(f,date);
+  const single={...confirm,teacherKeys:confirm.teacherKeys.slice(0,1),proofs:confirm.proofs.slice(0,1)};
+  const results=await Promise.all([deskAct(f,single),deskAct(f,single)]);
+  assert.deepEqual(results.map(r=>r.sent),[1,0]);
+  assert.equal(alerts(f).length,1);
+  const [[path,item]]=alerts(f);
+  assert.ok(path.startsWith('_hubInbox/'+teacher.uid+'/items/'));
+  assert.equal(item.id,'timetable:hours-request:'+date);
+  assert.equal(item.state,'active');assert.equal(item.read,false);
+  assert.equal((await deskAct(f,confirm)).sent,1);
+  assert.equal(alerts(f).length,2);
+  assert.deepEqual((await requestPlan(f,date)).plan.items.map(i=>i.reason),['duplicate','duplicate']);
+  await act(f,send('hoursSave',[row(0)],date));
+  assert.equal(f.db.data.get(path).resolved,false);
+  await act(f,send('hoursSubmit',[row(0)],date,1));
+  assert.equal(f.db.data.get(path).resolved,true);
+  assert.equal(f.db.data.get(path).state,'archived');
+  assert.equal(alerts(f).find(([k])=>k!==path)[1].read,false);
+  f.setTime(f.now()+86400000);
+  const next=await requestPlan(f,date);
+  assert.equal(next.plan.items[0].reason,'submitted');
+  assert.equal((await deskAct(f,next.confirm)).sent,1);
+  assert.equal(alerts(f).length,2);assert.deepEqual(f.saves,[]);
+});
+test('submission, access, assignment and corrections exclude recipients even after preview',async()=>{
+  const f=demo(),date='2027-01-17';
+  const {confirm}=await requestPlan(f,date);
+  await submit(f,[row(0)],date);
+  f.db.data.get('userAppAccess/'+other.uid).hubApps={timetable:false};
+  assert.deepEqual((await deskAct(f,confirm)).items.map(i=>i.reason),['submitted','noHub']);
+  f.db.data.get('users/'+other.uid).disabled=true;
+  assert.equal((await deskAct(f,confirm)).items[1].reason,'changed');
+  assert.equal(alerts(f).length,0);
+  const g=demo();
+  for(const d of ['2027-01-16','2027-01-14','2027-01-02']){
+    const {plan}=await requestPlan(g,d);
+    assert.equal(plan.items[0].reason,d==='2027-01-02'?undefined:'submitted');
+  }
+});

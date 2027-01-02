@@ -168,3 +168,26 @@ test('outer teacher selection is only a display hint for the administrator',asyn
   await send({type:'ready'});
   assert.equal(messages[1].previewTeacher,'윤가람');
 });
+
+test('only a matching Hub account and parent open the requested teaching day, cold and warm',async()=>{
+  const {ctx,send,messages,requests}=fixture();
+  const acks=[],opened=[],nonce='n'.repeat(43);
+  const source={postMessage:(m,target)=>{assert.equal(target,origin);acks.push(m);}};
+  Object.assign(ctx.window,{parent:source,location:{href:origin+'/timetable/?hub_nonce='+nonce}});
+  ctx.URL=URL;
+  ctx.Date=class extends Date {static now(){return Date.parse('2027-01-18T11:00:00Z');}};
+  ctx.openTimetableHandoff=d=>opened.push(d);
+  const req={channel:'sedu-hours-v1',type:'open',requestId:'1',uid:'teacher',date:'2027-01-16',nonce};
+  await send(req);await send(req,{source,origin:'https://other.invalid'});
+  for(const change of [{uid:'other'},{nonce:'x'.repeat(43)},{date:'2027-01-01'},{date:'2027-01-19'},{date:'2027-01-32'}])
+    await send({...req,...change},{source});
+  ctx.authState.isMaster=true;await send(req,{source});ctx.authState.isMaster=false;
+  assert.deepEqual(acks,[]);assert.deepEqual(opened,[]);
+  await send(req,{source});
+  assert.deepEqual(opened,[req.date]);
+  ctx.handoffDialog={open:true};
+  await send({...req,date:'2027-01-17'},{source});
+  assert.equal(messages[0].type,'openHours');assert.equal(messages[0].date,'2027-01-17');
+  assert.equal(acks.length,2);assert.equal(acks[0].type,'opened');
+  assert.deepEqual(requests,[]);
+});

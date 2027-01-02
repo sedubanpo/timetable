@@ -55,6 +55,7 @@ function memoryDb(){
     const result=next.then(async()=>{
       const pending=[];
       const tx={
+        getAll:(...refs)=>Promise.all(refs.filter(r=>r.path).map(r=>tx.get(r))),
         get:ref=>{if(pending.length)throw Error('A read followed a write');return ref.get();},
         set:(ref,value,opts)=>pending.push([ref.path,opts?.mergeFields||opts?.merge?{...data.get(ref.path),...value}:value]),
         update:(ref,value)=>pending.push([ref.path,{...data.get(ref.path),...value}]),

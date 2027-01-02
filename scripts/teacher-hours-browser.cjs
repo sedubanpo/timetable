@@ -44,7 +44,7 @@ async function open(browser,width,height){
   const size=async stage=>{
     const state=await f('body').evaluate(el=>{
       const w=el.ownerDocument.defaultView.innerWidth;
-      return [el,el.ownerDocument.documentElement,...el.querySelectorAll('.appbar, .manager-menu, #hrInspect, .hr-inspect-inner, #hoursShell, #hoursScroll, #hoursBody, #hoursFooter, .hr-edit, .hr-row,.hr-read-row,.hr-breakdown,.hr-kind,.hr-chart,.mgr-tip-inner,.mgr-name,.hr-calendar,.hr-mini,.hr-cal-day,.hr-cal-person,.hr-cal-names,.hr-audit,.hr-key button,.hr-read-table,.hr-tasks,.hr-day-title,.hr-statline,.hr-schedule-bridge,.hr-key li,.hr-tools, #hrDetail,.hr-home-grid,#hrBoardGrid,#hrBoardTable,#hrBoardFilters,#hrBoardStrip,.hr-board-picker,#hrBoardTable td,.hr-board button')]
+      return [el,el.ownerDocument.documentElement,...el.querySelectorAll('.appbar, .manager-menu, #hrInspect, .hr-inspect-inner, #hoursShell, #hoursScroll, #hoursBody, #hoursFooter, .hr-edit, .hr-row,.hr-read-row,.hr-breakdown,.hr-kind,.hr-chart,.mgr-tip-inner,.mgr-name,.hr-calendar,.hr-mini,.hr-cal-day,.hr-cal-person,.hr-cal-names,.hr-audit,.hr-key button,.hr-read-table,.hr-tasks,.hr-day-title,.hr-statline,.hr-schedule-bridge,.hr-key li,.hr-tools, #hrDetail,.hr-home-grid,#hrBoardGrid,#hrBoardTable,#hrBoardFilters,#hrBoardStrip,.hr-board-picker,#hrBoardTable td,.hr-board button,#hoursDialog,.hr-recipients,.hr-board-person')]
         .filter(n=>n.clientWidth>0&&(n.scrollWidth-n.clientWidth>2||n.getBoundingClientRect().right>w+2))
         .map(n=>[n.id||n.className||n.tagName,n.clientWidth,n.scrollWidth,w]).slice(0,6);
     });
@@ -375,12 +375,23 @@ async function viewport(browser,width,height,name){
   await click('#hoursBoardNav');await f('#hrBoardTable').waitFor();await size('submission board');
   assert.equal(await f('#hrInspect').isVisible(),false);
   assert.equal(await f('[data-act="boardName"]:visible').count(),2);
+  await click('#hrRequest');await wait('#hrRequestCount','0 / 2명');
+  assert.equal(await f('#hrRequestSend').isDisabled(),true);
+  await click('#hrRequestAll');await wait('#hrRequestSend','2명에게');await size('request dialog');
+  await click('[data-recipient="1"]');await wait('#hrRequestCount','1 / 2명');
+  await click('#hrRequestCancel');await f('[data-act="requestOne"]').first().click();
+  await wait('#hrRequestCount','1 / 1명');await page.keyboard.press('Escape');
+  await f('#hoursDialog').waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>[...new Set(window.inspectRequests)]),['hoursInspect','hoursRequestPreview']);
+  await page.evaluate(()=>{window.inspectRequests=[];});
   const choose=async date=>click('[data-act="boardDay"][data-day="'+date+'"]:visible'+(width<=800?':not(th button)':''));
   const filter=s=>f('#hrBoardFilters [data-filter="'+s+'"]');
   await choose('2027-01-16');
   assert.equal(await filter('returned').locator('strong').textContent(),'1');
   assert.equal(await filter('empty').locator('strong').textContent(),'1');
   await filter('returned').click();
+  assert.equal(await f('#hrRequest').isDisabled(),true);
+  assert.equal(await f('[data-act="requestOne"]').count(),0);
   assert.equal(await f('[data-act="boardName"]:visible').count(),1);
   await f('#hrBoardSearch').fill('장하람');await wait('.hr-board-empty','검색 결과');
   await f('#hrBoardSearch').fill('윤');await f('[data-act="boardName"]').click();
@@ -403,6 +414,16 @@ async function viewport(browser,width,height,name){
   await choose('2026-12-29');assert.equal(await filter('empty').locator('strong').textContent(),'0');
   await wait('#hrBoardNotes','도입 전');await size('year boundary');
   assert.deepEqual(await page.evaluate(()=>[...new Set(window.inspectRequests)]),['hoursInspect']);
+  await btn('boardToday').click();await wait('#hrBoardTitle','오늘');
+  await click('#hrRequest');await click('#hrRequestAll');await click('#hrRequestSend');
+  await wait('#hoursDialog','2명 발송');await click('#hrRequestDone');
+  await click('#hrRequest');await wait('#hoursDialog','오늘 요청 완료');await click('#hrRequestDone');
+  await select('teacher');
+  await page.evaluate(()=>document.getElementById('app').contentWindow.postMessage({
+    channel:'timetable-handoff',type:'openHours',date:'2027-01-17'
+  },'*'));
+  await f('[data-date-picker]').waitFor();
+  assert.equal(await f('[data-date-picker]').inputValue(),'2027-01-17');
   await page.close();
   console.log(`PASS ${width}x${height} dashboard, original date, submit, desk comparison`);
 }
