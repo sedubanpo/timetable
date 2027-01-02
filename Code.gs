@@ -478,7 +478,7 @@ function buildLoginKeys_(value) {
 function sheetLessonFields_(text) {
   var fields = String(text || "").split("\t");
   if (fields.length < 3 || !fields[0].trim() ||
-      !/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담|컨설팅)$/.test(fields[1]) ||
+      !/^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|직보|상담|컨설팅|(?:줌|zoom|비대면|온라인)(?:\s*(?:개별(?:정규)?|[1-9][0-9]*:1|특강))?)$/i.test(fields[1]) ||
       !/^[가-힣A-Za-z]+\s*T$/.test(fields[2])) return null;
   return fields;
 }
@@ -490,7 +490,7 @@ function isTeacherHeader_(value) {
         if (!/(?:^|\s)[가-힣A-Za-z]+\s*T$/.test(text)) return false;
         var prefix = text.replace(/(?:^|\s)[가-힣A-Za-z]+\s*T$/, "").trim();
         return !prefix || prefix.split(/\s+/).every(function(token) {
-          return /^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|상담)$/.test(token) ||
+          return /^(개별정규|개별|정규|[1-9][0-9]*:1|특강|보강|보충|상담|(?:줌|zoom|비대면|온라인)(?:개별(?:정규)?|[1-9][0-9]*:1|특강)?)$/i.test(token) ||
             getSubjectName_(token) === token;
         });
       }
