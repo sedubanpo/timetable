@@ -168,7 +168,8 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
     fillTeachers(data.items);
     body.innerHTML='<section class="hr-board" aria-labelledby="hrBoardTitle">'+
       '<div class="hr-section-label"><h2 id="hrBoardTitle"></h2>'+
-      '<input type="search" aria-label="강사명 검색" id="hrBoardSearch" placeholder="강사명 검색" value="'+esc(boardSearch)+'"></div>'+
+      '<div class="hr-board-actions"><input type="search" aria-label="강사명 검색" id="hrBoardSearch" placeholder="강사명 검색" value="'+esc(boardSearch)+'">'+
+      action('requestHours','시수 제출 요청','class="primary" id="hrRequest" disabled')+'</div></div>'+
       '<div id="hrBoardFilters" role="group" aria-label="선택일 제출 상태"></div>'+
       '<div id="hrBoardStrip" role="group" aria-label="수업일 선택"></div>'+
       '<div id="hrBoardGrid"></div><div id="hrBoardNotes"></div></section>';
@@ -191,7 +192,7 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
     }).join('');
     $('hrBoardStrip').innerHTML=days.map(d=>dateButton(d,true)).join('');
     const notes=[];
-    if(boardDate===today)notes.push('오늘 미제출은 내일부터 알립니다.');
+    if(boardDate===today)notes.push('오늘 수업도 지금 제출 요청을 보낼 수 있습니다. 강사 접속 시 미제출 안내는 내일부터 표시됩니다.');
     if(boardDate<profile.dueFrom)notes.push('도입 전 배정은 미제출 집계에서 제외합니다.');
     if(cells.some(c=>c.state==='checking'))notes.push('반영 확인 중인 건은 검토 대기에 포함합니다.');
     const meta=days.find(d=>d.date===boardDate);
@@ -214,6 +215,9 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
       .filter(({p,cell})=>(needle?nameKey(p.name).includes(needle):Object.keys(p.days).length)&&
         (boardFilter==='all'||boardGroup(cell)===boardFilter))
       .sort((a,b)=>Number(!!b.cell)-Number(!!a.cell));
+    requestList=list.filter(({p,cell})=>!p.ambiguous&&cell?.state==='empty').map(r=>r.p);
+    $('hrRequest').disabled=!requestList.length;
+    $('hrRequest').title=requestList.length?'화면에 표시된 미제출 강사 중 요청할 대상을 선택합니다.':'선택한 날짜와 검색 조건에 해당하는 미제출 강사가 없습니다.';
     const col=d=>d.date===boardDate?' class="is-selected"':'';
     const row=({p,i})=>{
       const who=esc(p.name);
@@ -230,7 +234,8 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
         return '<td'+col(d)+'>'+action('boardCell',status(c.state,label)+
           '<span class="hr-cell-count">'+(c.count==null?'배정 '+c.assigned:'제출 '+c.count)+'건</span>',attrs)+'</td>';
       }).join('');
-      return '<tr'+(!p.days[boardDate]&&!needle?' class="hr-other-day"':'')+'><th scope="row">'+name+'</th>'+cells+'</tr>';
+      const request=requestList.includes(p)?action('requestOne','요청','data-index="'+i+'" aria-label="'+who+' 시수 제출 요청"'):'';
+      return '<tr'+(!p.days[boardDate]&&!needle?' class="hr-other-day"':'')+'><th scope="row"><div class="hr-board-person">'+name+request+'</div></th>'+cells+'</tr>';
     };
     const active=list.filter(r=>r.cell).length;
     const empty=action('boardClear','필터 초기화');
@@ -242,11 +247,95 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
        !active&&!needle?'<div class="hr-board-empty hr-compact-only">선택한 날의 기록이 없습니다.</div>':'');
     live(dateLabel(boardDate)+' '+(states[boardFilter]||'전체')+' '+active+'명');
   }
+  // A click opens a fresh eligibility check. Only a separate, explicit
+  // confirmation can write Hub inbox entries. No delivery action runs on close.
+  let requestList=[];
+  const requestReasons={duplicate:'오늘 요청 완료',submitted:'이미 제출',changed:'배정 변경',noHub:'허브 접근 불가'};
+  async function requestDialog(person){
+    const el=$('hoursDialog'),sequence=generation,day=boardDate;
+    const people=person?[person]:requestList;
+    if(!profile.canInspect||view!=='board'||inspected||el.open||!people.length)return;
+    const onScreen=()=>el.open&&generation===sequence&&view==='board'&&boardDate===day&&el.onclose===closed;
+    let sending=false,refresh=false;
+    function closed(){
+      el.classList.remove('hr-request');el.oncancel=null;
+      if(refresh&&sequence===generation)show('board');
+    }
+    function finish(title,copy,details=''){
+      el.innerHTML='<h2 id="hoursDialogTitle">'+esc(title)+'</h2><p role="status">'+esc(copy)+'</p>'+details+
+        '<div class="actions"><button type="button" class="primary" id="hrRequestDone">확인</button></div>';
+      $('hrRequestDone').onclick=()=>el.close('cancel');
+      $('hrRequestDone').focus();
+    }
+    el.returnValue='cancel';el.onclose=closed;
+    el.oncancel=e=>{if(sending)e.preventDefault();};
+    el.classList.add('hr-request');
+    el.innerHTML='<h2 id="hoursDialogTitle">시수 제출 요청</h2><p role="status">미제출 여부와 오늘의 요청 기록을 확인하고 있습니다.</p>'+
+      '<div class="actions"><button type="button">취소</button></div>';
+    el.querySelector('button').onclick=()=>el.close('cancel');
+    el.showModal();
+    let plan;
+    try{plan=await rpc({action:'hoursRequestPreview',date:day,teacherKeys:people.map(p=>p.key)});}
+    catch(e){if(onScreen())finish('대상을 확인하지 못했습니다',errorText(e));return;}
+    if(!onScreen())return;
+    const names=new Map(people.map(p=>[p.key,p.name]));
+    const eligible=plan.items.filter(t=>!t.reason&&names.has(t.key));
+    const skipped=items=>items.filter(t=>t.reason).map(t=>
+      '<li>'+esc(names.get(t.key))+' · '+esc(requestReasons[t.reason]||'확인 필요')+'</li>').join('');
+    const omitted=skipped(plan.items);
+    const note=omitted?'<ul class="hr-skipped">'+omitted+'</ul>':'';
+    refresh=plan.items.some(t=>['submitted','changed'].includes(t.reason));
+    if(!eligible.length){finish('요청할 강사가 없습니다',dateLabel(day,true)+' · 새 알림을 보내지 않았습니다.',note);return;}
+    el.innerHTML='<h2 id="hoursDialogTitle">시수 제출 요청</h2>'+
+      '<p class="hr-request-date">'+dateLabel(day,true)+' 수업 · 내 업무 알림</p>'+
+      '<div class="hr-request-copy"><strong>'+esc(plan.title)+'</strong><div>'+esc(plan.summary)+'</div></div>'+
+      '<div class="hr-request-select"><label><input id="hrRequestAll" type="checkbox">전체 선택</label>'+
+      '<span id="hrRequestCount" role="status"></span></div>'+
+      '<div class="hr-recipients">'+eligible.map((t,i)=>'<label><input type="checkbox" data-recipient="'+i+'"'+
+        (person?' checked':'')+'><b>'+esc(names.get(t.key))+'</b><span>배정 '+t.assigned+'건</span></label>').join('')+note+'</div>'+
+      '<p class="hr-request-limit">같은 수업일의 요청은 강사별 하루 한 번만 보냅니다.</p>'+
+      '<div class="actions"><button id="hrRequestCancel" type="button">취소</button>'+
+      '<button class="primary" type="button" id="hrRequestSend" disabled>요청 보내기</button></div>';
+    const all=$('hrRequestAll'),send=$('hrRequestSend'),cancel=$('hrRequestCancel');
+    const inputs=[...el.querySelectorAll('[data-recipient]')];
+    const checked=()=>inputs.filter(i=>i.checked).map(i=>eligible[Number(i.dataset.recipient)]);
+    function update(){
+      const n=checked().length;
+      all.checked=n===eligible.length;all.indeterminate=n>0&&!all.checked;
+      $('hrRequestCount').textContent=n+' / '+eligible.length+'명 선택';
+      send.disabled=n===0;send.textContent=n?n+'명에게 요청 보내기':'요청 보내기';
+    }
+    inputs.forEach(i=>i.onchange=update);
+    all.onchange=()=>{inputs.forEach(i=>i.checked=all.checked);update();};
+    cancel.onclick=()=>el.close('cancel');
+    update();cancel.focus();
+    send.onclick=async()=>{
+      const targets=checked();
+      if(!onScreen()||sending||!targets.length)return;
+      sending=true;refresh=true;
+      for(const c of el.querySelectorAll('button,input'))c.disabled=true;
+      send.textContent='요청 중…';
+      try{
+        const result=await rpc({action:'hoursRequest',date:day,confirmed:true,expires:plan.expires,
+          teacherKeys:targets.map(t=>t.key),proofs:targets.map(t=>t.proof)});
+        if(!onScreen())return;
+        const excluded=skipped(result.items);
+        finish(result.sent?'시수 제출 요청 완료':'새로 보낸 요청이 없습니다',
+          dateLabel(day,true)+' · '+result.sent+'명 발송 · '+(targets.length-result.sent)+'명 제외',
+          '<ul class="hr-skipped">'+result.items.filter(t=>!t.reason).map(t=>'<li>'+esc(names.get(t.key))+' · 요청 완료</li>').join('')+excluded+'</ul>');
+      }catch(e){
+        if(onScreen())finish('요청 결과를 확인해 주세요',e.message==='PLAN_CHANGED'?'확인 시간이 지났습니다. 대상을 다시 선택해 주세요.':
+          '제출 현황에서 요청 대상을 다시 확인해 주세요. 오늘 요청이 완료된 강사는 자동으로 제외됩니다.');
+      }finally{sending=false;}
+    };
+  }
   function boardAction(task,control){
     if(task==='weekBack'||task==='weekNext')return changeBoardEnd(boardShift(boardEnd,task==='weekBack'?-7:7));
     if(task==='boardToday')return changeBoardEnd(today);
     if(!boardData)return;
     const {index,day,filter}=control.dataset;
+    if(task==='requestHours')return requestDialog();
+    if(task==='requestOne'&&requestList.includes(boardData.items[index]))return requestDialog(boardData.items[index]);
     if(task==='boardName'||task==='boardCell'){
       const p=boardData.items[index];
       if(p&&!p.ambiguous)return switchTeacher(p,day||boardDate);
@@ -1055,7 +1144,7 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
   }
   const hasChanges=()=>!!(changed||pendingWrite||saving||pendingSubmit);
   async function leave(next){
-    if($('hoursDialog').open){$('hoursDialog').close('cancel');return;}
+    if($('hoursDialog').open){if(!$('hoursDialog').classList.contains('hr-request')||!$('hrRequestSend')||!$('hrRequestCancel')?.disabled)$('hoursDialog').close('cancel');return;}
     if(busy)return;
     if(view==='day'&&hasChanges()){
       if(pendingSubmit){
@@ -1212,7 +1301,7 @@ function createTeacherHours({rpc,profile,selectedDay,previewTeacher='',onSchedul
       clearTimeout(row.delay);rows.splice(i,1);renderRows();markChanged();
     }
   });
-  return {show,leave,hide,inspecting,lastDate:()=>date,focusedDate:()=>view==='day'?date:null,
+  return {show,leave,hide,inspecting,busy:()=>busy,lastDate:()=>date,focusedDate:()=>view==='day'?date:null,
     hasChanges,resetMatch,pendingMatch};
 
 }

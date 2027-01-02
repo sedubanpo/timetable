@@ -508,3 +508,39 @@
   #hoursShell #hrBoardTable .hr-state {padding-inline:4px; font-size:11px}
   #hoursShell #hrBoardTable [data-act="boardCell"] {gap:4px}
 }
+
+/* Requests always belong to the selected teaching day. */
+.hr-board-actions,.hr-board-person,.hr-request-select {display:flex; align-items:center; gap:8px}
+.hr-board-person {justify-content:space-between; gap:3px; padding-right:7px}
+#hoursShell #hrBoardTable [data-act="boardName"] {width:auto; flex:1; min-width:0; gap:3px; overflow-wrap:anywhere}
+#hoursShell #hrBoardTable [data-act="requestOne"] {width:auto; min-width:42px; min-height:32px; flex:none; border:1px solid #bfd4e5; border-radius:6px; padding:4px 7px; background:white; color:#155989; font-size:12px}
+#hoursShell #hrBoardTable [data-act="requestOne"]:hover {background:#e8f3fc; border-color:#659dc3}
+#hoursShell #hrRequest {min-height:38px; font-size:14px; flex:none}
+#hoursDialog.hr-request {max-width:460px}
+#hoursDialog .hr-request-date {margin:4px 0 15px}
+.hr-request-copy {border-radius:6px; padding:12px 14px; background:#f0f6fb; color:#274968; font-size:14px; line-height:1.55; overflow-wrap:anywhere}
+.hr-request-copy strong {display:block; margin-bottom:4px}
+.hr-request-select {margin-top:12px; justify-content:space-between; border-bottom:1px solid #c8d6e2}
+#hrRequestCount {color:#165a90; font-size:14px; font-weight:700}
+#hoursDialog.hr-request label {margin:0; display:flex; flex-direction:row; padding-inline:3px; align-items:center; gap:10px; min-height:44px; cursor:pointer; color:var(--ink)}
+#hoursDialog.hr-request input[type="checkbox"] {margin:0; padding:0; width:18px; height:18px; min-height:0; accent-color:#165a90; cursor:pointer; flex:none}
+.hr-recipients {overflow-y:auto; max-height:min(32dvh,300px); overscroll-behavior:contain; border-bottom:1px solid #c8d6e2}
+.hr-recipients label+label {border-top:1px solid #e6eef5}
+.hr-recipients label:hover,.hr-recipients label:focus-within {background:#f1f7fb}
+.hr-recipients label span {margin-left:auto; font-size:13px; color:#50667b; font-weight:500}
+.hr-skipped {list-style:none; padding:0; font-size:14px; color:#526679; line-height:1.9}
+#hoursDialog .hr-request-limit {font-size:13px; margin-bottom:0}
+@media(min-width:801px){#hrBoardTable th:first-child {width:max(136px,14%)}}
+@media(max-width:800px){
+  .hr-board-actions {width:100%}
+  #hoursShell #hrBoardSearch {width:0; min-width:0; flex:1}
+  #hrBoardTable th:first-child {width:46%; padding-left:6px}
+  #hoursShell #hrBoardTable [data-act="requestOne"] {min-height:38px}
+  #hoursDialog.hr-request {padding:18px}
+}
+@media(max-width:400px){
+  .hr-board-person svg {display:none}
+  .hr-board-person {padding-right:3px}
+  #hoursDialog.hr-request .actions {gap:6px}
+  #hoursDialog.hr-request .actions button {padding-inline:10px}
+}
