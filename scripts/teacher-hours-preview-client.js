@@ -1,7 +1,8 @@
 'use strict';
 // This entry is bundled only in preview/teacher-hours.html. Storage lives in this document.
 globalThis.Buffer={byteLength:text=>new TextEncoder().encode(text).length};
-const {demo,teacher,desk}=require('./scripts/teacher-hours-fixture.cjs');
+const {demo,teacher,desk:deskUser}=require('./scripts/teacher-hours-fixture.cjs');
+const desk={...deskUser,role:'ADMIN'};
 const $=id=>document.getElementById(id);
 const channel='timetable-handoff';
 const prefs=new Map();

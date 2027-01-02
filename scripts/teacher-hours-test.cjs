@@ -574,3 +574,60 @@ test('new snapshot parsing accepts remote class headers without mistaking notes 
     assert.equal(env.isTeacherHeader_(note),false,note);
   }
 });
+test('inspection is administrator-only, read-only, bound to this viewer and revalidates every selection',async()=>{
+  const f=fixture(),admin={...desk,role:'ADMIN'};
+  const read=(view,params={},u=admin)=>act(f,{action:'hoursInspect',view,...params},u);
+  for(const who of [teacher,other,desk,{...desk,role:'DESK'},{...admin,full:false}]){
+    assert.ok(!(await act(f,{action:'hoursProfile'},who)).canInspect);
+    await reject(read('list',{},who),'FORBIDDEN');
+  }
+  assert.equal((await act(f,{action:'hoursProfile'},admin)).canInspect,true);
+  const {items}=await read('list');
+  assert.deepEqual(items.map(x=>x.name),[teacher.name,other.name]);
+  assert.ok(items.every(x=>Object.keys(x).sort().join()==='key,name'));
+  const teacherKey=items[0].key,params={teacherKey,date:current};
+  await reject(read('day',params,{...admin,uid:'other-admin'}),'TEACHER_CHANGED');
+  await reject(read('day',{...params,teacherKey:teacher.uid}),'TEACHER_CHANGED');
+  for(const view of ['hoursSave','hoursSubmit','hoursApply','submit','__proto__'])await reject(read(view,params),'INVALID_DATA');
+  for(const k of ['uid','name','role','rows','operationId','token','month'])await reject(read('day',{...params,[k]:'x'}),'INVALID_DATA');
+  await reject(read('day',{...params,date:'2027-01-03'}),'INVALID_DATE');
+  await reject(read('overview',{teacherKey,month:'2027-02'}),'INVALID_DATE');
+  await reject(act(f,send(),admin),'FORBIDDEN');
+  f.db.data.get('users/'+other.uid).name=teacher.name;
+  await reject(read('day',params),'TEACHER_CHANGED');
+  f.db.data.get('users/'+teacher.uid).employmentStatus='퇴사';
+  await reject(read('day',params),'TEACHER_CHANGED');
+  assert.equal(f.calls.length,0);
+});
+test('preview matches teacher overview, dates, saved attendance and latest timetable without exposing write data',async()=>{
+  const f=fixture(),admin={...desk,role:'ADMIN'},date=current;
+  seedSnapshot(f.db,snapshot(date,assigned));
+  const read=(view,params={})=>act(f,{action:'hoursInspect',view,...params},admin);
+  const {items}=await read('list'),teacherKey=items[0].key,params={teacherKey,date},month=date.slice(0,7);
+  await act(f,send('hoursSave',[noteRow(0,'private')],date));
+  const schedule='liveTimetableHandoffDays/'+date+'/teachers/'+teacher.uid;
+  const latest={operationId:randomUUID(),number:1,time:Date.now(),state:'미확인'};
+  const ver={...latest,date,uid:teacher.uid,subjects:{10:'국어',11:'수학'},form:['private'],rows:[{id:1,name:'강하늘',type:'1:1',start:600,end:720,note:'문의'}]};
+  f.db.data.set(schedule,{latest,draft:{rows:[{name:'private'}]}});
+  f.db.data.set(schedule+'/versions/'+latest.operationId,ver);
+  f.db.data.set('liveTimetableAttendanceTeachers/'+teacher.uid+'/days/'+date+'/lessons/example',{lesson:row(0),status:'결석예고',note:'기록'});
+  const before=structuredClone(f.db.data);
+  const own=await act(f,{action:'hoursOverview',month}),home=await read('overview',{teacherKey,month});
+  assert.deepEqual(home.stats,own.stats);
+  assert.deepEqual(home.days[0].students,own.days[0].students);
+  assert.equal(home.days[0].students.length,4);
+  const snap=await read('day',params);
+  assert.equal(snap.assigned.length,4);assert.equal(snap.state,'draft');
+  assert.equal((await read('day',{date,teacherKey:items[1].key})).assigned.length,1);
+  assert.deepEqual(await read('due',{teacherKey,before:date}),await act(f,{action:'hoursDue',before:date}));
+  const memo=await read('attendance',params);
+  assert.equal(memo.rows[0].note,'기록');
+  assert.equal((await read('attendance',{date,teacherKey:items[1].key})).rows.length,0);
+  const timetable=await read('schedule',params);
+  assert.equal(timetable.schedule.rows[0].subject,'국어 · 수학');
+  assert.equal(timetable.schedule.rows[0].start,'10:00');
+  assert.equal((await read('schedule',{date,teacherKey:items[1].key})).schedule,null);
+  assert.doesNotMatch(JSON.stringify([snap,memo,home,timetable]),/private|operationId|revision|token|options|studentId|teacher-demo|유푸름/);
+  assert.deepEqual(f.db.data,before);assert.equal(f.calls.length,0);
+  ver.uid=other.uid;await reject(read('schedule',params),'CONFLICT');
+});

@@ -151,11 +151,20 @@ test('hours use the separate authenticated endpoint and reminder date without ch
   await send({type:'ready'});
   assert.equal(messages[0].enableTeacherHours,true);assert.equal(messages[0].openHours,true);
   assert.equal(messages[0].date,'2026-12-06');assert.equal(ctx.currentSheetName,'12/7(월)');
-  for(const action of ['hoursMatch','hoursProfile','hoursDay','hoursImport','hoursSubmit','hoursReview','hoursApply']){
+  for(const action of ['hoursMatch','hoursProfile','hoursInspect','hoursDay','hoursImport','hoursSubmit','hoursReview','hoursApply']){
     await send({id:'r'+calls.length,body:{action}});
     assert.deepEqual(calls.at(-1),{action});assert.equal(messages.at(-1).result.ok,true);
   }
   ctx.fetch=async()=>({status:403,json:async()=>({ok:false,error:'INTRANET_DENIED'})});
   await send({id:'403',body:{action:'hoursPreview'}});
   assert.equal(messages.at(-1).error,'INTRANET_DENIED');
+});
+test('outer teacher selection is only a display hint for the administrator',async()=>{
+  const {ctx,messages,send}=fixture();
+  ctx.getAdminSelectedTeacher=()=>'윤가람';
+  await send({type:'ready'});
+  assert.equal(messages[0].previewTeacher,'');
+  ctx.authState.isMaster=true;
+  await send({type:'ready'});
+  assert.equal(messages[1].previewTeacher,'윤가람');
 });
