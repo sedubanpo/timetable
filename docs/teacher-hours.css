@@ -1,0 +1,393 @@
+/* The manager and its existing sheet editor share the same menu and focus model. */
+#hoursShell {
+  --muted: #53677a;
+  --rule: #dbe4eb;
+  --soft: #f4f8fb;
+  --teal: #176454;
+  --rail: clamp(22px,4vw,56px);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  color: var(--ink);
+}
+#hoursScroll {min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; outline: none}
+#hoursHeading,#hoursBody,#hoursFooter {width: min(100%,1320px); margin-inline: auto; padding-inline: var(--rail)}
+#hoursHeading,#hoursFooter,.hr-section-label,.hr-detail-top,.hr-schedule-bridge,.hr-day-title {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+#hoursHeading {padding-block: 26px 24px; border-bottom: 1px solid var(--rule)}
+#hoursHeading p,.hr-detail-top p,.hr-schedule-bridge p,.hr-receipt-time {font-size: 13px; margin-top: 5px; color: var(--muted)}
+#hrTitle,#hrReceiptTitle {outline: none}
+#hoursShell h2 {font-size: 19px; font-weight: 730; letter-spacing: -.028em; line-height: 1.35}
+#hoursShell h3 {font-size: 16px; letter-spacing: -.02em}
+#hoursShell button,.hr-tools,.hr-month,.hr-date-input,.hr-scope {display: inline-flex; justify-content: center; align-items: center; gap: 7px}
+#hoursShell button {font-size: 14px; min-height: 42px; transition: background-color 150ms ease-out,border-color 150ms ease-out}
+#hoursShell .icon {width: 17px; height: 17px}
+#hoursShell .primary {padding-inline: 18px}
+.hr-tools {flex-wrap: wrap; gap: 9px; justify-content: flex-end}
+.hr-month {gap: 0; border: 1px solid #bdcbd7; border-radius: 7px; flex: none}
+#hoursShell .hr-month button {width: 39px; min-height: 40px; padding: 0; border: 0; color: #27465e; background: none}
+#hoursShell .hr-month button:disabled {color: #a4b2bf}
+#hoursShell .hr-month button:not(:disabled):hover {background: #e6eef4}
+.hr-month [data-act="prev"] svg {transform: rotate(90deg)}
+.hr-month [data-act="next"] svg {transform: rotate(-90deg)}
+.hr-month label {position: relative; min-width: 100px; text-align: center; font-weight: 700; line-height: 38px}
+.hr-month label:focus-within {outline: 3px solid var(--focus); border-radius: 4px}
+.hr-month input {position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer}
+.hr-month input::-webkit-calendar-picker-indicator {position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer}
+#hoursShell .hr-link {min-height: 36px; background: transparent; color: var(--action); padding: 5px; border: 0; font-size: 13px}
+#hoursShell .hr-link:hover {text-decoration: underline; text-underline-offset: 3px}
+.hr-sr {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap}
+.hr-mobile-only {display: none}
+.hr-hint:empty {display: none}
+.hr-section-label>span,#hrTasks h2 span {font-size: 13px; font-weight: 650; margin-left: 4px; color: var(--muted)}
+#hrTasks h2 span {color: #965511; font-size: 16px}
+.hr-home-grid {display: grid; grid-template-columns: minmax(0,1.35fr) minmax(340px,1fr); padding: 28px 0 26px; border-bottom: 1px solid var(--rule)}
+.hr-summary {padding-right: var(--rail)}
+.hr-breakdown {display: grid; grid-template-columns: 39% 1fr; align-items: center; gap: 6%; padding: 14px 0 20px}
+.hr-chart {position: relative; margin: auto; width: min(100%,218px); aspect-ratio: 1; display: grid; place-items: center}
+.hr-chart svg {position: absolute; inset: 0; width: 100%; height: 100%}
+.hr-chart div {display: grid; text-align: center; gap: 3px; color: var(--muted); font-size: 13px}
+.hr-chart strong {font-size: 34px; color: #18344b; line-height: 1.1; letter-spacing: -.03em}
+.hr-chart small {margin-left: 3px; font-size: 16px; font-weight: 600}
+.hr-key {list-style: none; margin: 0; padding: 0}
+.hr-key li {display: grid; grid-template-columns: 10px minmax(4.2em,1fr) 3.2em 6.2em; align-items: center; gap: 8px; min-height: 29px}
+.hr-key i {width: 9px; height: 9px; border-radius: 3px}
+.hr-key button>span:last-child,.hr-key b {text-align: right}
+.hr-key button>span:last-child {font-size: 13px; color: var(--muted)}
+.hr-statline {display: grid; grid-template-columns: 1.3fr 1fr 1fr; background: var(--soft); padding: 15px 0; border-radius: 10px}
+.hr-statline>div {display: grid; gap: 3px; padding: 0 16px}
+.hr-statline>div+div {border-left: 1px solid #d7e2eb}
+.hr-statline span,.hr-footnote {font-size: 12px; color: var(--muted)}
+.hr-statline strong {font-size: 19px; letter-spacing: -.025em; line-height: 1.32}
+.hr-footnote {margin-top: 10px; line-height: 1.65}
+.hr-todo {border-left: 1px solid var(--rule); padding-left: var(--rail); display: flex; flex-direction: column; justify-content: space-between; gap: 16px}
+.hr-tasks {margin-top: 10px}
+#hoursShell .hr-tasks button {width: 100%; text-align: left; border: 0; border-radius: 0; background: white; border-bottom: 1px solid #e3ebf0; font-weight: 500; justify-content: flex-start; gap: 13px; min-height: 60px; padding: 9px 4px}
+.hr-tasks button>span:first-child {display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; flex: 1}
+.hr-tasks strong {font-size: 15px; color: #1d354a}
+.hr-tasks small {font-size: 12px; color: var(--muted)}
+.hr-tasks svg {color: var(--action)}
+.hr-state {display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 5px; font-size: 12px; min-height: 26px; line-height: 1.4; font-weight: 670; background: #ebf0f4; color: #495b70; width: fit-content; white-space: nowrap}
+.hr-empty.hr-state {background: #fff3df; color: #8c500a}
+.hr-available {background: #eef5fa; color: #28516c}
+.hr-returned {background: #fbe9ec; color: #98364c}
+.hr-submitted,.hr-checking {background: #e9f1fc; color: #265799}
+.hr-applied {background: #e0f3ec; color: #176453}
+.hr-schedule-bridge {background: #eff7f6; padding: 17px 18px; border-radius: 10px; color: #184c48; gap: 12px}
+.hr-schedule-bridge p {font-size: 12px; margin-top: 3px; color: #446866}
+#hoursShell .hr-schedule-bridge button {font-size: 13px; flex: none; color: #175853; border-color: #a4c9c2}
+.hr-all-set {padding: 26px 0 8px; color: var(--teal)}
+.hr-history {padding: 24px 0 38px}
+#hrFilter {width: auto; font-size: 13px; min-height: 36px}
+.hr-column-labels,.hr-read-head {background: var(--paper); font-size: 12px; color: #53657a; font-weight: 630; border-block: 1px solid var(--rule); margin-top: 14px}
+#hoursShell .hr-tasks button:hover {background: var(--soft)}
+#hoursFooter {padding-block: 14px; border-top: 1px solid var(--rule); background: white; flex: none; z-index: 2}
+#hoursFooter .hr-saved {min-width: 0; flex: 1}
+#hrStatus {font-size: 13px; color: var(--muted); margin-top: 2px}
+#hoursShell .hr-error,.hr-error,#hrStatus.hr-error {color: #9a2f42}
+.hr-alert,.hr-success,#hoursWarning {margin-top: 15px; color: #774710; padding: 13px 16px; background: #fff4df; border-radius: 8px; font-size: 14px; white-space: pre-line}
+.hr-success {background: #e6f4ef; color: #215e50}
+#hoursWarning {margin: 0; text-align: center; border-radius: 0; padding: 6px 12px}
+.hr-date-input,.hr-scope {flex-direction: row; font-weight: 620; color: var(--muted); white-space: nowrap; font-size: 13px}
+.hr-date-input input {min-height: 42px; width: auto; font-size: 14px}
+.hr-form {padding: 26px 0 40px}
+.hr-form .hr-alert {margin: 0 0 18px}
+.hr-day-title {justify-content: flex-start; gap: 10px}
+#hrSource {margin-top: 8px; color: var(--muted); font-size: 13px}
+.hr-column-labels,.hr-row {display: grid; grid-template-columns: minmax(315px,1.2fr) minmax(165px,.58fr) minmax(180px,1fr); gap: 12px 20px; padding: 10px 14px; align-items: start}
+.hr-row {border-bottom: 1px solid var(--rule); padding-block: 17px}
+.hr-student {display: grid; grid-template-columns: minmax(68px,1fr) minmax(102px,1.2fr) auto; gap: 8px; align-items: center}
+.hr-student>div {display: grid; gap: 2px}
+.hr-student b {font-size: 16px}
+.hr-student span,.hr-kind small,.hr-match,.hr-schedule-match {font-size: 12px; color: var(--muted)}
+.hr-kind select {font-size: 14px; font-weight: 570; color: #55667a; min-height: 42px}
+.hr-kind .hr-selected {color: #173e58; background-color: #f4f9fd; border-color: #a5c4d9}
+.hr-kind small {display: block; margin-top: 5px; color: #855311}
+.hr-kind .hr-memo {color: var(--teal)}
+.hr-edit,.hr-times,.hr-edit-actions {display: flex; align-items: flex-start; gap: 12px}
+.hr-edit {grid-column: 1/-1; display: grid; grid-template-columns: 1.2fr 1fr .85fr 1.4fr auto; background: #f3f7fa; padding: 15px; border-radius: 9px}
+.hr-edit label,.hr-original,#hoursDialog label {display: grid; gap: 5px; font-size: 13px; font-weight: 630; color: #43596f}
+.hr-edit label,.hr-times,.hr-edit>div,.hr-times label {min-width: 0}
+.hr-edit input,.hr-edit select,.hr-original input {font-size: 14px; font-weight: 500}
+.hr-original {margin-top: 7px}
+.hr-times {gap: 8px}
+.hr-edit-actions {margin-top: 24px; gap: 7px; flex-wrap: wrap; justify-content: flex-end}
+#hoursShell .hr-remove {background: none; color: #993348; border-color: transparent}
+#hoursShell .hr-remove:hover {background: #fbe9ed}
+.hr-match {margin-top: 6px}
+.hr-options {display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px}
+.hr-schedule-match {display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #38546c; line-height: 1.5}
+#hoursShell .hr-options button,.hr-schedule-match button {font-size: 12px; padding: 6px 8px; min-height: 36px}
+.hr-matched {display: inline-flex; gap: 4px; color: var(--teal); align-items: center}
+.hr-row-error {grid-column: 1/-1; font-size: 13px}
+#hoursShell textarea,#hoursDialog textarea {font: inherit; color: var(--ink); background: white; line-height: 1.5; display: block; width: 100%; min-height: 42px; resize: vertical; padding: 9px 11px; border: 1px solid #b9c8d5; border-radius: 6px; field-sizing: content; max-height: 200px}
+#hoursShell textarea:focus-visible,#hoursDialog textarea:focus-visible {outline: 3px solid var(--focus); outline-offset: 2px}
+#hoursShell :is(textarea,input,select)[aria-invalid=true] {border-color: #af4255}
+#hoursDialog p {white-space: pre-line; font-size: 14px; margin: 10px 0 18px; line-height: 1.65; color: var(--sub)}
+#hoursDialog .actions {flex-wrap: wrap; margin-top: 20px}
+#hoursDialog label {font-size: 14px}
+.hr-scope {cursor: pointer; min-height: 42px; padding-inline: 4px}
+.hr-scope input {min-height: 18px; width: 18px; accent-color: var(--action); cursor: pointer}
+.hr-desk {display: grid; grid-template-columns: 264px minmax(0,1fr); gap: 28px; padding-bottom: 28px}
+.hr-desk aside {padding: 23px 20px 24px 0; border-right: 1px solid var(--rule)}
+#hrSearch {margin: 14px 0}
+#hrReceiptCount {font-size: 13px; color: var(--muted); font-weight: 600; margin-left: 4px}
+#hrReceiptNav {display: none; align-items: center; gap: 5px}
+#hoursShell #hrReceiptNav button {width: 40px; min-height: 40px; padding: 0}
+#hrPrevReceipt svg {transform: rotate(90deg)}
+#hrNextReceipt svg {transform: rotate(-90deg)}
+#hrReceipts {max-height: max(45vh,310px); overflow: auto; padding: 2px}
+#hoursShell #hrReceipts button {display: grid; justify-content: stretch; gap: 6px; width: 100%; padding: 12px; margin: 0 0 7px; text-align: left; border-color: #d7e1e9}
+#hrReceipts button>span:first-child {display: flex; align-items: center; justify-content: space-between; gap: 5px}
+#hrReceipts button>span+span {font-weight: 500; color: var(--muted); font-size: 13px}
+#hoursShell #hrReceipts button[aria-pressed=true] {background: #edf5fb; border-color: #5380a7}
+#hrDetail {padding-top: 24px; min-width: 0}
+.hr-detail-top {align-items: flex-start}
+.hr-read-head,.hr-read-row {display: grid; grid-template-columns: 1fr 1.2fr 1.1fr 1.6fr; gap: 9px 12px; align-items: start; padding: 10px 13px}
+.hr-read-row {border-bottom: 1px solid var(--rule); padding-block: 16px}
+.hr-read-row small {display: block; color: var(--muted); font-size: 12px; margin-top: 2px}
+.hr-read-row p {white-space: pre-wrap}
+.hr-row-result {grid-column: 1/-1; font-size: 13px; color: var(--muted)}
+.hr-results-label {display: none}
+.hr-row-result strong {margin-right: 4px}
+@media (min-width: 1180px) {
+  .hr-checked :is(.hr-read-row,.hr-read-head) {grid-template-columns: 1fr 1.16fr 1.24fr 1.26fr 1.3fr}
+  .hr-checked .hr-results-label,.hr-checked .hr-row-result strong {display: block}
+  .hr-checked .hr-row-result {grid-column: auto; line-height: 1.55}
+}
+.hr-result-hold {color: #99510b}
+.hr-result-new {color: var(--teal)}
+.hr-loading,.hr-empty:not(.hr-state) {padding: 52px 0; color: var(--muted)}
+.hr-empty:not(.hr-state) {text-align: center; padding-block: 66px 50px}
+.hr-empty:not(.hr-state) h2 {color: var(--ink)}
+.hr-empty:not(.hr-state) p {margin: 8px 0 20px}
+.hr-empty:not(.hr-state)>div {display: flex; justify-content: center; flex-wrap: wrap; gap: 8px}
+.hr-loading i {display: block; height: 40px; margin-top: 14px; background: var(--soft); border-radius: 6px}
+.hr-loading i:nth-child(2) {width: 70%}
+@media (max-width: 1120px) {
+  #hoursShell {--rail: 26px}
+  .hr-home-grid {grid-template-columns: 1.28fr 1fr}
+  .hr-breakdown {grid-template-columns: 35% 1fr; gap: 5%}
+  .hr-statline>div {padding: 0 12px}
+  .hr-key li {gap: 6px; font-size: 13px}
+  .hr-edit {grid-template-columns: 1fr 1fr .9fr 1.4fr}
+  .hr-edit-actions {grid-column: 1/-1; margin: 0}
+  .hr-desk {grid-template-columns: 235px minmax(0,1fr); gap: 18px}
+}
+@media (max-width: 945px) {
+  #hoursShell {--rail: 20px}
+  .hr-home-grid {grid-template-columns: 1fr; gap: 22px}
+  .hr-summary,.hr-todo {padding: 0; border: 0}
+  .hr-todo {border-top: 1px solid var(--rule); padding-top: 22px}
+  .hr-breakdown {grid-template-columns: 36% 1fr; gap: 7%}
+  .hr-column-labels,.hr-row {grid-template-columns: minmax(255px,1.3fr) minmax(135px,.7fr) minmax(150px,1fr); gap: 10px; padding-inline: 5px}
+  .hr-student {gap: 5px}
+  #hoursShell .hr-student button svg {display: none}
+  #hoursHeading,#hoursFooter {gap: 10px}
+  #hoursHeading p {max-width: 33ch}
+  .hr-read-head,.hr-read-row {grid-template-columns: 1fr 1.3fr 1fr}
+  .hr-read-head span:nth-child(4) {display: none}
+  .hr-read-row>p {grid-column: 1/-1}
+  #hoursShell .hr-tools button {font-size: 13px; padding-inline: 10px}
+  .hr-statline strong {font-size: 17px}
+}
+@media (max-width: 740px) {
+  body:has(#hoursShell:not([hidden])) {height: 100dvh; overflow: hidden}
+  #hoursShell {--rail: 16px}
+  .manager-menu {justify-content: space-between; gap: 5px}
+  .manager-menu button {padding: 0 3px; min-height: 42px; gap: 4px; font-size: 13px}
+  .manager-menu button svg {display: none}
+  .appbar-tools:has(.switches[hidden]) .account {display: block; max-width: 9ch}
+  .hr-schedule-match button {min-height: 40px}
+  #hoursHeading {padding-block: 17px 15px; display: block}
+  #hoursHeading p {max-width: none; font-size: 12px}
+  #hoursHeading .hr-tools {display: flex; margin-top: 13px; gap: 7px; justify-content: space-between}
+  #hoursHeading .hr-tools .primary {min-width: 98px}
+  #hoursShell .hr-month button {width: 33px}
+  .hr-month label {min-width: 95px; font-size: 13px}
+  #hoursShell h2 {font-size: 17px}
+  .hr-home-grid {padding: 19px 0; gap: 18px}
+  .hr-breakdown {grid-template-columns: minmax(106px,.81fr) 1.19fr; gap: 12px; padding: 9px 0 12px}
+  .hr-chart strong {font-size: 26px}
+  .hr-chart div,.hr-key button>span:last-child {font-size: 11px}
+  .hr-chart small {font-size: 13px}
+  .hr-key li {grid-template-columns: 8px 1fr 2.4em 5.7em; min-height: 26px; gap: 4px; font-size: 12px}
+  .hr-key i {width: 7px; height: 7px; border-radius: 2px}
+  .hr-statline {grid-template-columns: 1.35fr 1fr 1fr; padding: 12px 0}
+  .hr-statline>div {padding: 0 10px}
+  .hr-statline strong {font-size: 16px}
+  .hr-statline span,.hr-footnote {font-size: 12px}
+  .hr-todo {padding-top: 17px; gap: 12px}
+  #hoursShell .hr-tasks button {min-height: 52px; gap: 10px}
+  .hr-tasks strong {font-size: 14px}
+  .hr-schedule-bridge {padding: 14px}
+  .hr-history {padding-top: 17px}
+  .hr-state {font-size: 11px; padding: 4px 7px}
+  .hr-form {padding-top: 19px}
+  .hr-form>.hr-section-label {align-items: flex-start; flex-direction: column; gap: 12px}
+  .hr-form .hr-tools {justify-content: flex-start}
+  .hr-column-labels,.hr-read-head {display: none}
+  .hr-row {grid-template-columns: minmax(120px,.88fr) 1.2fr; gap: 11px 10px; padding-inline: 0}
+  .hr-row:first-child {margin-top: 12px; border-top: 1px solid var(--rule)}
+  .hr-student {grid-column: 1/-1; grid-template-columns: 1fr 1fr auto}
+  .hr-mobile-only {display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--muted)}
+  .hr-edit {grid-template-columns: 1fr 1fr; gap: 9px; padding: 12px}
+  .hr-times,.hr-edit>div:first-child {grid-column: 1/-1}
+  .hr-times label {flex: 1}
+  #hoursShell textarea,#hoursShell input,#hoursShell select,#hoursDialog textarea {font-size: 16px}
+  #hoursShell #hrFilter,#hoursShell .hr-date-input input {font-size: 14px}
+  #hoursFooter {display: block; padding-block: 11px max(11px,env(safe-area-inset-bottom))}
+  #hoursFooter .hr-tools {margin-top: 9px; display: flex; gap: 5px; justify-content: flex-end}
+  #hoursShell #hoursFooter button {font-size: 13px; padding-inline: 10px; flex: 1 0 auto}
+  #hoursShell #hrBulk .icon {display: none}
+  #hrStatus {font-size: 12px}
+  #hoursFooter b {font-size: 13px}
+  .hr-desk {display: block}
+  .hr-desk aside {padding: 17px 0 13px; border: 0; border-bottom: 1px solid var(--rule)}
+  #hrReceiptNav {display: flex}
+  #hrSearch {margin: 10px 0}
+  #hrReceipts {display: flex; gap: 8px; padding: 4px; scroll-snap-type: x proximity}
+  #hoursShell #hrReceipts button {width: auto; flex: 0 0 163px; margin: 0; padding: 9px 11px; scroll-snap-align: start}
+  #hrReceipts button>span+span {font-size: 12px}
+  #hrDetail {padding-top: 17px}
+  .hr-detail-top {gap: 6px}
+  .hr-read-row {padding: 13px 2px; font-size: 13px; grid-template-columns: .9fr 1.18fr 1fr; gap: 6px}
+  .hr-read-row small {font-size: 11px}
+  .hr-empty:not(.hr-state) {padding: 28px 0}
+  .hr-alert,.hr-success {font-size: 13px}
+  .hr-read-table {margin-top: 13px; border-top: 1px solid var(--rule)}
+}
+@media (max-width: 375px) {
+  #hoursShell {--rail: 12px}
+  .hr-key li {grid-template-columns: 7px 1fr 2.1em 5.8em; font-size: 11px}
+  .hr-breakdown {gap: 8px; grid-template-columns: 32% 1fr}
+  .hr-statline strong {font-size: 15px}
+  .hr-statline>div {padding-inline: 8px}
+  #hoursShell #hoursFooter button {font-size: 12px; padding-inline: 6px}
+  .manager-menu button {font-size: 12px}
+}
+@media (prefers-reduced-motion: reduce) {
+  #hoursShell button {transition: none}
+}
+
+/* Each arc and its keyboard-operable legend row share a single detail view. */
+.hr-chart svg [data-chart] {cursor:pointer; transition:stroke-width 160ms ease-out,opacity 160ms ease-out}
+.hr-chart .hr-donut-value {pointer-events:none; color:#455d73; gap:2px; position:relative; align-content:center}
+.hr-chart .hr-peek strong {font-size:28px}
+.hr-donut-value .hr-share {font-size:14px; font-weight:700; color:var(--teal)}
+.hr-time {font-size:12px}
+.hr-inspect .hr-chart svg [data-chart]:not(.hr-active) {opacity:.39}
+.hr-inspect .hr-chart svg .hr-active {stroke-width:31}
+#hoursShell .hr-key button {display:grid; min-width:0; gap:inherit; grid-template-columns:subgrid; grid-column:1/-1; font-size:inherit; font-weight:500; align-items:center; text-align:left; border:0; min-height:31px; padding:4px 3px; border-radius:6px; background:none; line-height:1.4}
+.hr-key i {background:var(--ink-kind)}
+#hoursShell .hr-key button.hr-active {background:color-mix(in srgb,var(--ink-kind) 11%,white)}
+.hr-key button.hr-active b {color:color-mix(in srgb,var(--ink-kind) 68%,#08182d)}
+.hr-key li {min-width:0}
+.hr-key button>span {white-space:nowrap}
+.hr-key button>span:last-child {white-space:normal; overflow-wrap:anywhere; word-break:keep-all}
+.hr-key button b {white-space:nowrap}
+.hr-chart {container-type:inline-size}
+@container (max-width:165px) {
+  .hr-chart .hr-peek {font-size:11px; line-height:1.12; gap:0}
+  .hr-chart .hr-peek strong {font-size:20px}
+  .hr-chart .hr-peek .hr-share,.hr-chart .hr-peek small {font-size:11px}
+  .hr-chart .hr-peek .hr-time {font-size:10px}
+}
+@container (max-width:117px) {
+  .hr-chart .hr-peek strong {font-size:16px}
+  .hr-chart .hr-peek .hr-time {display:none}
+}
+@media(max-width:740px){
+  #hoursShell .hr-key button {min-height:29px; padding-inline:1px}
+}
+/* The full roster determines a week's height. No fixed rows or "+ more" cutoffs. */
+#hrDates {margin-top:14px}
+.hr-mini {display:none}
+.hr-calendar {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); border:1px solid var(--rule); border-radius:10px; background:var(--rule); gap:1px; overflow:clip}
+.hr-cal-dow {padding:8px; text-align:center; font-size:12px; font-weight:650; color:#4b6176; background:#f1f5f9}
+.hr-calendar .hr-outside {background:#f6f9fb}
+.hr-calendar .hr-cal-blank,#hoursShell .hr-calendar button {display:flex; flex-flow:column; align-items:stretch; gap:9px; min-width:0; min-height:93px; padding:10px; border:0; border-radius:0; text-align:left; background:white; justify-content:flex-start; line-height:1.4}
+.hr-calendar .hr-cal-blank {color:#8798aa}
+.hr-calendar .hr-cal-blank small {color:#994505}
+.hr-calendar button.hr-cal-blank .hr-cal-number {color:#617488}
+.hr-cal-top {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px}
+.hr-cal-number {display:inline-grid; place-items:center; font-size:14px; font-weight:650; width:24px; height:24px; border-radius:50%}
+.hr-calendar .hr-state {font-size:11px; min-height:20px; padding:2px 5px}
+.hr-calendar>*:nth-child(7n+1) .hr-cal-number,.hr-cal-dow:first-child {color:#ae4054}
+.hr-calendar>*:nth-child(7n) .hr-cal-number,.hr-cal-dow:nth-child(7) {color:#305fa2}
+#hoursShell .hr-calendar [aria-current="date"] {background:#f1f8fc; box-shadow:inset 0 0 0 1.5px #72a9cf}
+#hoursShell [aria-current="date"] .hr-cal-number,#hoursShell .hr-mini [aria-current="date"] {background:#19588e; color:white}
+#hoursShell .hr-calendar button:hover {background:#f0f6fa; box-shadow:inset 0 0 0 1px #8db7d1}
+#hoursShell #hrDates button:focus-visible {outline-offset:-3px; outline:2px solid var(--focus)}
+.hr-cal-names {display:flex; gap:5px 9px; flex-wrap:wrap; min-width:0}
+.hr-cal-person {display:inline-flex; align-items:center; gap:2px; flex-wrap:wrap; min-width:0; max-width:100%; font-size:12px; font-weight:580; color:#253b50; line-height:1.55}
+.hr-cal-person .mgr-student {gap:4px}
+.hr-cal-person .mgr-school {--size:15px}
+.hr-cal-person small,.hr-cal-names>small,.hr-cal-summary {font-size:11px; color:#576e81; font-weight:490}
+.hr-cal-unlisted small {color:#934e0d; background:#fff2dd; padding-inline:2px; border-radius:3px}
+.hr-cal-summary {margin-top:auto}
+.hr-cal-week {display:none}
+#hoursShell .hr-calendar+.hr-empty {padding-block:20px}
+@media(min-width:741px) and (max-width:1040px){
+  .hr-calendar .hr-cal-blank,#hoursShell .hr-calendar button {padding:7px; gap:7px}
+  .hr-calendar .hr-state {font-size:10px; padding-inline:3px}
+}
+@media(max-width:740px){
+  .hr-mini {display:grid; grid-template-columns:repeat(7,1fr); border-block:1px solid var(--rule); padding-bottom:6px}
+  .hr-mini>span,#hoursShell .hr-mini button {min-height:36px; display:grid; place-items:center; font-size:12px; color:#75879b; padding:0; background:transparent; border:none; position:relative; line-height:1}
+  #hoursShell .hr-mini button {color:#233f5c; font-weight:570}
+  .hr-mini .hr-cal-dow {min-height:30px; background:#f1f5f8; color:#41596d}
+  #hoursShell .hr-mini .hr-mini-day {font-weight:740}
+  .hr-mini-day::after {content:""; position:absolute; bottom:3px; width:5px; height:5px; background:#cd8830; border-radius:3px}
+  .hr-mini .hr-mark-applied::after {background:#22816b}
+  .hr-mini .hr-mark-submitted::after,.hr-mini .hr-mark-checking::after {background:#356eaf}
+  .hr-mini .hr-mark-returned::after {background:#bd485f}
+  .hr-calendar {display:block; border:0; border-radius:0; background:transparent}
+  #hoursShell .hr-calendar>:not(.hr-cal-day) {display:none}
+  #hoursShell .hr-calendar .hr-cal-day {display:grid; width:100%; padding:12px 5px; border-bottom:1px solid var(--rule); min-height:0; align-items:center; grid-template-columns:80px minmax(0,1fr); gap:5px 8px}
+  .hr-cal-week {font-size:11px; display:inline}
+  .hr-cal-top {grid-column:1; grid-row:1/3; justify-content:flex-start; align-content:center}
+  .hr-cal-names {grid-column:2; gap:5px 10px}
+  .hr-cal-summary {grid-column:2; font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .hr-chart svg [data-chart] {transition:none}
+}
+
+.hr-audit {border-bottom:1px solid var(--rule); padding-block:10px}
+.hr-audit>summary {display:flex; gap:8px; align-items:center; color:#224b70; padding:6px 0; font-size:14px; font-weight:680; width:fit-content; list-style:none}
+.hr-audit>summary span {font-size:12px; font-weight:550; color:var(--muted); margin-left:4px}
+.hr-audit>summary::-webkit-details-marker {display:none}
+.hr-audit[open]>summary .icon:last-child {transform:rotate(180deg)}
+.hr-audit-tools,.hr-audit-tools label,.hr-audit-head {display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px}
+.hr-audit-tools {margin:10px 0}
+.hr-audit-tools label {flex-direction:row}
+.hr-audit[open]+.hr-desk,#hoursShell:has(#hrAudit[open]) #hoursFooter {display:none}
+.hr-audit:not([open]) .hr-return-inbox {display:none}
+.hr-audit[open]>summary {width:100%}
+.hr-audit>summary .hr-return-inbox {color:var(--action);margin-left:auto}
+.hr-audit input {width:auto}
+.hr-audit-tools p,.hr-audit-head span {font-size:12px; color:var(--muted)}
+.hr-audit-result:not(:empty) {padding:14px; background:#f4f8fb; border-radius:8px; font-size:13px}
+.hr-audit-head strong {font-size:16px}
+.hr-audit-result p {margin-top:5px}
+.hr-audit-result summary {font-weight:620; color:var(--action); padding:10px 0}
+.hr-audit-list:not(:empty) {margin-block:12px 2px; background:white; border-top:1px solid var(--rule)}
+.hr-audit-issue {display:grid; grid-template-columns:minmax(105px,1fr) 2.6fr 3fr; align-items:center; gap:6px; padding:10px; border-bottom:1px solid var(--rule)}
+.hr-audit-issue>span:last-child {color:#885013}
+.hr-audit table {width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; background:white}
+.hr-audit th,.hr-audit td {text-align:right; padding:8px; border-bottom:1px solid var(--rule)}
+.hr-audit tr th:first-child {text-align:left}
+@media(max-width:740px){
+  .hr-audit-issue {grid-template-columns:1fr; padding:9px; font-size:12px}
+  .hr-audit-result:not(:empty) {padding:10px}
+  .hr-audit th,.hr-audit td {padding:6px 3px; text-align:center; font-size:11px}
+}

@@ -1,0 +1,73 @@
+/* Shared identity, lesson types and per-menu help in the timetable manager. */
+.mgr-student {display:inline-flex; align-items:center; max-width:100%; vertical-align:middle; gap:5px; min-width:0; text-align:left}
+.mgr-student,.mgr-student .mgr-name,.hr-student .mgr-student,.hr-student .mgr-name {font:inherit; color:inherit; letter-spacing:inherit}
+.mgr-name {min-width:0; word-break:keep-all; overflow-wrap:anywhere}
+.mgr-school {--size:19px; display:inline-grid; width:var(--size); height:var(--size); flex:none; place-items:center; vertical-align:middle; position:relative; border-radius:50%; line-height:1}
+.mgr-school i,.mgr-school img,.mgr-school>.icon {grid-area:1/1; width:100%; height:100%}
+.mgr-school i,.mgr-school>.icon {display:grid; place-items:center; color:#245779; background:#e6f1f8; border-radius:50%}
+.mgr-school>.icon {padding:2px}
+.mgr-school i::before {content:attr(data-letter); font:720 calc(var(--size) * .57)/1 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}
+.mgr-school:has(img) i {visibility:hidden}
+.mgr-school img {object-fit:contain; align-self:center; display:block}
+.mgr-type,.hr-student .mgr-type {--tint:#e3f4ed; --label:#16614e; display:inline-flex; align-items:center; gap:4px; padding:2px 6px; background:var(--tint); color:var(--label); font-size:11px; letter-spacing:-.02em; font-weight:690; border-radius:5px; vertical-align:middle; white-space:nowrap; line-height:1.45}
+.mgr-type.mt-single {--tint:#e8effb; --label:#295998}
+.mgr-type.mt-pair {--tint:#e7f1fa; --label:#205f85}
+.mgr-type.mt-group {--tint:#f0ebfa; --label:#62488b}
+.mgr-type.mt-special {--tint:#fff0d7; --label:#864908}
+.mgr-type.mt-remote {--tint:#e2f4f6; --label:#096473}
+.mgr-type.mt-extra {--tint:#fbe9ef; --label:#90384f}
+.mgr-type.mt-clinic {--tint:#edf0f6; --label:#415574}
+.mgr-type .icon,#hoursShell .mgr-type .icon {height:14px; width:14px; stroke-width:1.9}
+.lesson .lesson-head {align-items:center}
+.lesson[data-type] .lesson-head {background:#f3f7fa; color:#526678; padding:6px 9px; gap:9px}
+.lesson .lesson-head strong {line-height:1}
+.lesson .lesson-head span:not(.mgr-type) {font-weight:550}
+.mgr-input {display:block; position:relative; min-width:0}
+.mgr-prefix {display:flex; align-items:center; justify-content:center; position:absolute; top:0; bottom:0; left:10px; width:20px; pointer-events:none}
+.mgr-input .mgr-glyph {padding:2px}
+.mgr-input:has(.mgr-prefix:not(:empty)) :is(input,select) {padding-left:36px}
+.history-entry summary .mgr-school {margin-right:5px}
+#attName .mgr-school {--size:23px}
+#managerGuide {flex:none; background:#f1f7fb; border-bottom:1px solid #d7e6f1; color:#193b56; font-size:13px; line-height:1.5; word-break:keep-all}
+.mgr-tip-inner {display:flex; gap:13px; align-items:center; width:min(100%,1320px); padding:13px clamp(22px,4vw,56px); margin:auto}
+.mgr-tip-inner>.icon {color:#23659a; width:21px; height:21px; align-self:flex-start; margin-top:1px}
+.mgr-tip-inner div {flex:1; min-width:0; padding-right:15px}
+.mgr-tip-inner strong {font-size:14px; letter-spacing:-.02em}
+.mgr-tip-inner p {color:#475f72; margin-top:2px}
+.mgr-tip-inner label {font-size:12px; display:inline-flex; flex-direction:row; align-items:center; gap:6px; cursor:pointer; padding-block:6px; font-weight:550}
+.mgr-tip-inner input {width:16px; height:16px; min-height:0; padding:0; margin:0; accent-color:#1c5a89}
+#mgrDone {min-height:34px; border-color:#adc6da; color:var(--action); font-size:13px; padding-block:6px}
+.mgr-times {display:inline-block; white-space:nowrap; font-variant-numeric:tabular-nums}
+#managerHelp {border-color:transparent}
+#managerHelp[aria-expanded="true"] {background:#294861; color:#cff1ea}
+@media(min-width:741px) and (max-width:1024px){
+  .appbar {padding-inline:16px; gap:14px}
+  .appbar-tools {gap:6px}
+  .manager-menu {gap:9px}
+  .manager-menu button {font-size:13px}
+  .manager-menu button .icon {display:none}
+  .appbar .account {display:none}
+}
+@media(max-width:740px) {
+  .mgr-tip-inner {display:grid; grid-template-columns:20px 1fr auto; gap:5px 9px; padding:12px var(--inset) 9px; font-size:12px}
+  .mgr-tip-inner div {grid-column:2/-1; padding-right:0}
+  .mgr-tip-inner label {grid-column:2}
+  .mgr-tip-inner>.icon {width:18px; height:18px}
+  #mgrDone {min-height:34px; padding-inline:12px}
+  .appbar-tools .close {width:32px; height:34px; min-height:34px}
+  #managerHelp {min-width:30px}
+}
+@media(max-width:420px) {
+  .appbar .brand {font-size:14px}
+  .appbar .appbar-tools {gap:4px}
+  .appbar .switches button {padding-inline:5px; font-size:11px}
+}
+@media(max-width:361px) {
+  .appbar:has(#adminTab:not([hidden])) .brand-mark {display:none}
+  .appbar .appbar-tools .account {display:none!important}
+}
+@media(min-width:741px) and (max-height:570px) {
+  .mgr-tip-inner {padding-block:7px; font-size:12px}
+  .mgr-tip-inner p {display:inline}
+  .mgr-tip-inner strong {margin-right:10px}
+}

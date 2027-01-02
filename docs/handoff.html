@@ -6,9 +6,16 @@
   <title>시간표 매니저</title>
   <link rel="stylesheet" href="./timetable-manager.css?v=20261202-1">
   <link rel="stylesheet" href="./attendance-manager.css?v=20261202-1">
+  <link rel="stylesheet" href="./teacher-hours.css?v=20270102-2">
+  <link rel="stylesheet" href="./manager-visuals.css?v=20270102-2">
 </head>
 <body>
 <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M10 3a9 9 0 1 0 11 11H10z"/><path d="M14 3v7h7a9 9 0 0 0-7-7z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 9h16M8 3v4m8-4v4"/><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M8 13h2m4 0h2m-8 4h2"/></symbol>
   <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="8.5" y="3" width="7" height="4" rx="1.5"/><path d="m8.5 13 2.5 2.5 4.5-5"/></symbol>
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></symbol>
@@ -25,6 +32,9 @@
     <b>시간표 매니저</b>
   </div>
   <nav class="manager-menu" aria-label="시간표 매니저 메뉴">
+    <button type="button" id="hoursHomeNav" hidden><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>내 현황</button>
+    <button type="button" id="hoursDayNav" hidden><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>출결·시수</button>
+    <button type="button" id="hoursDeskNav" hidden><svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg>시수 검토</button>
     <button type="button" id="scheduleNav" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>오늘의 시간표</button>
     <button type="button" id="attendanceNav" disabled><svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg>오늘의 출결</button>
   </nav>
@@ -33,9 +43,28 @@
     <div class="switches" aria-label="작성 및 검토 화면">
       <button id="teacherTab" aria-pressed="true">선생님</button><button hidden id="adminTab" aria-pressed="false">관리자 수신함</button>
     </div>
+    <button type="button" class="close" id="managerHelp" hidden aria-label="현재 메뉴 사용법" title="현재 메뉴 사용법" aria-expanded="false" aria-controls="managerGuide"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2.3-3 4.5M12 17v.1"/></svg></button>
     <button type="button" class="close" id="close" aria-label="시간표 매니저 닫기"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
 </header>
+<aside id="managerGuide" hidden aria-labelledby="mgrGuideTitle">
+  <div class="mgr-tip-inner">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+    <div><strong id="mgrGuideTitle"></strong><p id="mgrGuideText"></p></div>
+    <label><input type="checkbox" id="mgrHide">다시 표시하지 않음</label>
+    <button type="button" id="mgrDone">확인</button>
+  </div>
+</aside>
+<div id="hoursWarning" role="status" hidden>시수 기능을 불러오지 못했습니다. <button type="button" id="hoursRetry">다시 시도</button></div>
+<main id="hoursShell" hidden aria-label="출결과 시수">
+  <div id="hoursScroll" tabindex="-1">
+    <div id="hoursHeading"></div>
+    <div id="hoursBody"></div>
+  </div>
+  <footer id="hoursFooter" hidden></footer>
+  <div id="hoursLive" class="hr-sr" role="status"></div>
+</main>
+<dialog id="hoursDialog" aria-labelledby="hoursDialogTitle"></dialog>
 <main class="shell" id="shell">
   <div class="head">
     <div><h1 id="title">오늘의 시간표</h1><p id="subtitle">수업을 입력하고 선택한 날짜의 시간표를 전송하세요.</p></div>
@@ -51,11 +80,12 @@
       <details id="entryDetails" open>
         <summary><span class="section-heading"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>수업 입력</span><svg class="icon fold" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
         <div class="fields">
-          <label class="field-wide">학생명<input id="student" placeholder="이름 입력" autocomplete="off" maxlength="30" required></label>
+          <label class="field-wide">학생명<span class="mgr-input"><span class="mgr-prefix" id="mgrEntrySchool"></span><input id="student" placeholder="이름 입력" autocomplete="off" maxlength="30" required></span></label>
           <label class="field-wide">학교·학년<input id="schoolGrade" placeholder="예: 반포중 2학년" autocomplete="off" maxlength="60"></label>
+          <div class="field-wide hr-schedule-match" id="scheduleMatch" role="status" hidden></div>
           <div class="time-field"><span>시작 시간</span><div class="time-input" role="group" aria-label="시작 시간"><input id="startHour" value="14" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" aria-label="시작 시간 시" required><b>:</b><input id="startMinute" value="00" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" aria-label="시작 시간 분" required></div></div>
           <div class="time-field"><span>종료 시간</span><div class="time-input" role="group" aria-label="종료 시간"><input id="endHour" value="16" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" aria-label="종료 시간 시" required><b>:</b><input id="endMinute" value="00" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" aria-label="종료 시간 분" required></div></div>
-          <label class="type-field field-wide">수업 유형<select id="type"><option value="개별">개별정규</option><option value="1:1">1:1</option><option value="그룹">그룹</option></select></label>
+          <label class="type-field field-wide">수업 유형<span class="mgr-input"><span class="mgr-prefix" id="mgrEntryType"></span><select id="type"><option value="개별">개별정규</option><option>1:1</option><option>2:1</option><option>3:1</option><option>그룹</option><option>특강</option><option>줌</option></select></span></label>
           <label class="note-field field-wide"><span>비고 <small>선택</small></span><input id="note" maxlength="150" placeholder="예: 보강 수업"></label>
           <button type="submit" class="primary field-wide" id="add">학생 추가</button>
         </div>
@@ -112,7 +142,9 @@
 </dialog>
 <dialog id="leave" aria-labelledby="leaveTitle"><h2 id="leaveTitle">아직 전송하지 않은 내용이 있습니다.</h2><p>임시 보관하면 다음에 이어서 작성할 수 있습니다.</p><div class="actions"><button id="stay" class="primary">계속 작성</button><button id="keep">임시 보관 후 이동</button><button id="discard">변경사항 버리기</button></div></dialog>
 <dialog id="subjectDialog" aria-labelledby="subjectTitle"><form id="subjectForm"><h2 id="subjectTitle">과목 입력</h2><label>과목<input id="subjectText" maxlength="60" placeholder="예: 수학 · 미적분 보강" autocomplete="off"></label><div class="actions"><button type="button" id="subjectCancel">취소</button><button class="primary">적용</button></div></form></dialog>
-<script src="./attendance-manager.js?v=20261202-1"></script>
+<script src="./manager-visuals.js?v=20270102-2"></script>
+<script src="./attendance-manager.js?v=20270102-2"></script>
+<script src="./teacher-hours.js?v=20270102-2"></script>
 <script>
 const $=id=>document.getElementById(id),copy=v=>JSON.parse(JSON.stringify(v)),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let subjects={},savedSubjects={},subjectHour=null;
@@ -126,7 +158,7 @@ function currentVersion(){
   const receipt=current();
   return receipt?.loaded ? receipt.versions.find(v=>v.number===version) : null;
 }
-let attendance=null;
+let attendance=null, hoursManager=null;
 function canReviewHandoffs(){return !!(identity?.canReviewHandoffs ?? identity?.admin);}
 let inboxRequest=0;
 function scheduleKey(lessons, hourSubjects){
@@ -137,7 +169,7 @@ function scheduleKey(lessons, hourSubjects){
 function updateDirty(){dirty=scheduleKey(rows,subjects)!==scheduleKey(saved,savedSubjects);}
 function unfinished(){return editing!==null||!!$('student').value.trim()||!!$('schoolGrade').value.trim()||!!$('note').value.trim();}
 function mark(){updateDirty();render();scheduleSave();}
-function resetEdit(){editing=null;$('student').value='';$('schoolGrade').value='';$('note').value='';$('add').textContent='학생 추가';$('cancelEdit').hidden=$('remove').hidden=true;$('feedback').textContent='Enter로 학생을 연속 추가할 수 있습니다.';$('feedback').classList.remove('error');}
+function resetEdit(){hoursManager?.resetMatch();editing=null;$('student').value='';$('schoolGrade').value='';$('note').value='';$('add').textContent='학생 추가';$('cancelEdit').hidden=$('remove').hidden=true;$('feedback').textContent='Enter로 학생을 연속 추가할 수 있습니다.';$('feedback').classList.remove('error');}
 let showFullDay=false;
 if(typeof matchMedia==='function')$('entryDetails').open=!matchMedia('(max-width:740px)').matches;
 function lessonBlocks(items){
@@ -162,7 +194,7 @@ function studentInHour(row, start, end, editable){
   const grade=row.schoolGrade||'학교·학년 미입력';
   const full=clock(row.start)+'–'+clock(row.end)+' · 총 '+(row.end-row.start)+'분';
   return '<'+tag+attributes+' class="student'+(editable&&editing===row.id?' selected':'')+'" title="'+esc(full)+'">'+
-    '<span class="student-ident"><b>'+esc(row.name)+'</b><span class="student-grade">'+esc(grade)+'</span></span>'+
+    '<span class="student-ident"><b>'+(globalThis.managerVisuals?.person(row.name,row.schoolGrade)||esc(row.name))+'</b><span class="student-grade">'+esc(grade)+'</span></span>'+
     '<span class="student-time">'+clock(from)+'–'+clock(to)+'</span>'+
     '<strong class="duration" aria-label="이 시간대 참여 '+minutes+'분">'+minutes+'분</strong>'+
     (row.note?'<span class="student-note">'+esc(row.note)+'</span>':'')+'</'+tag+'>';
@@ -187,13 +219,14 @@ function hourCell(hour,items,subject,editable){
   const control=editable?'<button type="button" class="subject-button" data-hour="'+hour+'" aria-label="'+hour+'시 과목 입력">'+(subject?text:'과목 입력')+'<svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button>':'<b class="subject-label">'+text+'</b>';
   const participation=hourParticipation(items,start,end);
   const blocks=lessonBlocks(items).map(({type,students})=>
-    '<div class="lesson" data-type="'+esc(type)+'"><div class="lesson-head"><strong>'+esc(type==='개별'?'개별정규':type)+'</strong><span>'+students.length+'명</span></div>'+
+    '<div class="lesson" data-type="'+esc(type)+'"><div class="lesson-head"><strong>'+(globalThis.managerVisuals?.type(type)||esc(type==='개별'?'개별정규':type))+'</strong><span>'+students.length+'명</span></div>'+
     students.map(row=>studentInHour(row,start,end,editable)).join('')+'</div>').join('');
   return {peak:participation.peak,html:'<section class="hour" data-hour-start="'+hour+'" aria-label="'+hour+'시 수업">'+time+
     '<div class="hour-content"><div class="hour-meta">'+control+participation.html+'</div>'+blocks+'</div></section>'};
 }
 function render(){
   if(mode==='attendance')return;
+  globalThis.managerVisuals?.updateForm();
   const editable=mode==='teacher';
   const data=editable?rows:currentVersion()?.rows||[];
   const hourSubjects=editable?subjects:currentVersion()?.subjects||{};
@@ -233,10 +266,10 @@ function render(){
   $('board').querySelectorAll('[data-edit]').forEach(btn=>btn.onclick=()=>{
     const row=rows.find(r=>r.id===Number(btn.dataset.edit));
     if(!editable||!row)return;
-    editing=row.id;
+    hoursManager?.resetMatch(row.schoolGrade);editing=row.id;
     $('student').value=row.name;$('schoolGrade').value=row.schoolGrade||'';
     setTime('start',row.start);setTime('end',row.end);
-    $('type').value=row.type;$('note').value=row.note||'';
+    $('type').value=row.type;$('note').value=row.note||'';globalThis.managerVisuals?.updateForm();
     $('add').textContent='수정 완료';
     $('cancelEdit').hidden=$('remove').hidden=false;
     $('feedback').textContent='수업 정보를 변경한 뒤 수정 완료를 누르세요.';
@@ -245,7 +278,7 @@ function render(){
   });
 }
 
-$('entry').onsubmit=e=>{e.preventDefault();const name=$('student').value.trim(),start=readTime('start'),end=readTime('end');let error=editing===null&&rows.length>=200?'하루에 최대 200건까지 입력할 수 있습니다. 기존 수업을 수정하거나 다른 날짜를 선택해 주세요.':!name?'학생명을 입력해 주세요.':!Number.isFinite(start)||!Number.isFinite(end)?'시에는 0–24, 분에는 0–59를 입력해 주세요. 24시는 00분만 가능합니다.':start<480||end>1440?'입력 가능한 시간은 08:00–24:00입니다.':end<=start?'종료 시간은 시작 시간보다 늦어야 합니다.':rows.some(r=>r.id!==editing&&r.name.replace(/\s/g,'')===name.replace(/\s/g,'')&&r.start<end&&r.end>start)?'같은 학생의 시간이 겹칩니다. 시간표에서 기존 입력을 수정해 주세요.':'';if(error){$('feedback').textContent=error;$('feedback').classList.add('error');return;}const row={id:editing||++serial,name,schoolGrade:$('schoolGrade').value.trim(),start,end,type:$('type').value,note:$('note').value.trim()};rows=editing?rows.map(r=>r.id===editing?row:r):rows.concat(row);setTime('start',start);setTime('end',end);resetEdit();mark();$('student').focus();};
+$('entry').onsubmit=e=>{e.preventDefault();if(hoursManager?.pendingMatch())return;const name=$('student').value.trim(),start=readTime('start'),end=readTime('end');let error=editing===null&&rows.length>=200?'하루에 최대 200건까지 입력할 수 있습니다. 기존 수업을 수정하거나 다른 날짜를 선택해 주세요.':!name?'학생명을 입력해 주세요.':!Number.isFinite(start)||!Number.isFinite(end)?'시에는 0–24, 분에는 0–59를 입력해 주세요. 24시는 00분만 가능합니다.':start<480||end>1440?'입력 가능한 시간은 08:00–24:00입니다.':end<=start?'종료 시간은 시작 시간보다 늦어야 합니다.':rows.some(r=>r.id!==editing&&r.name.replace(/\s/g,'')===name.replace(/\s/g,'')&&r.start<end&&r.end>start)?'같은 학생의 시간이 겹칩니다. 시간표에서 기존 입력을 수정해 주세요.':'';if(error){$('feedback').textContent=error;$('feedback').classList.add('error');return;}const row={id:editing||++serial,name,schoolGrade:$('schoolGrade').value.trim(),start,end,type:$('type').value,note:$('note').value.trim()};rows=editing?rows.map(r=>r.id===editing?row:r):rows.concat(row);setTime('start',start);setTime('end',end);resetEdit();mark();$('student').focus();};
 $('cancelEdit').onclick=()=>{resetEdit();render();scheduleSave();};$('remove').onclick=()=>{deleted=rows.find(r=>r.id===editing);rows=rows.filter(r=>r.id!==editing);resetEdit();$('undo').hidden=false;mark();};$('undo').onclick=()=>{if(deleted&&!rows.some(r=>r.id===deleted.id||r.name.replace(/\s/g,'')===deleted.name.replace(/\s/g,'')&&r.start<deleted.end&&r.end>deleted.start))rows.push(deleted);deleted=null;$('undo').hidden=true;mark();};
 $('subjectCancel').onclick=()=>$('subjectDialog').close();$('subjectForm').onsubmit=e=>{e.preventDefault();const value=$('subjectText').value.trim();if(value)subjects[subjectHour]=value;else delete subjects[subjectHour];$('subjectDialog').close();mark();};
 function readTime(key){const h=$(key+'Hour').value,m=$(key+'Minute').value;return /^\d{1,2}$/.test(h)&&/^\d{1,2}$/.test(m)?parse(h+':'+m.padStart(2,'0')):NaN;}
@@ -256,12 +289,12 @@ function clearUndo(){deleted=null;$('undo').hidden=true;}
 let parentOrigin='',identity=null,revision=0,loaded=false,locked=true,timer=null,inFlight=null,pendingWrite=null,pendingSubmit=null,lastStored='',rpcSerial=0;
 let latestSubmission=null, draftSavedAt=null, loadedDraftDay='', failedDraftDay='', sending=false;
 const waiting=new Map();
-function rpc(body){return new Promise((resolve,reject)=>{if(!parentOrigin)return reject(Error('UNAUTHORIZED'));const id=String(++rpcSerial);const timeout=setTimeout(()=>{waiting.delete(id);reject(Error('TIMEOUT'));},body.action.startsWith('attendance')?34000:25000);waiting.set(id,{resolve,reject,timeout});parent.postMessage({channel:'timetable-handoff',id,body},parentOrigin);});}
+function rpc(body){return new Promise((resolve,reject)=>{if(!parentOrigin)return reject(Error('UNAUTHORIZED'));const id=String(++rpcSerial);const timeout=setTimeout(()=>{waiting.delete(id);reject(Error('TIMEOUT'));},['hoursApply','hoursPreview'].includes(body.action)?300000:body.action.startsWith('hours')?45000:body.action.startsWith('attendance')?34000:25000);waiting.set(id,{resolve,reject,timeout});parent.postMessage({channel:'timetable-handoff',id,body},parentOrigin);});}
 window.addEventListener('message',async e=>{if(e.source!==parent)return;const m=e.data;if(!m||m.channel!=='timetable-handoff')return;if(m.type==='init'&&!parentOrigin){parentOrigin=e.origin;
   if(typeof m.date==='string'&&/^20\d{2}-\d{2}-\d{2}$/.test(m.date)&&Number.isFinite(Date.parse(m.date))&&new Date(m.date).toISOString().slice(0,10)===m.date){
     day=m.date;$('date').value=day;
   }
-  try{const r=await rpc({action:'identity'});identity=r.identity;$('accountName').textContent=identity.name;$('adminTab').hidden=!canReviewHandoffs();await loadDay(day);}catch(error){notice(error);}return;}if(e.origin!==parentOrigin)return;if(m.type==='close'){requestClose();return;}const item=waiting.get(m.id);if(item){clearTimeout(item.timeout);waiting.delete(m.id);m.error?item.reject(Error(m.error)):item.resolve(m.result);}});
+  try{const r=await rpc({action:'identity'});identity=r.identity;$('accountName').textContent=identity.name;$('adminTab').hidden=!canReviewHandoffs();if(m.enableTeacherHours&&await startHours(m))return;await loadDay(day);}catch(error){notice(error);}return;}if(e.origin!==parentOrigin)return;if(m.type==='close'){requestClose();return;}const item=waiting.get(m.id);if(item){clearTimeout(item.timeout);waiting.delete(m.id);m.error?item.reject(Error(m.error)):item.resolve(m.result);}});
 function stamp(value){return new Date(value).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});}
 function setLocked(value){locked=value;$('attendanceNav').disabled=!identity||value;$('scheduleNav').disabled=value;updateHistoryButton();['teacherSearch','stateFilter','versions','refreshInbox'].forEach(id=>$(id).disabled=value);$('inbox').inert=value;$('entry').inert=value;$('board').inert=value;$('date').disabled=value;$('teacherTab').disabled=value;$('adminTab').disabled=value;$('review').disabled=value;$('done').disabled=value;if(loaded)render();if(mode==='admin')updateReviewControls();}
 function payload(){return {rows:copy(rows),subjects:copy(subjects),editing,formSchoolGrade:$('schoolGrade').value,form:['student','startHour','startMinute','endHour','endMinute','type','note'].map(id=>$(id).value)};}
@@ -358,6 +391,7 @@ async function loadDay(next){
     resetEdit();
     result.draft.form.forEach((v,i)=>$(['student','startHour','startMinute','endHour','endMinute','type','note'][i]).value=v);
     $('schoolGrade').value=result.draft.formSchoolGrade??'';
+    if($('student').value)hoursManager?.resetMatch($('schoolGrade').value);
     editing=result.draft.editing;
     if(editing){$('add').textContent='수정 완료';$('remove').hidden=$('cancelEdit').hidden=false;}
     serial=Math.max(10,...rows.map(r=>r.id));
@@ -379,6 +413,7 @@ $('keep').onclick=async()=>{const action=pending;try{await flush();$('leave').cl
 $('discard').onclick=async()=>{try{rows=copy(saved);subjects=copy(savedSubjects);resetEdit();clearUndo();dirty=false;await flush();dirty=false;const action=pending;pending=null;$('leave').close();render();await action?.();}catch(e){$('leave').close();notice(e);}};
 $('leave').oncancel=()=>pending=null;
 function requestClose(){
+  if(mode==='hours'){hoursManager.leave(()=>parent.postMessage({channel:'timetable-handoff',type:'closed'},parentOrigin));return;}
   if(mode==='attendance'){attendance.leave(()=>parent.postMessage({channel:'timetable-handoff',type:'closed'},parentOrigin));return;}
   if($('historyDialog').open){$('historyDialog').close();return;}
   const close=()=>parent.postMessage({channel:'timetable-handoff',type:'closed'},parentOrigin);
@@ -504,8 +539,9 @@ function renderInbox(){
   $('versions').innerHTML=(current()?.versions||[]).map(v=>'<option value="'+v.number+'" '+(version===v.number?'selected':'')+'>'+v.number+'차 · '+esc(v.state)+'</option>').join('');
   updateReviewControls();
 }
-async function setMode(next){if(next===mode)return;if(next==='admin'&&!canReviewHandoffs())return;if(locked&&!(next==='admin'&&!loaded&&!$('adminTab').disabled))return;configureAttendance(false);mode=next;$('subtitle').textContent=mode==='teacher'?'수업을 입력하고 선택한 날짜의 시간표를 전송하세요.':'전달받은 시간표를 확인하고 반영 상태를 관리합니다.';$('entry').hidden=mode==='admin';$('inbox').hidden=$('adminNote').hidden=$('adminTools').hidden=$('versions').hidden=mode!=='admin';$('sendArea').hidden=mode==='admin';$('body').classList.toggle('admin',mode==='admin');$('teacherTab').setAttribute('aria-pressed',mode==='teacher');$('adminTab').setAttribute('aria-pressed',mode==='admin');$('title').textContent=mode==='teacher'?'오늘의 시간표':'관리자 수신함';$('boardSub').textContent=mode==='teacher'?'시간대의 과목을 입력하거나 학생을 선택해 수업을 수정하세요.':'제출 원문 보존 · 라이브 시간표는 자동 변경되지 않습니다.';if(mode==='admin')await loadInbox();else await loadDay(day);render();}
+async function setMode(next){if(next===mode)return;if(next==='admin'&&!canReviewHandoffs())return;if(locked&&!(next==='admin'&&!loaded&&!$('adminTab').disabled))return;configureAttendance(false);mode=next;globalThis.managerVisuals?.visit(next);$('subtitle').textContent=mode==='teacher'?(hoursManager?'선택한 날짜에 알고 있는 수업 일정을 제출하세요.':'수업을 입력하고 선택한 날짜의 시간표를 전송하세요.'):'전달받은 시간표를 확인하고 반영 상태를 관리합니다.';$('entry').hidden=mode==='admin';$('inbox').hidden=$('adminNote').hidden=$('adminTools').hidden=$('versions').hidden=mode!=='admin';$('sendArea').hidden=mode==='admin';$('body').classList.toggle('admin',mode==='admin');$('teacherTab').setAttribute('aria-pressed',mode==='teacher');$('adminTab').setAttribute('aria-pressed',mode==='admin');$('title').textContent=mode==='teacher'?(hoursManager?'수업 시간표':'오늘의 시간표'):(hoursManager?'시간표 수신함':'관리자 수신함');$('boardSub').textContent=mode==='teacher'?'시간대의 과목을 입력하거나 학생을 선택해 수업을 수정하세요.':'제출 원문 보존 · 라이브 시간표는 자동 변경되지 않습니다.';if(mode==='admin')await loadInbox();else await loadDay(day);render();}
 $('adminTab').onclick=()=>{
+  if(mode==='hours')return leaveHours('admin');
   if(mode==='admin'||!canReviewHandoffs())return;
   if(mode==='attendance')return attendance.leave(()=>setMode('admin'));
   if(!loaded){if(!$('adminTab').disabled)return setMode('admin');return;}
@@ -520,24 +556,81 @@ function configureAttendance(active){
   if(!active)attendance?.stop();
 }
 async function enterAttendance(){
+  if(mode==='hours')return leaveHours('attendance');
   if(mode==='attendance'||!identity||sending||pendingSubmit)return;
   const enter=async()=>{
     if(mode==='teacher'&&loaded){try{await flush();}catch(error){notice(error);return;}}
     if(!attendance)attendance=createAttendanceManager({rpc,clockLabel:stamp});
     mode='attendance';configureAttendance(true);setLocked(false);
+    globalThis.managerVisuals?.visit('attendance');
     $('adminNote').hidden=$('historyOpen').hidden=true;
     $('teacherTab').setAttribute('aria-pressed','true');$('adminTab').setAttribute('aria-pressed','false');
-    $('title').textContent='오늘의 출결';$('subtitle').textContent='라이브 시간표에 배정된 내 수업의 출결을 기록하세요.';
+    $('title').textContent=hoursManager?'출결 메모':'오늘의 출결';$('subtitle').textContent='라이브 시간표에 배정된 내 수업의 출결을 기록하세요.';
     $('date').value=day;await attendance.open(day);
   };
   if(mode==='teacher'&&loaded)guard(enter);else return enter();
 }
 $('attendanceNav').onclick=enterAttendance;
 function showSchedule(){
+  if(mode==='hours')return leaveHours('teacher');
   if(mode==='attendance')return attendance.leave(()=>setMode('teacher').catch(notice));
   return setMode('teacher').catch(notice);
 }
 $('scheduleNav').onclick=$('teacherTab').onclick=showSchedule;
+
+async function startHours(init){
+  try{
+    const profile=await rpc({action:'hoursProfile'});
+    if(!profile.canSubmit&&!profile.canReview)return false;
+    managerVisuals.start(profile);
+    hoursManager=createTeacherHours({rpc,profile,selectedDay:day,onSchedule:date=>leaveHours('teacher',date)});
+    $('hoursWarning').hidden=true;
+    $('hoursHomeNav').hidden=$('hoursDayNav').hidden=!profile.canSubmit;
+    $('hoursDeskNav').hidden=!profile.canReview;
+    $('teacherTab').parentElement.hidden=!profile.canReview;
+    $('teacherTab').hidden=true;
+    $('adminTab').textContent='시간표 수신함';
+    $('scheduleNav').lastChild.textContent='수업 시간표';
+    $('attendanceNav').lastChild.textContent='출결 메모';
+    $('send').textContent='시간표 제출';
+    $('sendArea').querySelector('small').textContent='데스크에서 시간표를 검토합니다. 시수는 별도로 제출하세요.';
+    $('hoursHomeNav').onclick=()=>openHours('overview');
+    $('hoursDayNav').onclick=()=>openHours('day',mode==='hours'?hoursManager.lastDate():day);
+    $('hoursDeskNav').onclick=()=>openHours('desk');
+    if(!loaded)setLocked(false);
+    openHours(profile.canReview?'desk':init.openHours?'day':'overview',day);
+    return true;
+  }catch{
+    $('hoursWarning').hidden=false;
+    $('hoursRetry').onclick=async()=>{if(!locked&&!hoursManager)await startHours(init);};
+    return false;
+  }
+}
+function openHours(view,date){
+  if(!hoursManager||sending||pendingSubmit||(locked&&loaded))return;
+  const show=async()=>{
+    if(mode==='teacher'&&loaded){try{await flush();}catch(error){notice(error);return;}}
+    if(mode==='attendance')attendance.stop();
+    inboxRequest++;mode='hours';setLocked(false);
+    $('shell').hidden=true;$('hoursShell').hidden=false;
+    $('teacherTab').setAttribute('aria-pressed','false');$('adminTab').setAttribute('aria-pressed','false');
+    return hoursManager.show(view,date);
+  };
+  if(mode==='hours')return hoursManager.leave(show);
+  if(mode==='attendance')return attendance.leave(show);
+  if(mode==='teacher'&&loaded)return guard(show);
+  return show();
+}
+function leaveHours(next,date){
+  if(next==='admin'&&!canReviewHandoffs())return;
+  return hoursManager.leave(async()=>{
+    day=date||hoursManager.focusedDate()||day;
+    hoursManager.hide();$('hoursShell').hidden=true;$('shell').hidden=false;
+    $('date').value=day;
+    if(next==='attendance'){mode='switching';return enterAttendance();}
+    try{await setMode(next);}catch(error){notice(error);}
+  });
+}
 $('refreshInbox').onclick=()=>{if(mode==='admin'&&!locked)return loadInbox();};
 $('teacherSearch').oninput=$('stateFilter').onchange=()=>{renderInbox();render();if(!selected||currentVersion())showReviewStatus();};
 $('versions').onchange=()=>{version=+$('versions').value;renderInbox();render();showReviewStatus();};
@@ -567,8 +660,9 @@ function updateHistoryButton(){
 function historyType(type){return type==='개별'?'개별정규':type;}
 function historyHours(row){return clock(row.start)+'–'+clock(row.end);}
 function historyLesson(row){
-  const parts=[row.schoolGrade,historyType(row.type),historyHours(row),row.note].filter(Boolean);
-  return '<li><strong>'+esc(row.name)+'</strong> <span>'+esc(parts.join(' · '))+'</span></li>';
+  const parts=[row.schoolGrade,historyHours(row),row.note].filter(Boolean);
+  return '<li><strong>'+(globalThis.managerVisuals?.person(row.name,row.schoolGrade)||esc(row.name))+'</strong> '+
+    (globalThis.managerVisuals?.type(row.type)||esc(historyType(row.type)))+' <span>'+esc(parts.join(' · '))+'</span></li>';
 }
 function historyValue(value){return esc(value||'미입력');}
 function historyField(label,before,after){
@@ -590,8 +684,12 @@ function historyChange(change){
     ['수업 시간',historyHours(before),historyHours(after)],['수업 유형',historyType(before.type),historyType(after.type)],
     ['비고',before.note||'',after.note||'']
   ].filter(([,a,b])=>a!==b);
-  return '<div class="history-change"><strong>'+esc(after.name)+' 수업 수정</strong><dl>'+
-    fields.map(([name,a,b])=>historyField(name,a,b)).join('')+'</dl></div>';
+  return '<div class="history-change"><strong>'+(globalThis.managerVisuals?.person(after.name,after.schoolGrade)||esc(after.name))+' 수업 수정</strong><dl>'+
+    fields.map(([name,a,b])=>{
+      if(!globalThis.managerVisuals||!['학생명','수업 유형'].includes(name))return historyField(name,a,b);
+      const marked=r=>name==='학생명'?managerVisuals.person(r.name,r.schoolGrade):managerVisuals.type(r.type);
+      return '<div><dt>'+name+'</dt><dd>'+marked(before)+' → <strong>'+marked(after)+'</strong></dd></div>';
+    }).join('')+'</dl></div>';
 }
 function historyHeading(entry){
   if(entry.action==='submit')return entry.number+'차 제출';
@@ -614,7 +712,10 @@ function historyEntryMarkup(entry,view){
   }else{
     detail=entry.changes.map(historyChange).join('')||'<p>저장한 초안을 관리자에게 전송했습니다.</p>';
   }
-  return '<details class="history-entry"><summary><span><strong>'+esc(heading)+'</strong> <span class="history-meta">'+
+  const single=!submitted&&entry.action!=='submit'&&entry.changes.length===1?entry.changes[0]:null;
+  const person=single?.kind!=='subject'&&(single?.after||single?.before);
+  const logo=person?globalThis.managerVisuals?.logo(person.schoolGrade)||'':'';
+  return '<details class="history-entry"><summary><span><strong>'+logo+esc(heading)+'</strong> <span class="history-meta">'+
     esc(metadata)+'</span></span><span class="history-when">'+esc(stamp(entry.time))+'</span></summary><div class="history-details">'+detail+'</div></details>';
 }
 function historyFor(session,view){
@@ -690,7 +791,7 @@ $('historyClose').onclick=()=>$('historyDialog').close();
 $('historyDialog').addEventListener('close',()=>{
   if(!$('historyDialog').open){historySession=null;$('historyContent').replaceChildren();}
 });
-window.addEventListener('beforeunload',e=>{if((mode==='attendance'&&attendance?.hasChanges())||dirty||pendingWrite||pendingSubmit||unfinished()){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if((mode==='hours'?hoursManager?.hasChanges():(mode==='attendance'&&attendance?.hasChanges())||dirty||pendingWrite||pendingSubmit||unfinished())){e.preventDefault();e.returnValue='';}});
 setLocked(true);render();
 if(parent===window){$('status').textContent='라이브 시간표의 업무 도구에서 시간표 매니저를 열어 주세요.';}else parent.postMessage({channel:'timetable-handoff',type:'ready'},'*');
 </script></html>

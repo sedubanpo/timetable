@@ -71,6 +71,17 @@
       .entry-layout :is(button,input[type=checkbox],.day-active):focus-visible { outline:3px solid #427ada; outline-offset:3px; }
       #gateLoginProgress .login-progress-text { color:#465572; }
       #gateLoginProgress .login-progress-fill { background:#245dba; }
+      .teacher-hours-reminder {box-sizing:border-box;width:min(420px,calc(100vw - 28px));max-height:85dvh;padding:24px;background:white;color:#182e44;border:0;border-radius:14px;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+      .teacher-hours-reminder::backdrop {background:rgba(18,38,57,.48)}
+      .teacher-hours-reminder h2 {margin:0;font-size:21px;letter-spacing:-.03em}
+      .teacher-hours-reminder p {margin:6px 0 16px;color:#506275;word-break:keep-all}
+      .teacher-hours-reminder button {cursor:pointer;color:#243c53;min-height:44px;font:inherit;font-weight:600;background:white;border:0;border-radius:7px}
+      .teacher-hours-reminder .reminder-dates button {display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 14px;margin-top:7px;background:#eff5fa}
+      .teacher-hours-reminder .reminder-dates strong {color:#15558c}
+      .teacher-hours-reminder button:hover {background:#e0ebf3}
+      .teacher-hours-reminder .reminder-later {display:block;margin:14px 0 0 auto;padding:7px 15px;border:1px solid #c5d2dd}
+      #hoursEntryButton {font:inherit;font-size:13px;font-weight:650;color:#174f80;border:1px solid #c6d6e6;border-radius:7px;background:#f5f9fc;padding:6px 10px;min-height:38px;cursor:pointer}
+      #hoursEntryButton[hidden],#hoursTeacherShortcut[hidden] {display:none!important}
       .intro-login-btn, #teacherLogoutBtn { background:transparent; border:0; color:#485f82; min-height:44px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
       .intro-login-btn:hover, #teacherLogoutBtn:hover { text-decoration:underline; }
       #teacherLogoutBtn { width:100%; margin-top:16px; }
@@ -4832,6 +4843,7 @@ root.TimetableNoticeContactsUI={mount};
               <h1 class="gate-title">수업일 선택</h1>
               <div class="intro-actions">
                 <a href="https://pf.kakao.com/_KIZxin/chat" target="_blank" rel="noopener noreferrer" aria-label="카카오톡 문의하기">문의</a>
+                <button type="button" id="hoursEntryButton" hidden onclick="openTimetableHandoff()">시간표 매니저</button>
                 <button class="intro-login-btn" onclick="openAuthModal()">강사 로그인</button>
               </div>
             </div>
@@ -8455,6 +8467,7 @@ root.TimetableNoticeContactsUI={mount};
         document.getElementById('loginGate').style.display = 'none';
         applyRoleUi();
         startAppAfterAuth();
+        checkHoursOnEntry();
       }
 window.SeduHubAdapter={
  async signIn(token,uid){
@@ -8566,6 +8579,7 @@ window.SeduHubAdapter={
             }
           }
           applyRoleUi();
+          if(!fromGate)checkHoursOnEntry();
           stopLoginProgress(fromGate ? 'gate' : 'auth', true);
         }).catch(function(err){
           if(loginSequence!==timetableLoginSequence)return;
@@ -8575,6 +8589,8 @@ window.SeduHubAdapter={
         });
       }
       function logoutTeacher() {
+        resetHoursReminder();
+        if(handoffDialog)disposeTimetableHandoff();
         window.VisitorKiosk?.stop();
         globalThis.teacherConfirmationStatus?.reset();
         globalThis.teacherScheduleChanges?.reset();
@@ -8915,6 +8931,15 @@ window.SeduHubAdapter={
         shortHours.textContent='시수';
         hoursShortcut.append(shortHours);
         primary.appendChild(hoursShortcut);
+        var teacherShortcut=document.getElementById('timetableHandoffBtn').cloneNode(true);
+        teacherShortcut.id='hoursTeacherShortcut';teacherShortcut.className='';
+        teacherShortcut.title='내 출결·시수와 수업 시간표 제출';
+        teacherShortcut.querySelector('span').textContent='시수·시간표';
+        var compactHours=shortHours.cloneNode(true);
+        compactHours.textContent='시수';
+        teacherShortcut.appendChild(compactHours);
+        teacherShortcut.hidden=true;
+        primary.appendChild(teacherShortcut);
         tools.addEventListener('click',function(e){if(e.target.closest('button,a'))tools.parentElement.open=false;});
       }
       document.addEventListener('click',function(e){if(staffToolbarRoot)staffToolbarRoot.querySelectorAll('details[open]').forEach(function(d){if(!d.contains(e.target))d.open=false;});});
@@ -8935,6 +8960,9 @@ window.SeduHubAdapter={
       function applyRoleUi() {
         if (!isLookupViewActive()) window.VisitorKiosk?.stop();
         syncStaffToolbar();
+        var hoursEntry=document.getElementById('hoursEntryButton'),hoursTeacher=document.getElementById('hoursTeacherShortcut');
+        if(hoursEntry)hoursEntry.hidden=!(authState.loggedIn&&!authState.isLookup);
+        if(hoursTeacher)hoursTeacher.hidden=!(authState.loggedIn&&!authState.isLookup&&!authState.isMaster);
         var quickHours=document.getElementById('hoursTransferQuickBtn');
         if(quickHours)quickHours.hidden=!(authState.loggedIn&&authState.isMaster&&!authState.isLookup);
         document.getElementById('teacherConfirmationBtn').hidden=!(authState.loggedIn&&authState.isMaster&&!authState.isLookup);
@@ -9479,14 +9507,82 @@ window.SeduHubAdapter={
       // Only this isolated frame can invoke the Firebase-only handoff endpoint.
       var handoffDialog=null,handoffFrame=null,handoffSession='',handoffUid='',handoffWatch=null,handoffReturnFocus=null;
       var HANDOFF_ORIGIN='https://sedubanpo.github.io';
-      function openTimetableHandoff(){
+      var teacherHoursUrl='https://asia-northeast3-fir-lms-prod.cloudfunctions.net/timetableTeacherHoursApi';
+      var handoffStartDate='',hoursReminderSession=0,hoursReminderDialog=null;
+      function resetHoursReminder(){
+        hoursReminderSession++;
+        if(hoursReminderDialog){hoursReminderDialog.close();hoursReminderDialog.remove();hoursReminderDialog=null;}
+      }
+      async function checkHoursOnEntry(){
+        resetHoursReminder();
+        if(!authState.loggedIn||authState.isLookup||authState.isMaster)return;
+        var serial=hoursReminderSession,session=getScheduleSessionKey();
+        function active(){return serial===hoursReminderSession&&authState.loggedIn&&!authState.isLookup&&!authState.isMaster&&session===getScheduleSessionKey();}
+        try{
+          var auth=await getLiveFirebaseAuth(),user=auth.currentUser;
+          if(!user||!active())return;
+          var dates=await collectHoursDue(async function(before){
+            var token=await user.getIdToken();
+            if(!active()||auth.currentUser!==user)return;
+            var response=await fetch(teacherHoursUrl,{method:'POST',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(35000),
+              headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+              body:JSON.stringify(before?{action:'hoursDue',before:before}:{action:'hoursDue'})});
+            if(!active()||auth.currentUser!==user||!response.ok)return;
+            var result=await response.json();
+            if(!result.ok||!Array.isArray(result.dates))return;
+            return result;
+          });
+          if(!dates.length||!active()||auth.currentUser!==user||handoffDialog?.open)return;
+          // This is a reminder, never a requirement to enter the timetable.
+          showHoursReminder(dates,function(date){
+            if(active()&&auth.currentUser===user)openTimetableHandoff(date);
+          });
+        }catch(error){/* Loading a timetable remains independent of the optional hours service. */}
+      }
+      async function collectHoursDue(read){
+        var before='',dates=[];
+        do{
+          var page=await read(before);
+          if(!page||!Array.isArray(page.dates)||!/^20\d\d-\d\d-\d\d$/.test(page.today))break;
+          var valid=page.dates.filter(function(d){
+            return d&&/^20\d\d-\d\d-\d\d$/.test(d.date)&&d.date<page.today&&d.assigned>0&&
+              ['draft','empty'].includes(d.state);
+          });
+          dates.push.apply(dates,valid);
+          // Never make a teacher wait on their entire archive after finding pending work.
+          if(dates.length>=5||!page.before||(before&&page.before>=before)||(before&&dates.length))break;
+          before=page.before;
+        }while(true);
+        return dates.slice(0,5);
+      }
+      function showHoursReminder(dates,choose){
+        var dialog=document.createElement('dialog');
+        hoursReminderDialog=dialog;
+        dialog.setAttribute('aria-labelledby','hoursReminderTitle');
+        dialog.className='teacher-hours-reminder';
+        dialog.innerHTML='<h2 id="hoursReminderTitle">제출할 시수가 있어요</h2><p>어제까지 배정된 수업입니다. 날짜를 선택해 시수를 입력하세요.</p><div class="reminder-dates"></div><button type="button" class="reminder-later">나중에</button>';
+        dates.slice(0,5).forEach(function(item){
+          var button=document.createElement('button'),date=new Date(item.date+'T12:00:00+09:00');
+          button.type='button';
+          button.textContent=item.date.slice(0,4)+'년 '+date.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Seoul'})+' · '+item.assigned+'건';
+          var action=document.createElement('strong');action.textContent='시수 입력';
+          button.appendChild(action);
+          button.onclick=function(){dialog.close();choose(item.date);};
+          dialog.querySelector('.reminder-dates').appendChild(button);
+        });
+        dialog.querySelector('.reminder-later').onclick=function(){dialog.close();};
+        dialog.addEventListener('close',function(){dialog.remove();if(hoursReminderDialog===dialog)hoursReminderDialog=null;},{once:true});
+        document.body.appendChild(dialog);dialog.showModal();
+      }
+      function openTimetableHandoff(startDate){
         if(!authState.loggedIn||authState.isLookup){alert('로그인 후 시간표 매니저를 열어 주세요.');return;}
         if(handoffDialog&&handoffDialog.open)return;
+        handoffStartDate=typeof startDate==='string'&&/^20\d\d-\d\d-\d\d$/.test(startDate)?startDate:'';
         handoffSession=getScheduleSessionKey();handoffUid='';handoffReturnFocus=document.activeElement;
         handoffDialog=document.createElement('dialog');handoffDialog.setAttribute('aria-label','시간표 매니저');
         handoffDialog.style.cssText='padding:0;border:0;border-radius:10px;width:min(1400px,98vw);max-width:98vw;height:94dvh;max-height:94dvh;background:#fff;';
         handoffFrame=document.createElement('iframe');handoffFrame.title='시간표 매니저';handoffFrame.style.cssText='width:100%;height:100%;border:0;display:block';
-        handoffFrame.src=HANDOFF_ORIGIN+'/timetable/handoff.html?v=20261202-3';
+        handoffFrame.src=HANDOFF_ORIGIN+'/timetable/handoff.html?v=20270102-hours-2';
         handoffDialog.appendChild(handoffFrame);document.body.appendChild(handoffDialog);
         handoffDialog.addEventListener('cancel',function(e){e.preventDefault();if(handoffFrame)handoffFrame.contentWindow.postMessage({channel:'timetable-handoff',type:'close'},HANDOFF_ORIGIN);});
         handoffDialog.showModal();
@@ -9497,11 +9593,12 @@ window.SeduHubAdapter={
         if(!handoffFrame||event.source!==handoffFrame.contentWindow||event.origin!==HANDOFF_ORIGIN)return;
         var m=event.data;if(!m||m.channel!=='timetable-handoff')return;
         if(handoffSession!==getScheduleSessionKey()||!authState.loggedIn||authState.isLookup){disposeTimetableHandoff();return;}
-        if(m.type==='ready'){handoffFrame.contentWindow.postMessage({channel:'timetable-handoff',type:'init',date:attendanceDateKey(currentSheetName)},HANDOFF_ORIGIN);return;}
+        if(m.type==='ready'){handoffFrame.contentWindow.postMessage({channel:'timetable-handoff',type:'init',enableTeacherHours:true,openHours:!!handoffStartDate,date:handoffStartDate||attendanceDateKey(currentSheetName)},HANDOFF_ORIGIN);return;}
         if(m.type==='closed'){disposeTimetableHandoff();return;}
         if(typeof m.id!=='string'||m.id.length>30||!m.body||typeof m.body!=='object')return;
+        var hoursRequest=['hoursProfile','hoursAudit','hoursMatch','hoursOverview','hoursDue','hoursDay','hoursImport','hoursSave','hoursSubmit','hoursInbox','hoursReview','hoursReturn','hoursPreview','hoursApply'].includes(m.body.action);
         var attendanceRequest=['attendanceDay','attendanceSave','attendanceCandidates'].includes(m.body.action);
-        var frame=handoffFrame,session=handoffSession,controller=new AbortController(),timeout=setTimeout(function(){controller.abort();},attendanceRequest?30000:20000);
+        var frame=handoffFrame,session=handoffSession,controller=new AbortController(),timeout=setTimeout(function(){controller.abort();},hoursRequest?(['hoursApply','hoursPreview','hoursAudit'].includes(m.body.action)?295000:40000):attendanceRequest?30000:20000);
         function checkSession(auth,user){
           if(frame!==handoffFrame||session!==getScheduleSessionKey()||!authState.loggedIn||authState.isLookup||
               auth.currentUser!==user||(handoffUid&&handoffUid!==user.uid))throw Error('SESSION_CHANGED');
@@ -9514,12 +9611,12 @@ window.SeduHubAdapter={
           handoffUid=user.uid;
           var token=await user.getIdToken();
           checkSession(auth,user);
-          var response=await fetch('https://asia-northeast3-fir-lms-prod.cloudfunctions.net/timetableHandoffApi',{
-            method:'POST',cache:'no-store',signal:controller.signal,
+          var response=await fetch(hoursRequest?teacherHoursUrl:'https://asia-northeast3-fir-lms-prod.cloudfunctions.net/timetableHandoffApi',{
+            method:'POST',cache:'no-store',redirect:'error',signal:controller.signal,
             headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(m.body)
           });
           if(response.status===401)throw Error('UNAUTHORIZED');
-          if(response.status===403)throw Error('FORBIDDEN');
+          if(response.status===403&&!hoursRequest)throw Error('FORBIDDEN');
           var result=await response.json();
           checkSession(auth,user);
           if(!result.ok)throw Error(result.error||'UNAVAILABLE');
@@ -9528,7 +9625,10 @@ window.SeduHubAdapter={
           if(frame!==handoffFrame)return;
           if(error.message==='SESSION_CHANGED'){disposeTimetableHandoff();return;}
           var known=['FORBIDDEN','UNAUTHORIZED','CONFLICT','INVALID_DATA','INVALID_DATE','INVALID_OPERATION',
-            'INVALID_ACTION','OVERLAP','NOT_FOUND','UNFINISHED_INPUT','NOT_ON_ROSTER','LINK_CHANGED'];
+            'INVALID_ACTION','OVERLAP','NOT_FOUND','UNFINISHED_INPUT','NOT_ON_ROSTER','LINK_CHANGED','INTRANET_DENIED','SNAPSHOT_AMBIGUOUS','SNAPSHOT_INVALID',
+            'SNAPSHOT_CHANGED','TEACHER_CHANGED','MATCH_CHANGED','BEFORE_ENROLLMENT','INVALID_TIME','NEED_ORIGINAL','NEED_REASON',
+            'LOCKED','ROW_CONFLICT','PLAN_CHANGED','IN_PROGRESS','RESULT_UNKNOWN','INTRANET_UNAVAILABLE',
+            'SOURCE_INCOMPLETE','TOO_MANY_MONTHS','TOO_MANY_ROWS'];
           frame.contentWindow.postMessage({channel:'timetable-handoff',id:m.id,
             error:known.includes(error.message)?error.message:'UNAVAILABLE'},HANDOFF_ORIGIN);
         }

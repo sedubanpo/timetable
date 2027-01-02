@@ -7,6 +7,9 @@ function createAttendanceManager({rpc, clockLabel}) {
   const tone = {'출석':'present','지각':'late','시간 변경':'late','당일취소':'absence','결석예고':'absence','당취보충':'makeup','결석보강':'makeup','무료보충':'makeup'};
   const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const linkKey = link => link ? link.date + '#' + link.id : '';
+  const person = row => globalThis.managerVisuals?.person(row.name,row.schoolGrade)||escape(row.name);
+  const typeLabel = row => globalThis.managerVisuals?.type(row.type)||escape(row.type||'');
+  const lessonTime = row => row.start||row.end ? '<span class="mgr-times">'+escape([row.start,row.end].filter(Boolean).join('–'))+'</span>' : '';
   const linkLabel = link => [link.date, [link.start, link.end].filter(Boolean).join('–'), link.subject, link.status].filter(Boolean).join(' · ');
   const blank = () => ({status:'',note:'',link:null});
   const fields = row => ({status:row.record?.status || '',note:row.record?.note || '',link:row.record?.link || null});
@@ -90,9 +93,9 @@ function createAttendanceManager({rpc, clockLabel}) {
     const detached = dayData?.detachedRows || [];
     get('attDetached').hidden = !detached.length;
     get('attDetachedTitle').textContent = '시간표에서 빠진 기록 · '+detached.length+'건';
-    get('attDetachedList').innerHTML = detached.map(row => '<li><strong>'+escape(row.name)+'</strong> '+
+    get('attDetachedList').innerHTML = detached.map(row => '<li><strong>'+person(row)+'</strong> '+typeLabel(row)+' '+
       escape([row.schoolGrade, row.record?.status].filter(Boolean).join(' · '))+'<small>'+
-      escape([[row.start,row.end].filter(Boolean).join('–'),row.subject,row.room,row.record?.note].filter(Boolean).join(' · '))+
+      [lessonTime(row),escape(row.subject),escape(row.room),escape(row.record?.note)].filter(Boolean).join(' · ')+
       (row.record?.link ? ' · '+escape(linkLabel(row.record.link)) : '')+'</small></li>').join('');
     get('attFilters').hidden = !hasRoster || !dayData.rows.length;
     get('attUnmarked').setAttribute('aria-pressed', String(pendingOnly));
@@ -111,9 +114,9 @@ function createAttendanceManager({rpc, clockLabel}) {
       '<section class="att-hour"><h3><time>'+escape(time)+'</time><small>'+lessons.length+'건</small></h3><div>'+
       lessons.map(row => {
         const status = row.record?.status;
-        const description = [row.subject,row.type,row.room,[row.start,row.end].filter(Boolean).join('–')].filter(Boolean).join(' · ');
+        const description = [escape(row.subject),escape(row.room),lessonTime(row)].filter(Boolean).join(' · ');
         return '<button class="att-row" type="button" data-att-id="'+escape(row.id)+'" aria-pressed="'+(selected?.id === row.id)+'">'+
-          '<span class="att-ident"><span><strong>'+escape(row.name)+'</strong> <small>'+escape(row.schoolGrade)+'</small></span><span class="att-row-info">'+escape(description)+'</span></span>'+
+          '<span class="att-ident"><span><strong>'+person(row)+'</strong> <small>'+escape(row.schoolGrade)+'</small></span><span class="att-row-info">'+typeLabel(row)+' '+description+'</span></span>'+
           '<span class="att-badge" data-tone="'+(tone[status]||'blank')+'">'+escape(status || (row.record?.note ? '비고만' : '미기록'))+'</span></button>';
       }).join('')+'</div></section>').join('');
     if (focused) Array.from(list.querySelectorAll('[data-att-id]')).find(button => button.dataset.attId === focused)?.focus({preventScroll:true});
@@ -124,8 +127,8 @@ function createAttendanceManager({rpc, clockLabel}) {
     get('attForm').hidden = !visible;
     get('attPlaceholder').hidden = visible;
     if (!visible) return;
-    get('attName').textContent = selected.name; get('attSchool').textContent = selected.schoolGrade || '';
-    get('attLesson').textContent = [[selected.start,selected.end].filter(Boolean).join('–'),selected.subject,selected.type,selected.room].filter(Boolean).join(' · ');
+    get('attName').innerHTML = person(selected); get('attSchool').textContent = selected.schoolGrade || '';
+    get('attLesson').innerHTML = typeLabel(selected)+' '+[lessonTime(selected),escape(selected.subject),escape(selected.room)].filter(Boolean).join(' · ');
     get('attSourceStatus').hidden = !selected.sourceStatus;
     get('attSourceStatus').textContent = selected.sourceStatus ? '원본 표기 · '+selected.sourceStatus : '';
     updateInputs();
